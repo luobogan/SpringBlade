@@ -31,7 +31,10 @@ import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.system.entity.DataScope;
+import org.springblade.system.entity.Menu;
 import org.springblade.system.service.IDataScopeService;
+import org.springblade.system.service.IMenuService;
+import org.springblade.system.utils.ModelMenuUtil;
 import org.springblade.system.vo.DataScopeVO;
 import org.springblade.system.wrapper.DataScopeWrapper;
 import org.springframework.web.bind.annotation.*;
@@ -53,6 +56,8 @@ import static org.springblade.core.cache.utils.CacheUtil.SYS_CACHE;
 public class DataScopeController extends BladeController {
 
 	private final IDataScopeService dataScopeService;
+
+	private final IMenuService menuService;
 
 	/**
 	 * 详情
@@ -80,6 +85,8 @@ public class DataScopeController extends BladeController {
 	@PostMapping("/save")
 	@Operation(summary = "新增", description = "传入dataScope")
 	public R save(@Valid @RequestBody DataScope dataScope) {
+		R guard = rejectModelMenu(dataScope);
+		if (guard != null) return guard;
 		CacheUtil.clear(SYS_CACHE);
 		return R.status(dataScopeService.save(dataScope));
 	}
@@ -90,6 +97,8 @@ public class DataScopeController extends BladeController {
 	@PostMapping("/update")
 	@Operation(summary = "修改", description = "传入dataScope")
 	public R update(@Valid @RequestBody DataScope dataScope) {
+		R guard = rejectModelMenu(dataScope);
+		if (guard != null) return guard;
 		CacheUtil.clear(SYS_CACHE);
 		return R.status(dataScopeService.updateById(dataScope));
 	}
@@ -100,8 +109,29 @@ public class DataScopeController extends BladeController {
 	@PostMapping("/submit")
 	@Operation(summary = "新增或修改", description = "传入dataScope")
 	public R submit(@Valid @RequestBody DataScope dataScope) {
+		R guard = rejectModelMenu(dataScope);
+		if (guard != null) return guard;
 		CacheUtil.clear(SYS_CACHE);
 		return R.status(dataScopeService.saveOrUpdate(dataScope));
+	}
+
+	/**
+	 * 建模生成的菜单由表单建模维护，不允许配置数据权限
+	 */
+	private R rejectModelMenu(DataScope dataScope) {
+		if (dataScope == null) {
+			return null;
+		}
+		if (ModelMenuUtil.isModelMenu(dataScope.getResourceCode())) {
+			return R.fail(ModelMenuUtil.DENY_SCOPE_MESSAGE);
+		}
+		if (dataScope.getMenuId() != null) {
+			Menu menu = menuService.getById(dataScope.getMenuId());
+			if (menu != null && ModelMenuUtil.isModelMenu(menu.getCode())) {
+				return R.fail(ModelMenuUtil.DENY_SCOPE_MESSAGE);
+			}
+		}
+		return null;
 	}
 
 

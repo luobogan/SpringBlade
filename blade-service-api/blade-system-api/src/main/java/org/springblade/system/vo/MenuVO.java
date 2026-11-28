@@ -100,6 +100,12 @@ public class MenuVO extends Menu implements INode<MenuVO> {
 	 */
 	private String cacheVersion;
 
+	/**
+	 * 是否建模生成菜单
+	 */
+	@Schema(description = "是否建模生成菜单")
+	private Boolean modelMenu;
+
 	// Getter and Setter methods
 	@Override
 	public Long getId() {
@@ -201,5 +207,13 @@ public class MenuVO extends Menu implements INode<MenuVO> {
 
 	public void setCacheVersion(String cacheVersion) {
 		this.cacheVersion = cacheVersion;
+	}
+
+	public Boolean getModelMenu() {
+		return modelMenu;
+	}
+
+	public void setModelMenu(Boolean modelMenu) {
+		this.modelMenu = modelMenu;
 	}
 }

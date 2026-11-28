@@ -37,14 +37,17 @@ import org.springblade.system.entity.Menu;
 import org.springblade.system.entity.TopMenu;
 import org.springblade.system.service.IMenuService;
 import org.springblade.system.service.ITopMenuService;
+import org.springblade.system.utils.ModelMenuUtil;
 import org.springblade.system.vo.CheckedTreeVO;
 import org.springblade.system.vo.GrantTreeVO;
 import org.springblade.system.vo.MenuVO;
 import org.springblade.system.wrapper.MenuWrapper;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 控制器
@@ -127,6 +130,15 @@ public class MenuController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "新增或修改", description = "传入menu")
 	public R submit(@Valid @RequestBody Menu menu) {
+		if (ModelMenuUtil.isModelMenu(menu.getCode())) {
+			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
+		}
+		if (menu.getId() != null) {
+			Menu exists = menuService.getById(menu.getId());
+			if (exists != null && ModelMenuUtil.isModelMenu(exists.getCode())) {
+				return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
+			}
+		}
 		return R.status(menuService.saveOrUpdate(menu));
 	}
 
@@ -138,7 +150,11 @@ public class MenuController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
-		return R.status(menuService.removeByIds(Func.toLongList(ids)));
+		List<Long> menuIds = Func.toLongList(ids);
+		if (containsModelMenu(menuIds)) {
+			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
+		}
+		return R.status(menuService.removeByIds(menuIds));
 	}
 
 	/**
@@ -148,7 +164,32 @@ public class MenuController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "递归删除", description = "删除选中菜单及其全部子菜单")
 	public R<Integer> removeRecursive(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
-		return R.data(menuService.removeRecursive(Func.toLongList(ids)));
+		List<Long> menuIds = Func.toLongList(ids);
+		if (containsModelMenu(menuIds)) {
+			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
+		}
+		return R.data(menuService.removeRecursive(menuIds));
+	}
+
+	/**
+	 * 待删除菜单及其子孙是否包含建模生成菜单
+	 */
+	private boolean containsModelMenu(List<Long> ids) {
+		if (ids == null || ids.isEmpty()) {
+			return false;
+		}
+		List<Menu> allMenus = menuService.list();
+		Set<Long> targetIds = new LinkedHashSet<>(ids);
+		boolean expanded;
+		do {
+			expanded = false;
+			for (Menu menu : allMenus) {
+				if (menu.getParentId() != null && targetIds.contains(menu.getParentId()) && targetIds.add(menu.getId())) {
+					expanded = true;
+				}
+			}
+		} while (expanded);
+		return allMenus.stream().anyMatch(menu -> targetIds.contains(menu.getId()) && ModelMenuUtil.isModelMenu(menu.getCode()));
 	}
 
 	/**

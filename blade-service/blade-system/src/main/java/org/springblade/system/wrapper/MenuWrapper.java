@@ -25,6 +25,7 @@ import org.springblade.system.cache.DictCache;
 import org.springblade.system.entity.Menu;
 import org.springblade.system.service.IDictService;
 import org.springblade.system.service.IMenuService;
+import org.springblade.system.utils.ModelMenuUtil;
 import org.springblade.system.vo.MenuVO;
 
 import java.util.List;
@@ -71,6 +72,7 @@ public class MenuWrapper extends BaseEntityWrapper<Menu, MenuVO> {
 		menuVO.setComponentType(menu.getComponentType());
 		menuVO.setRemoteUrl(menu.getRemoteUrl());
 		menuVO.setCacheVersion(menu.getCacheVersion());
+		menuVO.setModelMenu(ModelMenuUtil.isModelMenu(menu.getCode()));
 		return menuVO;
 	}
 
@@ -84,12 +86,14 @@ public class MenuWrapper extends BaseEntityWrapper<Menu, MenuVO> {
 			if (menuVO.getParentId() == null) {
 				menuVO.setParentId(CommonConstant.TOP_PARENT_ID);
 			}
+			menuVO.setModelMenu(ModelMenuUtil.isModelMenu(menu.getCode()));
 			return menuVO;
 		}).collect(Collectors.toList());
 		return ForestNodeMerger.merge(collect);
 	}
 
 	public List<MenuVO> listNodeLazyVO(List<MenuVO> list) {
+		list.forEach(menuVO -> menuVO.setModelMenu(ModelMenuUtil.isModelMenu(menuVO.getCode())));
 		return ForestNodeMerger.merge(list);
 	}
 
