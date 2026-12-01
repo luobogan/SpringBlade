@@ -61,7 +61,7 @@ public interface IUserClient {
 	 *
 	 * @param ids 逗号分隔的用户主键，如 {@code 3,11,37}
 	 */
-	@GetMapping(API_PREFIX + "/names")
+	@GetMapping(API_PREFIX + "/names-batch")
 	R<List<UserVO>> names(@RequestParam("ids") String ids);
 
 	/**
