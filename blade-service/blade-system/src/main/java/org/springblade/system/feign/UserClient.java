@@ -27,6 +27,7 @@ import org.springblade.system.user.entity.User;
 import org.springblade.system.user.entity.UserInfo;
 import org.springblade.system.user.entity.UserOauth;
 import org.springblade.system.user.feign.IUserClient;
+import org.springblade.system.user.vo.UserVO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -59,6 +60,12 @@ public class UserClient implements IUserClient {
 	@Override
 	public R<UserInfo> userInfo(Long userId) {
 		return R.data(service.userInfo(userId));
+	}
+
+	@Override
+	public R<List<UserVO>> names(String ids) {
+		// HTTP 端点由 UserController#names 提供；这里只补齐 Feign 契约实现，避免重复映射 /user/names
+		return R.data(service.selectByIds(ids));
 	}
 
 	@Override
