@@ -3,7 +3,7 @@ package org.springblade.formmode.handler;
 /**
  * 字段值处理器接口（策略模式）
  *
- * 对应 ecology 中根据不同字段 HTML 类型处理值的逻辑
+ * 对应 既有规范 中根据不同字段 HTML 类型处理值的逻辑
  */
 public interface FieldValueHandler {
 

@@ -29,14 +29,14 @@ import java.util.Map;
 /**
  * 矩阵维护接口（P0：最小可用，无 UI）
  *
- * <p><b>鉴权口径（对齐 E9 缺陷教训 #8）</b>：读接口只要求已登录（{@code HAS_AUTH}）；
+ * <p><b>鉴权口径（按缺陷教训 #8）</b>：读接口只要求已登录（{@code HAS_AUTH}）；
  * 写接口要求流程管理员角色（{@code HAS_ROLE_WORKFLOW}）。
- * E9 的 8 个写接口（saveitems / savetablerecords / deletetabledatas /
+ * 既有规范 的 8 个写接口（saveitems / savetablerecords / deletetabledatas /
  * MatrixImportProcess 等）完全无鉴权，绕过 UI 直接 POST 即可越权改删任意矩阵
  * （含系统矩阵）——本项目必须两端都拦。</p>
  *
  * <p>P2 将在此之上补「矩阵管理员 + 可维护条件/可维护列」的细粒度控制，
- * 并且保存接口必须真正校验范围（E9 的失败正在于只在界面过滤）。</p>
+ * 并且保存接口必须真正校验范围（既有规范 的失败正在于只在界面过滤）。</p>
  */
 @Slf4j
 @RestController

@@ -7,8 +7,8 @@
 -- 变更类型  : DDL
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS）
 -- 是否丢数据: 否（纯新增表）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §18.2 / §22
---              泛微 hpcurrentuse（用户上次访问/个人默认首页）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §18.2 / §22
+--              既有规范 hpcurrentuse（用户上次访问/个人默认首页）
 -- 说明      : 用户自选"我的默认门户"。landing 优先级：
 --              portalCode 精确 > 个人默认(本表) > 机构默认(blade_portal_default)
 --              > 全局默认(blade_portal_page.is_default) > 首个命中授权页。
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_user_default` (
   UNIQUE KEY `uk_user` (`user_id`),
   KEY `idx_page_id` (`page_id`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户个人默认门户（对标泛微 hpcurrentuse）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户个人默认门户（对标既有规范 hpcurrentuse）';
 
 -- 校验输出 -------------------------------------------------------------------
 SELECT COUNT(*) AS `user_default_rows` FROM `blade_portal_user_default`;

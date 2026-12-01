@@ -46,26 +46,26 @@ public class ModeFormGroup implements Serializable {
     @Schema(description = "显示条件")
     private String showcondition;
 
-    // ===== 明细表组属性（对齐泛微 E9 modeformgroup，设计器侧称 dtladd/dtledit/dtldelete/dtlcopy） =====
+    // ===== 明细表组属性（按modeformgroup，设计器侧称 dtladd/dtledit/dtldelete/dtlcopy） =====
     // 说明：这些是**设计期**开关（该明细表是否允许新增/编辑/删除/复制），
     // 与「流程节点级明细权限」(wf:detailTablePerm) 不是同一层，勿混用。
 
-    @Schema(description = "是否允许新增明细行（1是 0否），对齐 ecology isadd / 设计器 dtladd")
+    @Schema(description = "是否允许新增明细行（1是 0否），按isadd / 设计器 dtladd")
     private Integer isadd;
 
-    @Schema(description = "是否允许编辑明细行（1是 0否），对齐 ecology isedit / 设计器 dtledit")
+    @Schema(description = "是否允许编辑明细行（1是 0否），按isedit / 设计器 dtledit")
     private Integer isedit;
 
-    @Schema(description = "是否允许删除明细行（1是 0否），对齐 ecology isdelete / 设计器 dtldelete")
+    @Schema(description = "是否允许删除明细行（1是 0否），按isdelete / 设计器 dtldelete")
     private Integer isdelete;
 
-    @Schema(description = "是否允许复制明细行（1是 0否），对齐 ecology iscopy / 设计器 dtlcopy")
+    @Schema(description = "是否允许复制明细行（1是 0否），按iscopy / 设计器 dtlcopy")
     private Integer iscopy;
 
-    @Schema(description = "打印时是否显示明细序号（1是 0否），对齐 ecology isprintserial")
+    @Schema(description = "打印时是否显示明细序号（1是 0否），按isprintserial")
     private Integer isprintserial;
 
-    @Schema(description = "明细表是否允许横向滚动（1是 0否），对齐 ecology allowscroll")
+    @Schema(description = "明细表是否允许横向滚动（1是 0否），按allowscroll")
     private Integer allowscroll;
 
     @Schema(description = "租户ID")

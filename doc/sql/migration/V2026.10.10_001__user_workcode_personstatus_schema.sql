@@ -42,7 +42,7 @@ CALL add_col_if_missing('blade', 'blade_user', 'certificate_num',
 
 DROP PROCEDURE add_col_if_missing;
 
--- 2) 工号租户内唯一键（对齐 ecology hrmResourceCheck；逻辑删除时置空工号以复用）----
+-- 2) 工号租户内唯一键（按hrmResourceCheck；逻辑删除时置空工号以复用）----
 SET @uk = (SELECT COUNT(*) FROM information_schema.STATISTICS
   WHERE TABLE_SCHEMA='blade' AND TABLE_NAME='blade_user' AND INDEX_NAME='uk_blade_user_tenant_workcode');
 SET @sql = IF(@uk = 0,
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS `blade_user_ext_data` (
   PRIMARY KEY (`id`),
   KEY `idx_user_ext_user` (`user_id`),
   KEY `idx_user_ext_field` (`field_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户自定义字段值(对齐 ecology cus_fielddata)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户自定义字段值(按cus_fielddata)';
 
 -- 5) 人员自定义字段配置（HrmField 实体）---------------------------------------
 CREATE TABLE IF NOT EXISTS `blade_hrm_field` (
@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS `blade_hrm_field` (
   `status`      int           DEFAULT NULL,
   `is_deleted`  int           DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='人员自定义字段配置(对齐 ecology HrmCustomFieldByInfoType)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='人员自定义字段配置(按HrmCustomFieldByInfoType)';
 
 -- 6) 用户信息完善度（UserCompleteStatus 实体）----------------------------------
 CREATE TABLE IF NOT EXISTS `blade_user_complete_status` (
@@ -129,4 +129,4 @@ CREATE TABLE IF NOT EXISTS `blade_user_complete_status` (
   `is_deleted`  int          DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_complete_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户信息完善度(对齐 ecology HrmInfoStatus)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户信息完善度(按HrmInfoStatus)';

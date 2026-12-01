@@ -12,7 +12,7 @@
 --                 DROP COLUMN `allow_scroll`,
 --                 DROP COLUMN `open_paging`;
 --
--- 背景（对齐 ecology workflow_nodeformgroup 的 detailgroupattr 10 位权限串）：
+-- 背景（按workflow_nodeformgroup 的 detailgroupattr 10 位权限串）：
 --   本项目此前只落了「可新增/可编辑/可删除/隐藏空行/默认行数/必须新增」六维，
 --   漏掉了「打印序号 / 允许滚动 / 开启分页」三维（明细表在打印态下的表现）。
 --   本迁移补齐这三列（TINYINT，NULL 表示未配置 → 运行期按 0 处理）。

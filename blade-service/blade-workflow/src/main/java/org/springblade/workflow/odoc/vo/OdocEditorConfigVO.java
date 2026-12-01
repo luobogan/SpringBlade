@@ -7,7 +7,7 @@ import lombok.Data;
  * OnlyOffice 编辑器配置（后端计算、前端直接喂给 OnlyOffice API）。
  *
  * <p>前端用 {@link #docServerUrl} 加载 {@code web-apps/apps/api/documents/api.js}，
- * 其余字段对齐 OnlyOffice 官方 config 结构；空（未部署 DOCS）时整体为 null，
+ * 其余字段按 OnlyOffice 官方 config 结构；空（未部署 DOCS）时整体为 null，
  * 前端据此隐藏在线编辑、只保留上传/下载。</p>
  */
 @Data

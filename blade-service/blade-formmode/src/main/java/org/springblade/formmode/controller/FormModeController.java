@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * 表单模块管理控制器
  *
- * 对应 ecology 的 FormmodeFormAction + FormmodeFormController
+ * 对应 既有规范 的 FormmodeFormAction + FormmodeFormController
  */
 @RestController
 @RequestMapping({"/api/blade-formmode/mode", "/mode"})

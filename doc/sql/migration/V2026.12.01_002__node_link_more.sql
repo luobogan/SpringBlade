@@ -1,4 +1,4 @@
--- 出口信息「更多设置」字段（对齐 E9 nodeLink MoreMenu）
+-- 出口信息「更多设置」字段（按nodeLink MoreMenu）
 -- dev 不自动迁移，需人工执行；通过 INFORMATION_SCHEMA 守卫可重复执行。
 
 USE blade;
@@ -23,10 +23,10 @@ BEGIN
   END IF;
 END$$
 
-CALL blade_add_node_link_col('link_name', "VARCHAR(200) NULL COMMENT '出口名称（E9 MoreMenu）'");
-CALL blade_add_node_link_col('number_rule', "VARCHAR(500) NULL COMMENT '出口生成编号规则（E9 MoreMenu）'");
-CALL blade_add_node_link_col('tip', "VARCHAR(500) NULL COMMENT '出口提示信息（E9 MoreMenu）'");
-CALL blade_add_node_link_col('export_condition', "VARCHAR(1000) NULL COMMENT '导出条件设置（E9 MoreMenu）'");
+CALL blade_add_node_link_col('link_name', "VARCHAR(200) NULL COMMENT '出口名称（既有规范 MoreMenu）'");
+CALL blade_add_node_link_col('number_rule', "VARCHAR(500) NULL COMMENT '出口生成编号规则（既有规范 MoreMenu）'");
+CALL blade_add_node_link_col('tip', "VARCHAR(500) NULL COMMENT '出口提示信息（既有规范 MoreMenu）'");
+CALL blade_add_node_link_col('export_condition', "VARCHAR(1000) NULL COMMENT '导出条件设置（既有规范 MoreMenu）'");
 
 DROP PROCEDURE IF EXISTS blade_add_node_link_col$$
 

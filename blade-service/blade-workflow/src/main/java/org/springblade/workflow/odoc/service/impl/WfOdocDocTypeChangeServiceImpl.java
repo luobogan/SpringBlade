@@ -129,7 +129,7 @@ public class WfOdocDocTypeChangeServiceImpl implements IWfOdocDocTypeChangeServi
 			throw new ServiceException("未配置到该目标文种的转换");
 		}
 
-		// 变更次数校验（对应 E9 getIsDocTypeChange：未配置/次数用尽则不允许）
+		// 变更次数校验（对应 既有规范 getIsDocTypeChange：未配置/次数用尽则不允许）
 		WfOdocProcessSet set = getAssignment(inst.getDefId());
 		int changeNumber = set == null || set.getDocTypeChangeNumber() == null ? 0 : set.getDocTypeChangeNumber();
 		long used = revisionMapper.selectCount(Wrappers.<WfOdocDocTypeChangeRevision>lambdaQuery()

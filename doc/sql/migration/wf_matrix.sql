@@ -3,12 +3,12 @@
 -- 作用：为流程节点操作者 opType=99（矩阵）提供数据模型，运行时按
 --       「表单/系统字段值 → 匹配矩阵条件维度 → 取结果维度人员」解析办理人。
 --
--- 背景：对齐泛微 E9 矩阵能力，详见
---       doc/md/泛微E9-矩阵管理功能分析及SpringBlade落地建议.md
+-- 背景：按矩阵能力，详见
+--       doc/md/既有规范-矩阵管理功能分析及SpringBlade落地建议.md
 --
--- ── 关键设计决策（与 E9 的差异，务必先读）──────────────────────────────────
--- 1) 不照搬 E9 的「每矩阵动态建表 Matrixtable_<id>」，改用**统一表 + data_json**。
---    理由：E9 动态建表在多租户、迁移、备份、跨矩阵统计下成本随矩阵数线性增长；
+-- ── 关键设计决策（与 既有规范 的差异，务必先读）──────────────────────────────────
+-- 1) 不照搬 既有规范 的「每矩阵动态建表 Matrixtable_<id>」，改用**统一表 + data_json**。
+--    理由：既有规范 动态建表在多租户、迁移、备份、跨矩阵统计下成本随矩阵数线性增长；
 --          本项目已有 wf_form_snapshot.data_json / wf_process_node.ext_json 等同款
 --          JSON 存储实践（整列取出 → Java 侧解析），且矩阵行数据量小（单矩阵几十~几百行）。
 --    代价：JSON 内字段无 DB 约束 → **一致性由应用层校验保证**（见下方 4）。
@@ -17,10 +17,10 @@
 --    data_json 结构：{ "<fieldKey>": "值", ... }，fieldKey 即 wf_matrix_field.field_key。
 --
 -- 3) data_order 非空且 (matrix_id, data_order) 唯一：
---    修复 E9 「多行命中无 ORDER BY、无去重、dataorder 可空可重复」的缺陷
+--    修复 既有规范 「多行命中无 ORDER BY、无去重、dataorder 可空可重复」的缺陷
 --    （证据：MatrixUtil.java:622/631-650 无 ORDER BY、无去重）。
 --
--- 4) 应用层必须落实的校验（E9 教训转化，见文档 10.3）：
+-- 4) 应用层必须落实的校验（既有规范 教训转化，见文档 10.3）：
 --    · 条件集合为空 = 不匹配（返回空），绝不退化为全表匹配
 --    · 条件值为空 → 该条件不参与匹配 + log.warn，禁止拼 is null
 --    · 结果维度至少 1 个；每行数据至少一个条件维度有值
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS `wf_matrix`
     `tenant_id`    VARCHAR(50)  NOT NULL COMMENT '租户ID',
     `matrix_name`  VARCHAR(100) NOT NULL COMMENT '矩阵名称',
     `matrix_desc`  VARCHAR(500) NULL COMMENT '矩阵描述',
-    `is_system`    INT          NOT NULL DEFAULT 0 COMMENT '0=自定义 1=分部系统矩阵 2=部门系统矩阵（对齐E9 issystem）',
+    `is_system`    INT          NOT NULL DEFAULT 0 COMMENT '0=自定义 1=分部系统矩阵 2=部门系统矩阵（按issystem）',
     `status`       INT          NOT NULL DEFAULT 1 COMMENT '状态 1启用 0停用',
     `create_user`  BIGINT       NULL COMMENT '创建人',
     `create_dept`  BIGINT       NULL COMMENT '创建部门',
@@ -58,9 +58,9 @@ CREATE TABLE IF NOT EXISTS `wf_matrix`
 
 -- -----------------------------------------------------------------------------
 -- 2) 矩阵字段定义：条件维度（0）/ 结果维度（1）
---    browser_type 对齐 E9 browsertypeid：4/57=部门，164/194=分部，17=多人力资源，1=人力资源
+--    browser_type 按browsertypeid：4/57=部门，164/194=分部，17=多人力资源，1=人力资源
 --    ⚠️ 本实现不把 field_key 当物理列名（JSON 存储），但仍须按白名单校验，
---       避免与 E9 同款的注入/保留字/同名列问题（文档 10.3 #6）。
+--       避免与 既有规范 同款的注入/保留字/同名列问题（文档 10.3 #6）。
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `wf_matrix_field`
 (
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS `wf_matrix_field`
     `matrix_id`    BIGINT       NOT NULL COMMENT '所属矩阵 wf_matrix.id',
     `field_key`    VARCHAR(50)  NOT NULL COMMENT '字段唯一键（应用层唯一，用于 data_json 的 key）',
     `display_name` VARCHAR(100) NOT NULL COMMENT '字段显示名',
-    `browser_type` INT          NULL COMMENT '浏览按钮类型（对齐E9 browsertypeid：4/57部门 164/194分部 17多人力资源 1人力资源）',
+    `browser_type` INT          NULL COMMENT '浏览按钮类型（按browsertypeid：4/57部门 164/194分部 17多人力资源 1人力资源）',
     `field_type`   INT          NOT NULL COMMENT '0=条件维度（黄） 1=结果维度（蓝）',
     `field_order`  INT          NOT NULL DEFAULT 0 COMMENT '字段排序',
     `col_width`    INT          NULL COMMENT '列宽',
@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS `wf_matrix_data`
     `update_time` DATETIME        NULL COMMENT '更新时间',
     `is_deleted`  INT             NULL COMMENT '是否已删除 0否 1是',
     PRIMARY KEY (`id`),
-    -- 行序唯一：修复 E9 dataorder 可空可重复导致行序不确定的缺陷
+    -- 行序唯一：修复 既有规范 dataorder 可空可重复导致行序不确定的缺陷
     UNIQUE KEY `uk_wf_matrix_data_order` (`matrix_id`, `data_order`),
     -- 取数主路径：按矩阵取全部行，Java 侧做条件 AND 过滤
     KEY `idx_wf_matrix_data_matrix` (`matrix_id`)

@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 密级收发限制规则（对应 E9 {@code SENDREUNITRESTRICTIONS} / {@code CommReceiveGroup}）。
+ * 密级收发限制规则（对应 既有规范 {@code SENDREUNITRESTRICTIONS} / {@code CommReceiveGroup}）。
  *
  * <p>约束某收文单位/公共组可收发的公文密级范围 [secLevelFrom, secLevelTo]（序数，见
  * {@code OdocSecretLevel}）。提交时若公文密级超出该范围则拒绝。规则按需配置，无规则=不限制。</p>

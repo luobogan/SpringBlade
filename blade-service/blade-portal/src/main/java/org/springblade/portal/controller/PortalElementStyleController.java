@@ -25,12 +25,12 @@ import java.util.List;
 
 /**
  * 元素样式库 + 元素模板库控制器
- * <p>对标泛微 elementstylelib（§15.3 B3，styleKind=element）、headlinestyle（§15.3 B4，
+ * <p>对标既有规范 elementstylelib（§15.3 B3，styleKind=element）、headlinestyle（§15.3 B4，
  * styleKind=headline）与 elementtemplate（§15.3 B2，HPELEMENTTEMPLATE）。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "元素样式与模板库", description = "元素样式/头条样式/元素模板维护（对标泛微 §15.3 B2/B3/B4）")
+@Tag(name = "元素样式与模板库", description = "元素样式/头条样式/元素模板维护（对标既有规范 §15.3 B2/B3/B4）")
 public class PortalElementStyleController {
 
 	private final IPortalElementStyleService elementStyleService;

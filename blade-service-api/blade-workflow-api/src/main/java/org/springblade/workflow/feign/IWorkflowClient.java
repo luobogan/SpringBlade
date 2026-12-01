@@ -26,7 +26,7 @@ import java.util.List;
  * 前端经网关以 {@code /api/blade-workflow/...} 访问（Umi dev proxy 会剥离 {@code /api}）。
  * Feign 经服务发现直连服务、<b>不经网关</b>，故此处同样使用资源路径，不带 {@code /api} 前缀。</p>
  *
- * <p><b>契约收敛</b>：仅保留跨服务必需的 {@code startProcess}，对齐内部端点
+ * <p><b>契约收敛</b>：仅保留跨服务必需的 {@code startProcess}，按内部端点
  * {@code POST /feign/client/instance/start}（无鉴权，服务间直连；对外带鉴权的仍是 {@code POST /instance/start}）；
  * 路径采用 {@code /feign/client} 前缀，以便网关 {@code InnerFilter} 拒绝一切经网关的外部访问；
  * 待办/已办/审批等接口由前端经网关直连，不再经 Feign。</p>

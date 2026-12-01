@@ -14,7 +14,7 @@
 --     代码侧按默认 5 处理；存量流程 is_free=0，完全不进入新逻辑（零行为变更）。
 --   · 用 DATABASE() 而非硬编码库名，各环境通用。
 --
--- 索引说明（对齐 mysql skill：等值列在前、范围覆盖排序）
+-- 索引说明（按 mysql skill：等值列在前、范围覆盖排序）
 --   · uk_inst_order(inst_id, flow_order)：整包读取 / 按序推进的主访问路径，
 --     同时覆盖 "WHERE inst_id=?" 的左前缀，无需额外单列索引。
 --   · uk_inst_node(inst_id, node_key)：Resolver 按 (实例,当前节点) 反查步骤。
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `wf_free_node` (
   `start_node_key` varchar(64) DEFAULT NULL COMMENT '动态段挂载的定义态节点Key',
   `flow_order` int NOT NULL COMMENT '步骤顺序（从1开始）',
   `node_name` varchar(200) NOT NULL DEFAULT '' COMMENT '步骤显示名（运行时可自由命名）',
-  `operator_ids` varchar(2000) NOT NULL DEFAULT '' COMMENT '办理人ID逗号串（对齐 ecology operators）',
+  `operator_ids` varchar(2000) NOT NULL DEFAULT '' COMMENT '办理人ID逗号串（按operators）',
   `sign_type` tinyint NOT NULL DEFAULT '0' COMMENT '会签关系：0非会签 1会签 2依次逐个（运行期仅支持 0/1/2）',
   `ext_json` text COMMENT '影子节点配置（菜单/字段权限/超时等装饰用 JSON）',
   `version` int NOT NULL DEFAULT '0' COMMENT '整包替换乐观锁版本号',

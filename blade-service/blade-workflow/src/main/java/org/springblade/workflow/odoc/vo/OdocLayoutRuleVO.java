@@ -22,7 +22,7 @@ public class OdocLayoutRuleVO {
 	@Schema(description = "字号(pt)")
 	private Double fontSizePt;
 
-	@Schema(description = "对齐")
+	@Schema(description = "按")
 	private String align;
 
 	@Schema(description = "X(mm)")

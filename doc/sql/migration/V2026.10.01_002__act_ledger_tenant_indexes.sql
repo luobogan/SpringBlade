@@ -13,7 +13,7 @@
 --     · act_add_comment_tenant.sql → ACT_HI_COMMENT.TENANT_ID_ + IDX_HI_COMMENT_TENANT
 --     · V2026.09.30_001__act_ru_task_due_index.sql → IDX_RU_TASK_DUE(DUE_DATE_)
 --   本脚本仅补齐 §11.6.3 中「TENANT_ID_ 引导的复合索引」尚未创建的 5 个，使模型与
---   设计稿（§13.3 多租户复合索引口径）完全对齐。
+--   设计稿（§13.3 多租户复合索引口径）完全按。
 --
 -- ⚠️ 安全前提：USE blade；列/索引添加经 INFORMATION_SCHEMA 幂等守卫，可重复执行不报错。
 -- ⚠️ 已知差异（待 T-2 评审拍板，非本脚本范围）：

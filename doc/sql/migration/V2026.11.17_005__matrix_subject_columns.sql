@@ -11,7 +11,7 @@
 --             ALTER TABLE modedatashare_single DROP COLUMN matrix_value_field;
 --
 -- 背景
---   E9 sharetype=7（矩阵）：按当前数据行的条件字段值，从矩阵表解析出有权人员。
+--   既有规范 sharetype=7（矩阵）：按当前数据行的条件字段值，从矩阵表解析出有权人员。
 --   SB 复用已有 condition_field 列承载「业务表条件字段名」，新增 matrix_value_field
 --   承载「矩阵结果字段名」（wf_matrix_field.field_type=1 的 field_key）。
 --   objid 承载 matrixId。其余 condition_op/value 与矩阵主体无关。

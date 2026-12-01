@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 特色门户布局保存入参（对标泛微 hp_grid_layout §16.2）
+ * 特色门户布局保存入参（对标既有规范 hp_grid_layout §16.2）
  */
 @Data
 @Schema(name = "特色门户布局入参", description = "门户网格布局保存入参")

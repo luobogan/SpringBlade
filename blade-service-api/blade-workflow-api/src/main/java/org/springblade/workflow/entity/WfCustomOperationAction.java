@@ -29,7 +29,7 @@ public class WfCustomOperationAction extends TenantEntity {
     @Schema(description = "URL 请求方法")
     private String httpMethod;
 
-    @Schema(description = "动作类型=流程操作时的动作标识（对齐 WfCustomAction 注册 key）")
+    @Schema(description = "动作类型=流程操作时的动作标识（按 WfCustomAction 注册 key）")
     private String flowOperation;
 
     @Schema(description = "动作类型=接口时的接口名（扩展位）")

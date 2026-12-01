@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * 发起流程请求
  *
- * <p>对齐文档 §6.3 {@code POST /instance/start}：发起流程（formId + dataId + 流程定义）→ 写快照。</p>
+ * <p>按文档 §6.3 {@code POST /instance/start}：发起流程（formId + dataId + 流程定义）→ 写快照。</p>
  * <p>同时兼容原 {@code blade-flow} 契约 {@code createWorkflowRequest(workflowId, dataId, fieldValues)}
  * 的入参语义（dataId + fieldValues），便于存量触发表对接。</p>
  *
@@ -87,7 +87,7 @@ public class StartProcessDTO implements Serializable {
     private String opinion;
 
     /**
-     * 紧急程度 0/1/2（对齐 ecology requestlevel）
+     * 紧急程度 0/1/2（按requestlevel）
      */
     private Integer urgency;
 

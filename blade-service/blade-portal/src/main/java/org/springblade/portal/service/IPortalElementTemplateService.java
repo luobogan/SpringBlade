@@ -6,7 +6,7 @@ import org.springblade.portal.entity.PortalElementTemplate;
 import java.util.List;
 
 /**
- * 元素模板库服务（对标泛微 elementtemplate §15.3 B2，HPELEMENTTEMPLATE）
+ * 元素模板库服务（对标既有规范 elementtemplate §15.3 B2，HPELEMENTTEMPLATE）
  */
 public interface IPortalElementTemplateService {
 

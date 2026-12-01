@@ -14,12 +14,12 @@ import java.io.Serializable;
 /**
  * 自定义函数实体类
  * 对应数据库表：workflow_formula
- * 对标泛微E9 workflow_formula 表（新建自定义函数）
+ * 对标既有规范 workflow_formula 表（新建自定义函数）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("workflow_formula")
-@Schema(name = "自定义函数", description = "自定义函数实体（对标泛微E9 workflow_formula）")
+@Schema(name = "自定义函数", description = "自定义函数实体（对标既有规范 workflow_formula）")
 public class WorkflowFormula extends Model<WorkflowFormula> implements Serializable {
 
     @TableId(value = "id", type = IdType.AUTO)

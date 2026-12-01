@@ -21,10 +21,10 @@ public class DocProperties {
     /** 附件本地存储目录（springBlade/uploads/{docId}/{文件名}，带扩展名）；由网关白名单静态直链预览，无需云端 */
     private String attachmentPath = "D:/project/springbladeandreact/springBlade/uploads";
 
-    /** 单文件上传大小限制（MB），对齐 E9 SecCategoryComInfo 缺省 5MB */
+    /** 单文件上传大小限制（MB），按SecCategoryComInfo 缺省 5MB */
     private int maxUploadSize = 5;
 
-    /** 允许上传的文件扩展名白名单（对齐 E9 上传白名单交集；生产经 Nacos 覆盖） */
+    /** 允许上传的文件扩展名白名单（按上传白名单交集；生产经 Nacos 覆盖） */
     private List<String> allowedFileTypes = Arrays.asList(
         "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "txt", "ofd", "wps", "et");
 
@@ -39,7 +39,7 @@ public class DocProperties {
 
     /**
      * 自定义字段加密密钥（AES）。读与写必须使用同一密钥/口径，
-     * 从根上避免 E9 §18.4「scope 传错 → 加密被静默跳过 → 明文入库」。生产 Nacos 覆盖为高熵值。
+     * 从根上避免 既有规范 §18.4「scope 传错 → 加密被静默跳过 → 明文入库」。生产 Nacos 覆盖为高熵值。
      */
     private String fieldEncryptKey = "doc-field-enc-dev-key";
 

@@ -16,10 +16,10 @@ import java.util.Date;
 /**
  * 流程测试日志实体
  *
- * <p>对齐 ecology {@code workflow_testlog}：一次「流程测试」落一条记录，
+ * <p>按{@code workflow_testlog}：一次「流程测试」落一条记录，
  * 保存发起人、结论、摘要与逐行测试日志正文。</p>
  *
- * <p><b>与 ecology 的实现差异</b>：ecology 用「真实引擎 + {@code workflow_requestbase.deleted=1}」
+ * <p><b>与 既有规范 的实现差异</b>：既有规范 用「真实引擎 + {@code workflow_requestbase.deleted=1}」
  * 做测试态隔离；本项目草稿流程尚未部署到 Flowable、真实发起会污染
  * {@code wf_instance} / {@code wf_task}，故改为<b>配置走查测试</b>
  * （基于 wf_process_node / wf_node_link / wf_node_operator 走路径并解析操作者），

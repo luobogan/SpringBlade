@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * 个人通用设置生效值 VO（个人值优先，NULL 回退全局默认）
- * 对标泛微 accountmore §14.2 I + GetMyThemeCmd 的「个人 > 组织 > 全局」优先级
+ * 对标既有规范 accountmore §14.2 I + GetMyThemeCmd 的「个人 > 组织 > 全局」优先级
  */
 @Data
 @Schema(name = "个人通用设置生效值", description = "字体/布局/更多菜单的最终生效值（个人优先，回退全局）")

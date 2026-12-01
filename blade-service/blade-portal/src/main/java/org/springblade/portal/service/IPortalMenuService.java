@@ -9,7 +9,7 @@ import org.springblade.portal.vo.PortalMenuNode;
 import java.util.List;
 
 /**
- * 门户菜单服务（对标泛微 portalmenu §14）
+ * 门户菜单服务（对标既有规范 portalmenu §14）
  */
 public interface IPortalMenuService {
 
@@ -70,7 +70,7 @@ public interface IPortalMenuService {
 	List<PortalDeptMenuVO> deptMenuShare(Long deptId, String menuType);
 
 	/**
-	 * 部门菜单批量保存：把该部门对该类型菜单的可见范围一次性对齐到 menuIds。
+	 * 部门菜单批量保存：把该部门对该类型菜单的可见范围一次性按到 menuIds。
 	 *
 	 * <p>未被勾选的菜单会补写限定标记（type=6），保证「取消勾选」能真正生效
 	 * （否则 share 记录清空后会回落成全员可见）。

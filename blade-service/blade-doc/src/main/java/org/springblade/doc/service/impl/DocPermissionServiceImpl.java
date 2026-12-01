@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 文档级权限判定实现（对齐《落地规范》§3 的 DocViewPermission 等价物）。
+ * 文档级权限判定实现（按《落地规范》§3 的 DocViewPermission 等价物）。
  *
  * <p>判定路径：① 创建人 → ② 超管/内容管理员 → ③ 目录管理角色(manageRoleId) → ④ 显式共享。
  * 共享对象匹配经用户中心 Feign（{@link IUserClient}/{@link IDeptClient}）解析「角色/部门/岗位/分部」；
@@ -98,7 +98,7 @@ public class DocPermissionServiceImpl implements DocPermissionService {
     }
 
     /**
-     * 共享对象匹配（shareType 对齐 E9：1人员 2分部 3部门 4角色 5所有人 10岗位 80创建人）。
+     * 共享对象匹配（shareType 按：1人员 2分部 3部门 4角色 5所有人 10岗位 80创建人）。
      * 未覆盖类型（6群组/7客户/8客户类型/81直接上级/82所有上级/84本分部/85本部门）暂 fail-closed，
      * 待接 CRM 客户端 / 上级链解析后补全。
      */

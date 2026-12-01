@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 /**
  * 表单数据管理服务实现
  *
- * 核心逻辑对应 ecology 的 ModeDataManager.saveModeData()
+ * 核心逻辑对应 既有规范 的 ModeDataManager.saveModeData()
  */
 @Slf4j
 @Service
@@ -76,7 +76,7 @@ public class FormDataServiceImpl implements IFormDataService {
     /**
      * 行级「写」权限校验开关（编辑/删除他人创建的数据）。
      *
-     * <p>对齐 E9：创建人对自己创建的数据有完全控制权；命中共享规则（canViewAll）可改删全部。
+     * <p>按：创建人对自己创建的数据有完全控制权；命中共享规则（canViewAll）可改删全部。
      * 默认开启；若历史流程场景需要「审批人代改他人数据」，可配置为 false 关闭本校验。</p>
      */
     @Value("${blade.formmode.row-write-scope.enforce:true}")
@@ -161,7 +161,7 @@ public class FormDataServiceImpl implements IFormDataService {
             throw new RuntimeException("模块不存在: " + formDataDTO.getModeid());
         }
 
-        // billid 对齐 DDL bigint：FormDataDTO.billid 与 modeinfo.billid 均为 Long
+        // billid 按 DDL bigint：FormDataDTO.billid 与 modeinfo.billid 均为 Long
         Long billId = formDataDTO.getBillid() != null ? formDataDTO.getBillid() : modeInfo.getBillid();
         if (billId == null) {
             throw new RuntimeException("模块未关联表单");
@@ -196,7 +196,7 @@ public class FormDataServiceImpl implements IFormDataService {
         if (fieldValues == null) fieldValues = new HashMap<>();
 
         // ★ 公式赋值字段：按布局服务端重算（权威口径），并纳入「可保存字段清单」
-        //   （对齐 E9 FieldInfo.getFormulaNew：把公式 destfield 并入可保存字段列表）。
+        //   （按FieldInfo.getFormulaNew：把公式 destfield 并入可保存字段列表）。
         //   公式目标字段在布局里通常是「只读」——若沿用只读裁剪，算好的值会被丢掉；
         //   故这里单独标记：不被裁剪，且写入的是服务端重算的值（不信任客户端传值，防篡改）。
         Map<String, Object> formulaValues = resolveLayoutFormulas(billId, fieldValues);
@@ -263,7 +263,7 @@ public class FormDataServiceImpl implements IFormDataService {
         Long userId = currentUserId();
 
         // 目标表真实列（小写集合）：审计列/业务列只写表中存在的，
-        // 兼容 modedatacreator(ecology 迁移) / modedatacreater / lastMod* 等命名差异。
+        // 兼容 modedatacreator(既有规范 迁移) / modedatacreater / lastMod* 等命名差异。
         // 列类型元信息按表动态读取（对所有业务表生效），写值时按列类型兜底。
         Map<String, BizValueCoercer.ColumnMeta> colMeta = BizValueCoercer.loadColumnMeta(jdbcTemplate, mainTableName);
         Set<String> tableCols = new HashSet<>(colMeta.keySet());
@@ -350,7 +350,7 @@ public class FormDataServiceImpl implements IFormDataService {
             values.add(BizValueCoercer.coerce(colMeta.get(dbName.toLowerCase()), value));
         }
 
-        // ── 唯一性校验（对标 ecology RepeatVerifyService）──
+        // ── 唯一性校验（对标 既有规范 RepeatVerifyService）──
         // 按字段定义 uniquevalue=1 的列在保存前查重；确认重复则抛异常阻断保存。
         // 注：编辑时排除自身 id，避免「不改该字段也报重复」。
         Map<String, String> colNameMap = new LinkedHashMap<>();
@@ -462,7 +462,7 @@ public class FormDataServiceImpl implements IFormDataService {
     /**
      * 行级「写」权限校验（编辑/删除他人创建的数据）。
      *
-     * <p>对齐 E9：创建人对本人数据有完全控制权；命中共享规则（canViewAll）可改删全部。
+     * <p>按：创建人对本人数据有完全控制权；命中共享规则（canViewAll）可改删全部。
      * 仅当目标表存在创建人列时校验 —— 无 creator 列的历史表无法判定归属，跳过以免阻断。</p>
      *
      * @throws ServiceException 当前用户不在该行的数据范围内
@@ -871,7 +871,7 @@ public class FormDataServiceImpl implements IFormDataService {
     }
 
     /**
-     * 明细表数据落库（**先删后插**，对齐 ecology「非自定义明细表 delete where 关联列=主表ID 后 insert」）。
+     * 明细表数据落库（**先删后插**，按「非自定义明细表 delete where 关联列=主表ID 后 insert」）。
      *
      * <p><b>背景（最大缺口）</b>：物理明细表 {@code formtable_main_N_dtM} 已由
      * {@code DynamicTableServiceImpl} 创建，但 {@code FormDataDTO.detailTables} 此前只接收不消费，
@@ -880,7 +880,7 @@ public class FormDataServiceImpl implements IFormDataService {
      * <p><b>策略</b>：对每个明细表 → {@code DELETE WHERE 关联列 = 主表ID} → 逐行 INSERT
      * （id 雪花 + 关联列 + 业务列 + 审计列）。先删后插可天然覆盖「删除行 / 减少行」场景。</p>
      *
-     * <p><b>关联列</b>：优先 {@code main_id}（本项目建表列名），兼容 {@code mainid}（ecology 迁移表）。</p>
+     * <p><b>关联列</b>：优先 {@code main_id}（本项目建表列名），兼容 {@code mainid}（既有规范 迁移表）。</p>
      *
      * <p><b>容错</b>：单表失败仅记录 error 日志，<b>不阻断主表保存事务</b>（与审批触发同一策略）；
      * 主表已保存成功，明细失败可后续对账补偿。</p>
@@ -915,7 +915,7 @@ public class FormDataServiceImpl implements IFormDataService {
                 Map<String, String> columns = new LinkedHashMap<>();
                 colMeta.forEach((k, m) -> columns.put(k, m.name));
 
-                // 关联主表的列：main_id（本项目）> mainid（ecology 迁移）
+                // 关联主表的列：main_id（本项目）> mainid（既有规范 迁移）
                 String foundLinkCol = null;
                 for (String candidate : new String[]{"main_id", "mainid"}) {
                     String col = columns.get(candidate.toLowerCase());
@@ -1066,7 +1066,7 @@ public class FormDataServiceImpl implements IFormDataService {
 
     /**
      * 审计列（INSERT 分支）：目标表存在该列（候选名任一命中，大小写不敏感）才追加。
-     * 兼容 modedatacreator(ecology 迁移命名) / modedatacreater / lastMod* 等历史差异。
+     * 兼容 modedatacreator(既有规范 迁移命名) / modedatacreater / lastMod* 等历史差异。
      */
     private void appendAuditColumn(StringBuilder columns, StringBuilder placeholders, List<Object> values,
                                    Set<String> tableCols, String[] candidates, Object value) {
@@ -1099,7 +1099,7 @@ public class FormDataServiceImpl implements IFormDataService {
      *
      * <ol>
      *   <li>入参按「<b>表单ID</b>」→ {@code workflow_bill.table_name}；
-     *       覆盖 ecology 迁移表单（其表名与表单ID不同，如 {@code 2064530495200337922 → formtable_main_5}）</li>
+     *       覆盖 既有规范 迁移表单（其表名与表单ID不同，如 {@code 2064530495200337922 → formtable_main_5}）</li>
      *   <li>取不到再按「<b>模块ID</b>」→ {@code modeinfo.billid} → {@code formtable_main_{billid}}</li>
      * </ol>
      *
@@ -1212,8 +1212,8 @@ public class FormDataServiceImpl implements IFormDataService {
 
     @Override
     public Page<Map<String, Object>> pageFormData(Long modeId, Page<?> page, Map<String, Object> params) {
-        // 双口径解析主表名（与 getFormDataById 对齐）：
-        //   1) 入参按「表单ID」→ workflow_bill.table_name（覆盖 ecology 迁移表单）；
+        // 双口径解析主表名（与 getFormDataById 按）：
+        //   1) 入参按「表单ID」→ workflow_bill.table_name（覆盖 既有规范 迁移表单）；
         //   2) 取不到再按「模块ID」→ modeinfo.billid → formtable_main_{billid}。
         // 说明：前端当前未调用本接口（POST /form-data/page/{modeId} 无调用方），
         //       但「传 formId 被当 modeId」会静默返回空页，故按同一口径兜底，彻底消除该隐患。
@@ -1471,7 +1471,7 @@ public class FormDataServiceImpl implements IFormDataService {
      * 应用数据权限规则的行级过滤：{@code `col` IN (值域)}。
      *
      * <p>值域语义统一由 {@link DataScopeValueResolver} 给出（与上游
-     * {@code BladeDataScopeHandler#sqlCondition} 对齐）：全部(1)/管理员 → 不过滤；
+     * {@code BladeDataScopeHandler#sqlCondition} 按）：全部(1)/管理员 → 不过滤；
      * 本人(2) → 当前用户；本部门(3) → 当前部门；本部门及子级(4) → 当前部门 + 其子孙部门；
      * 自定义(5) → 受限形态的 scope_value。</p>
      *
@@ -1957,7 +1957,7 @@ public class FormDataServiceImpl implements IFormDataService {
             }
         }
 
-        // ── 唯一性校验（对标 ecology RepeatVerifyService）──
+        // ── 唯一性校验（对标 既有规范 RepeatVerifyService）──
         // 流程侧保存（/save-by-form）同样需要：避免重复提交 / 重复数据产生脏行。
         // 注：本路径没有现成字段列表，需按 formId 加载（billid 为 int，超范围时自动跳过校验）。
         checkUniqueFields(loadFieldsForUniqueCheck(dto.getFormId()), tableName, columns,
@@ -2068,7 +2068,7 @@ public class FormDataServiceImpl implements IFormDataService {
     }
 
     /**
-     * 唯一性校验（对标 ecology {@code RepeatVerifyService}）。
+     * 唯一性校验（对标 既有规范 {@code RepeatVerifyService}）。
      *
      * <p>按字段定义 {@code uniquevalue=1} 的列，在保存前查重：
      * {@code SELECT COUNT(1) FROM 表 WHERE 列=? [AND id<>?]}（编辑时排除自身）。
@@ -2138,8 +2138,8 @@ public class FormDataServiceImpl implements IFormDataService {
     /**
      * 为唯一性校验加载字段定义。
      *
-     * <p><b>类型对齐（2026-10-20）</b>：{@code workflow_billfield.billid} DDL 本就是 bigint，
-     * 实体/Mapper 已对齐 Long，故雪花 formId 可<b>直接查询</b>——此前因实体是 Integer 而加的
+     * <p><b>类型按（2026-10-20）</b>：{@code workflow_billfield.billid} DDL 本就是 bigint，
+     * 实体/Mapper 已按 Long，故雪花 formId 可<b>直接查询</b>——此前因实体是 Integer 而加的
      * 「超出 int 范围则跳过校验」兜底已移除，唯一性校验对迁移表单从此真实生效。</p>
      */
     private List<WorkflowBillField> loadFieldsForUniqueCheck(Long formId) {

@@ -8,7 +8,7 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（information_schema 守卫加列；CREATE TABLE IF NOT EXISTS；菜单/授权按 code/id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §12.5 P3（hpBaseElement / HPELEMENTTEMPLATE）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §12.5 P3（hpBaseElement / HPELEMENTTEMPLATE）
 --              独立元素库：元素定义入库可复用；页面元素记 lib_id 引用；
 --              封存(status=0)后不可新引，既有引用继续有效；被引用时禁止删除。
 -- 回滚脚本  :

@@ -8,7 +8,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 系统菜单只读 Mapper（对标泛微 LeftMenu/MainMenu 同一套引擎）
+ * 系统菜单只读 Mapper（对标既有规范 LeftMenu/MainMenu 同一套引擎）
  * <p>对应表：{@code blade_menu}（blade-system 维护）。dev 多服务共用数据源，
  * 门户「前端/后端菜单」直读系统菜单，按角色授权过滤（blade_role_menu）。</p>
  */

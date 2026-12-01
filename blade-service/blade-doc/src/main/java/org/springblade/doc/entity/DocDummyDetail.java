@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档 ↔ 虚拟目录挂载（对应 E9 DocDummyDetail）。
+ * 文档 ↔ 虚拟目录挂载（对应 既有规范 DocDummyDetail）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

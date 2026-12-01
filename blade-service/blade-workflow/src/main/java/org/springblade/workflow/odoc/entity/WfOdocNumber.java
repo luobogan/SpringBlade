@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文号规则配置（对应 E9 odoc_numberManage）
+ * 文号规则配置（对应 既有规范 odoc_numberManage）
  *
  * <p>定义机关代字、年份格式、流水位数与补零规则，并绑定流程定义与套红模板；并发取号
  * 依赖本表的 serial 流水与唯一约束。</p>

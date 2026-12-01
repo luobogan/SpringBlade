@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 密级收发限制规则控制器（对应 E9 SENDREUNITRESTRICTIONS / CommReceiveGroup）。
+ * 密级收发限制规则控制器（对应 既有规范 SENDREUNITRESTRICTIONS / CommReceiveGroup）。
  *
  * <p>路径与其它 odoc 控制器同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。
  * 提交时的强制校验由 {@code WfNodeMustDoActionExecutor} 完成；{@code /check} 供前端预校验。</p>

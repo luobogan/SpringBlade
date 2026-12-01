@@ -41,7 +41,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 人员状态流转服务实现类（P3，对齐 ecology hrm_state_proc_set）
+ * 人员状态流转服务实现类（P3，按hrm_state_proc_set）
  * <p>
  * 状态变更不再直接改字段：命中配置且已绑定流程 → 发起 Flowable 审批，
  * 由 blade-workflow 审批完成时回调 {@link #callback} 才落库 {@code person_status}。

@@ -7,10 +7,10 @@ import java.io.Serializable;
 
 /**
  * 门户应用设置保存入参（租户单例 upsert）
- * 对标泛微 portalsetting §16.3
+ * 对标既有规范 portalsetting §16.3
  */
 @Data
-@Schema(name = "门户应用设置入参", description = "门户全局应用设置（对标泛微 portalsetting）")
+@Schema(name = "门户应用设置入参", description = "门户全局应用设置（对标既有规范 portalsetting）")
 public class PortalSettingSaveDTO implements Serializable {
 
 	private static final long serialVersionUID = 1L;

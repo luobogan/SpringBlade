@@ -12,12 +12,12 @@ import lombok.EqualsAndHashCode;
 /**
  * 字段扩展属性实体类
  * 对应数据库表：mode_form_field_extend
- * 对标泛微E9 ModeFormFieldExtend 表
+ * 对标既有规范 ModeFormFieldExtend 表
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("mode_form_field_extend")
-@Schema(name = "字段扩展属性", description = "字段扩展属性实体（对标泛微E9）")
+@Schema(name = "字段扩展属性", description = "字段扩展属性实体（对标既有规范）")
 public class FieldExtend extends Model<FieldExtend> {
 
     @TableId(value = "id", type = IdType.AUTO)

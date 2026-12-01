@@ -11,13 +11,13 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 门户配置项实体（对标泛微 portalconfig 表 §16.6）
+ * 门户配置项实体（对标既有规范 portalconfig 表 §16.6）
  * <p>租户维度键值配置（ccode/vvalue/name/note），管理端列出并编辑取值；
  * 进程内缓存 + TTL，set 后 refresh 即时失效（对标 PortalConfigUtil）。</p>
  */
 @Data
 @TableName("blade_portal_config")
-@Schema(name = "门户配置项", description = "门户级键值配置（对标泛微 portalconfig）")
+@Schema(name = "门户配置项", description = "门户级键值配置（对标既有规范 portalconfig）")
 public class PortalConfig implements Serializable {
 
 	private static final long serialVersionUID = 1L;

@@ -22,7 +22,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 流程通知用户级接收配置实体（三期 T11.1，对齐 ecology ECOLOGY_MESSAGE_CONFIG）
+ * 流程通知用户级接收配置实体（三期 T11.1，按LEGACY_MESSAGE_CONFIG）
  *
  * <p>{@code user_id + flow_key} 唯一；{@code flow_key='*'} 表示全部流程（通配）。
  * 语义为"只存偏离默认值的记录"：默认接收，屏蔽才写 {@code enabled=0}，

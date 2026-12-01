@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 公文交换控制器（对应 E9 {@code OdocInnerChangeAction} + {@code OdocExchangeWorkflowAction}）。
+ * 公文交换控制器（对应 既有规范 {@code OdocInnerChangeAction} + {@code OdocExchangeWorkflowAction}）。
  *
  * <p>路径与 {@link WfOdocController} 同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。</p>
  */

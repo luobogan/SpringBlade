@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 门户权限判定（对标泛微 PortalRightUtil.checkUserRight，见 ecology-portal-config-analysis.md §13.4）
+ * 门户权限判定（对标既有规范 PortalRightUtil.checkUserRight，见 legacy-portal-config-analysis.md §13.4）
  * <p>判定口径：administrator 角色直通；否则直查 blade_role_menu 是否授予该权限码；
  * 结果按<b>请求级</b>缓存，避免同一请求内重复查库。查询异常按「无权限」处理（安全优先）。</p>
  */

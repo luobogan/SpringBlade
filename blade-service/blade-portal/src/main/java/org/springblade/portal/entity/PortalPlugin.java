@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户插件登记实体
  * 对应表：blade_portal_plugin
- * 对标泛微 E-cology：hppluginsetting（§14.2 G，pluginmanage 插件管理）
+ * 对标既有规范：hppluginsetting（§14.2 G，pluginmanage 插件管理）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_plugin")
-@Schema(name = "门户插件", description = "门户插件登记（pid/文件路径/启用/排序/类型，对标泛微 hppluginsetting）")
+@Schema(name = "门户插件", description = "门户插件登记（pid/文件路径/启用/排序/类型，对标既有规范 hppluginsetting）")
 public class PortalPlugin extends Model<PortalPlugin> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

@@ -1,5 +1,5 @@
 -- -----------------------------------------------------------------------------
--- 迁移脚本：收发文单位 + 公共组（对齐泛微 E9 DOCRECEIVEUNIT / receiveunit_group）
+-- 迁移脚本：收发文单位 + 公共组（按DOCRECEIVEUNIT / receiveunit_group）
 -- -----------------------------------------------------------------------------
 -- 版本      : V2026.10.16_030
 -- 目标库    : blade_workflow（odoc 业务表所在库）
@@ -9,8 +9,8 @@
 -- 回滚      : DROP TABLE wf_odoc_receive_group; DROP TABLE wf_odoc_receive_unit;
 --
 -- 背景
---   收发文单位从自由文本升级为单位档案（层级/内部外部），并补齐 E9 完全缺失的公共组。
---   密级收发限制（E9 SENDREUNITRESTRICTIONS / CommReceiveGroup）暂不建模，留后续。
+--   收发文单位从自由文本升级为单位档案（层级/内部外部），并补齐 既有规范 完全缺失的公共组。
+--   密级收发限制（既有规范 SENDREUNITRESTRICTIONS / CommReceiveGroup）暂不建模，留后续。
 
 CREATE TABLE IF NOT EXISTS `wf_odoc_receive_unit` (
   `id`                     BIGINT       NOT NULL COMMENT '主键(雪花)',

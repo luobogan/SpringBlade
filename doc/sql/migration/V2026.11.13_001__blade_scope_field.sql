@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS `blade_scope_field` (
   `is_editable`     tinyint      NOT NULL DEFAULT 0      COMMENT '是否可编辑：1是 0否',
   `sort`            int          NOT NULL DEFAULT 0      COMMENT '列展示顺序（升序）',
   `width`           int          DEFAULT NULL            COMMENT '列宽（px）',
-  `align`           varchar(16)  DEFAULT NULL            COMMENT '对齐方式：left/center/right',
+  `align`           varchar(16)  DEFAULT NULL            COMMENT '按方式：left/center/right',
   `tenant_id`       varchar(64)  DEFAULT '000000'        COMMENT '租户ID',
   `create_user`     bigint       DEFAULT NULL            COMMENT '创建人',
   `create_dept`     bigint       DEFAULT NULL            COMMENT '创建部门',

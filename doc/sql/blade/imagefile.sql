@@ -1,5 +1,5 @@
 -- ImageFile 表创建脚本
--- 参考 ecology 项目的 ImageFile 表结构
+-- 参考 既有规范 项目的 ImageFile 表结构
 
 CREATE TABLE IF NOT EXISTS `ImageFile` (
   `imagefileid` bigint NOT NULL COMMENT '附件ID',

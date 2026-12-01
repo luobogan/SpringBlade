@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 新闻模板库服务实现（对标泛微 newstemplate §15.4 C1，PAGENEWSTEMPLATE）
+ * 新闻模板库服务实现（对标既有规范 newstemplate §15.4 C1，PAGENEWSTEMPLATE）
  */
 @Slf4j
 @Service

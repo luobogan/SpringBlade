@@ -10,7 +10,7 @@
 -- 回滚脚本  : DROP TABLE IF EXISTS `workflow_formula`;
 --
 -- 背景
---   对齐泛微 E9 workflow_formula 表（新建自定义函数）。用户在公式弹框的「函数」面板里
+--   按workflow_formula 表（新建自定义函数）。用户在公式弹框的「函数」面板里
 --   维护自定义函数（名称 / 描述 / 分类 / JS 实现），保存后在公式表达式里即可像内置函数
 --   一样被引用（如 MYFUNC(A1)）。
 --   作用域 formscope 为空表示全局可用；也可绑定到具体表单ID，仅该表单的公式面板可见。
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `workflow_formula` (
     PRIMARY KEY (`id`),
     KEY `idx_workflow_formula_scope` (`formscope`),
     KEY `idx_workflow_formula_category` (`category`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '自定义函数（对标泛微E9 workflow_formula）';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '自定义函数（对标既有规范 workflow_formula）';
 
 -- 校验
 SELECT

@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 门户协同区控制器（对标泛微 synergy §15.7 C2；知识型延后，本期实现 workflow/form/node）。
+ * 门户协同区控制器（对标既有规范 synergy §15.7 C2；知识型延后，本期实现 workflow/form/node）。
  * <p>深度对接 blade-workflow：绑定流程/节点/字段经其 Feign 端点拉取真实选项。</p>
  */
 @RestController

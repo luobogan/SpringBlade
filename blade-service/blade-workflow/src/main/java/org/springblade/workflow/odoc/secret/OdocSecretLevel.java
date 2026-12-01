@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * 秘密等级序数（用于密级收发限制的范围比较）。
  *
- * <p>与字典 {@code wf_odoc_dict(dict_type=secret_level)} 的种子名称对齐：
+ * <p>与字典 {@code wf_odoc_dict(dict_type=secret_level)} 的种子名称按：
  * 公开 &lt; 秘密 &lt; 机密 &lt; 绝密。无法识别的名称返回 -1（调用方据此跳过校验，避免误伤）。</p>
  */
 public final class OdocSecretLevel {

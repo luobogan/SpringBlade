@@ -2,8 +2,8 @@
 
 > 分析对象：
 >
-> - `D:\Weaver2020\ecology`：Ecology 部署运行包，主要看 JSP、运行脚本、表结构 SQL。
-> - `E:\project\ecology\ecology`：Ecology Java 源码，主要看后端权限与菜单加载逻辑。
+> - `D:\既有规范2020\既有规范`：既有规范 部署运行包，主要看 JSP、运行脚本、表结构 SQL。
+> - `E:\project\既有规范\既有规范`：既有规范 Java 源码，主要看后端权限与菜单加载逻辑。
 > - `D:\project\springbladeandreact\SpringBlade`：当前 SpringBlade 建模实现。
 >
 > 核心结论：
@@ -36,7 +36,7 @@
 菜单权限：lh 没有角色，菜单没有授权给 lh
 ```
 
-在 Ecology 和当前 SpringBlade 中，都是两条链路：
+在 既有规范 和当前 SpringBlade 中，都是两条链路：
 
 ```text
 链路 A：建模模块/字段/数据权限
@@ -56,11 +56,11 @@
 
 ---
 
-## 2. Ecology 是怎么处理的
+## 2. 既有规范 是怎么处理的
 
 ### 2.1 建模本体：模块、表单、字段、数据权限
 
-Ecology 的建模主要由这些表承载：
+既有规范 的建模主要由这些表承载：
 
 | 类型 | 表 | 说明 |
 |---|---|---|
@@ -75,12 +75,12 @@ Ecology 的建模主要由这些表承载：
 关键证据：
 
 ```text
-D:\Weaver2020\ecology\data\Oracle\1table.sql:7458-7467        workflow_bill
-D:\Weaver2020\ecology\data\Oracle\1table.sql:7470-7479        workflow_billfield
-D:\Weaver2020\ecology\data\Oracle\sql2012080803.sql:32-43     modeinfo
-D:\Weaver2020\ecology\data\Oracle\sql2012080803.sql:278-286   moderightinfo
-D:\Weaver2020\ecology\data\Oracle\sql201502030403.sql:1-9     ModeFieldAuthorize
-D:\Weaver2020\ecology\data\Oracle\sql201708030503.sql:1-12    moderightinfo_matrix
+D:\既有规范2020\既有规范\data\Oracle\1table.sql:7458-7467        workflow_bill
+D:\既有规范2020\既有规范\data\Oracle\1table.sql:7470-7479        workflow_billfield
+D:\既有规范2020\既有规范\data\Oracle\sql2012080803.sql:32-43     modeinfo
+D:\既有规范2020\既有规范\data\Oracle\sql2012080803.sql:278-286   moderightinfo
+D:\既有规范2020\既有规范\data\Oracle\sql201502030403.sql:1-9     ModeFieldAuthorize
+D:\既有规范2020\既有规范\data\Oracle\sql201708030503.sql:1-12    moderightinfo_matrix
 ```
 
 模块创建流程：
@@ -96,13 +96,13 @@ formmode/setup/ModeOperation.jsp
 证据：
 
 ```text
-E:\project\ecology\ecology\src\weaver\formmode\setup\ModeSetUtil.java:393-434
-D:\Weaver2020\ecology\formmode\setup\ModeOperation.jsp:96-140
+E:\project\既有规范\既有规范\src\既有规范\formmode\setup\ModeSetUtil.java:393-434
+D:\既有规范2020\既有规范\formmode\setup\ModeOperation.jsp:96-140
 ```
 
-### 2.2 Ecology 的建模权限主体
+### 2.2 既有规范 的建模权限主体
 
-Ecology 建模权限 `moderightinfo.sharetype` 支持：
+既有规范 建模权限 `moderightinfo.sharetype` 支持：
 
 ```text
 1 = 人员
@@ -117,8 +117,8 @@ Ecology 建模权限 `moderightinfo.sharetype` 支持：
 证据：
 
 ```text
-D:\Weaver2020\ecology\formmode\setup\ModeShareAdd.jsp:117-132
-E:\project\ecology\ecology\src\weaver\formmode\search\FormModeRightInfo.java:35-37
+D:\既有规范2020\既有规范\formmode\setup\ModeShareAdd.jsp:117-132
+E:\project\既有规范\既有规范\src\既有规范\formmode\search\FormModeRightInfo.java:35-37
 ```
 
 注意：这里的“人员”是建模数据权限主体：
@@ -140,9 +140,9 @@ moderightinfo.relatedid = userid
 这个用户能不能在菜单里看到入口
 ```
 
-### 2.3 Ecology 的菜单体系是另一套
+### 2.3 既有规范 的菜单体系是另一套
 
-Ecology 菜单不是简单一张表，常见包括：
+既有规范 菜单不是简单一张表，常见包括：
 
 | 菜单表 | 说明 |
 |---|---|
@@ -154,12 +154,12 @@ Ecology 菜单不是简单一张表，常见包括：
 表结构证据：
 
 ```text
-D:\Weaver2020\ecology\data\Oracle\sql20050417.sql:2-71
-D:\Weaver2020\ecology\data\Oracle\sql2009061903.sql:79-104
-D:\Weaver2020\ecology\data\Oracle\sql201410130903.sql:439-449
+D:\既有规范2020\既有规范\data\Oracle\sql20050417.sql:2-71
+D:\既有规范2020\既有规范\data\Oracle\sql2009061903.sql:79-104
+D:\既有规范2020\既有规范\data\Oracle\sql201410130903.sql:439-449
 ```
 
-### 2.4 Ecology 建模菜单通常是手工创建
+### 2.4 既有规范 建模菜单通常是手工创建
 
 普通建模模块创建时，不会自动写菜单表。
 
@@ -176,11 +176,11 @@ formmode/setup/modelAdd.jsp
 证据：
 
 ```text
-D:\Weaver2020\ecology\formmode\setup\modelAdd.jsp:229-230
-D:\Weaver2020\ecology\formmode\setup\modelAdd.jsp:894-908
-D:\Weaver2020\ecology\formmode\setup\modelMenuAdd.jsp:162-166
-D:\Weaver2020\ecology\formmode\menu\CreateMenuNew.jsp:13-20
-E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuMaint.java:85
+D:\既有规范2020\既有规范\formmode\setup\modelAdd.jsp:229-230
+D:\既有规范2020\既有规范\formmode\setup\modelAdd.jsp:894-908
+D:\既有规范2020\既有规范\formmode\setup\modelMenuAdd.jsp:162-166
+D:\既有规范2020\既有规范\formmode\menu\CreateMenuNew.jsp:13-20
+E:\project\既有规范\既有规范\src\既有规范\systeminfo\menuconfig\MenuMaint.java:85
 ```
 
 常见建模菜单 URL：
@@ -193,7 +193,7 @@ E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuMaint.java:85
 /formmode/report/ReportCondition.jsp?id=...
 ```
 
-也就是说 Ecology 是：
+也就是说 既有规范 是：
 
 ```text
 先建建模模块
@@ -207,7 +207,7 @@ E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuMaint.java:85
 建模块时自动把权限主体变成菜单授权
 ```
 
-### 2.5 Ecology 用户登录时如何加载菜单
+### 2.5 既有规范 用户登录时如何加载菜单
 
 前端菜单加载链路：
 
@@ -219,12 +219,12 @@ GetFrontEndMenuCmd
 证据：
 
 ```text
-E:\project\ecology\ecology\src\com\engine\portal\cmd\menu\GetFrontEndMenuCmd.java:52-55
-E:\project\ecology\ecology\src\com\engine\portal\cmd\menu\GetFrontEndMenuCmd.java:78-80
-E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuUtil.java:310
+E:\project\既有规范\既有规范\src\com\engine\portal\cmd\menu\GetFrontEndMenuCmd.java:52-55
+E:\project\既有规范\既有规范\src\com\engine\portal\cmd\menu\GetFrontEndMenuCmd.java:78-80
+E:\project\既有规范\既有规范\src\既有规范\systeminfo\menuconfig\MenuUtil.java:310
 ```
 
-E9 菜单共享主体编码：
+既有规范 菜单共享主体编码：
 
 ```text
 1 = 部门
@@ -238,7 +238,7 @@ E9 菜单共享主体编码：
 证据：
 
 ```text
-E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuUtil.java:461-503
+E:\project\既有规范\既有规范\src\既有规范\systeminfo\menuconfig\MenuUtil.java:461-503
 ```
 
 菜单“人员”判断：
@@ -251,10 +251,10 @@ menushareinfo.sharevalue = userid
 证据：
 
 ```text
-E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuUtil.java:475-477
+E:\project\既有规范\既有规范\src\既有规范\systeminfo\menuconfig\MenuUtil.java:475-477
 ```
 
-### 2.6 Ecology 中两类“人员”编码不同
+### 2.6 既有规范 中两类“人员”编码不同
 
 这是最容易混淆的地方：
 
@@ -267,7 +267,7 @@ E:\project\ecology\ecology\src\weaver\systeminfo\menuconfig\MenuUtil.java:475-47
 
 源码中没有发现把建模人员权限自动转换成菜单人员授权的桥接逻辑。
 
-所以 Ecology 的结论是：
+所以 既有规范 的结论是：
 
 ```text
 建模人员权限 ≠ 菜单人员授权
@@ -581,9 +581,9 @@ hasPermission 还可能因为按钮码/权限加载链路不完整而表现异�
 
 ---
 
-## 5. SpringBlade 与 Ecology 的本质差异
+## 5. SpringBlade 与 既有规范 的本质差异
 
-| 维度 | Ecology | SpringBlade 当前 |
+| 维度 | 既有规范 | SpringBlade 当前 |
 |---|---|---|
 | 建模模块 | `modeinfo` | `modeinfo` |
 | 表单 | `workflow_bill` | `workflow_bill` |
@@ -600,7 +600,7 @@ hasPermission 还可能因为按钮码/权限加载链路不完整而表现异�
 结论：
 
 ```text
-当前 SpringBlade 比 Ecology 更简化：
+当前 SpringBlade 比 既有规范 更简化：
 菜单授权只保留角色维度；
 但建模权限仍支持多主体；
 因此人员级建模权限天然无法转化为菜单入口。
@@ -643,7 +643,7 @@ hasPermission 还可能因为按钮码/权限加载链路不完整而表现异�
 
 ### 方案 B：Ecosystem-like 独立菜单共享表
 
-这是最接近 Ecology 的完整方案。
+这是最接近 既有规范 的完整方案。
 
 新增或复用一张菜单共享表：
 
@@ -694,7 +694,7 @@ postId 命中的菜单
 优点：
 
 ```text
-完整对齐 Ecology 思路
+完整按思路
 菜单和建模权限可以保持主体一致
 人员、部门、岗位、分部都能单独控制菜单
 ```
@@ -773,7 +773,7 @@ lh 没有角色；
 
 ### 对产品化改造
 
-建议按 Ecology 的两层模型补齐：
+建议按 既有规范 的两层模型补齐：
 
 ```text
 建模权限层：继续用 moderightinfo / modefieldauthorize / modedatasharerule
@@ -811,7 +811,7 @@ blade_role_menu 只能表达角色 → 菜单
 
 ## 8. 一句话总结
 
-Ecology 和当前 SpringBlade 都遵循同一个本质：
+既有规范 和当前 SpringBlade 都遵循同一个本质：
 
 ```text
 建模权限决定“进去能做什么”，

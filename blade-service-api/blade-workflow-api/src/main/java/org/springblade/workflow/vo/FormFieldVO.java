@@ -12,7 +12,7 @@ import java.util.List;
  * 表单字段描述（condition 驱动）。
  *
  * <p>前端按此描述动态渲染表单控件，新增/调整字段只需改后端字段清单，无需前端改代码。
- * 该设计对齐 ecology「路径设置」的 conditioninfo 机制（后端下发字段元数据）。</p>
+ * 该设计按「路径设置」的 conditioninfo 机制（后端下发字段元数据）。</p>
  */
 @Data
 @Schema(description = "表单字段描述（condition 驱动）")
@@ -74,16 +74,16 @@ public class FormFieldVO implements Serializable {
     @Schema(description = "互斥校验不通过时的提示文案")
     private String conflictMessage;
 
-    @Schema(description = "只读（对齐 ecology viewAttr<3）：渲染时控件禁用")
+    @Schema(description = "只读（按viewAttr<3）：渲染时控件禁用")
     private Boolean readOnly;
 
-    @Schema(description = "校验规则串，对齐 ecology SearchConditionItem.rules，如 required|stringLength:200")
+    @Schema(description = "校验规则串，按SearchConditionItem.rules，如 required|stringLength:200")
     private String rules;
 
-    @Schema(description = "select 渲染形态：1普通下拉 2多选 3单选；对齐 ecology detailtype")
+    @Schema(description = "select 渲染形态：1普通下拉 2多选 3单选；按detailtype")
     private Integer detailtype;
 
-    @Schema(description = "浏览框参数（control=browser 时使用），对齐 ecology BrowserBean")
+    @Schema(description = "浏览框参数（control=browser 时使用），按BrowserBean")
     private BrowserParamVO browser;
 
     @Schema(description = "值拆分映射（如 formSelect 拆成 formType / formId 两个字段）")
@@ -116,7 +116,7 @@ public class FormFieldVO implements Serializable {
     }
 
     @Data
-    @Schema(description = "浏览框参数（对齐 ecology BrowserBean）")
+    @Schema(description = "浏览框参数（按BrowserBean）")
     public static class BrowserParamVO implements Serializable {
         private static final long serialVersionUID = 1L;
         @Schema(description = "浏览框类型，如 workflowType / wfFormBrowser / doc")
@@ -125,9 +125,9 @@ public class FormFieldVO implements Serializable {
         private String icon;
         @Schema(description = "图标背景色")
         private String iconBgcolor;
-        @Schema(description = "是否显示新增按钮（对齐 ecology hasAddBtn）")
+        @Schema(description = "是否显示新增按钮（按hasAddBtn）")
         private Boolean hasAdd;
-        @Schema(description = "是否多选（对齐 ecology multiple）")
+        @Schema(description = "是否多选（按multiple）")
         private Boolean multiple;
     }
 

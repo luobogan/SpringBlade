@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文模块通用设置（单例，对齐 E9 应用设置-通用设置里 odoc 专属开关）。
+ * 公文模块通用设置（单例，按应用设置-通用设置里 odoc 专属开关）。
  *
  * <p>只放 odoc 模块级、且会被消费的开关，避免与 blade 既有菜单/权限体系重复：
  * 是否开放 OFD 版式、以及新建流程建文设置时的默认值（版式格式/强制套红/必须签章）。</p>

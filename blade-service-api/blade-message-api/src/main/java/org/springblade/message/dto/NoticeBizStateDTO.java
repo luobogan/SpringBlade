@@ -22,7 +22,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 流程通知业务状态回写请求 DTO（对齐 ecology {@code Util_Message.updateBizState}）
+ * 流程通知业务状态回写请求 DTO（按{@code Util_Message.updateBizState}）
  *
  * <p>审批完成后由 blade-workflow 经内部 Feign 调用，把该业务引用关联的历史通知
  * 批量标记业务状态，让通知列表不再是永久的「待办」。幂等：重复调用结果一致。</p>

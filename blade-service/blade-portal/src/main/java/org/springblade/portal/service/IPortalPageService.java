@@ -24,7 +24,7 @@ public interface IPortalPageService {
 	/**
 	 * 我的门户聚合
 	 * <p>
-	 * 可见性规则（对标泛微元素共享 sharelevel）：
+	 * 可见性规则（对标既有规范元素共享 sharelevel）：
 	 * 默认页（is_default=1）对所有人可见；其余页面需命中授权
 	 * （1=全员 / 2=本部门 / 3=本人）。全部不命中时回退默认页，无默认页则返回空结果。
 	 * </p>
@@ -69,7 +69,7 @@ public interface IPortalPageService {
 	boolean remove(Long pageId);
 
 	/**
-	 * 导出页面完整配置（对标泛微 portalimport）
+	 * 导出页面完整配置（对标既有规范 portalimport）
 	 *
 	 * @param pageId 页面ID
 	 * @return 页面 + 元素 + 授权；页面不存在或已删除返回 null
@@ -101,7 +101,7 @@ public interface IPortalPageService {
 	MyPortalVO getPreLoginPortal(String portalCode);
 
 	/**
-	 * 查询页面可见范围（授权）列表（对标泛微元素共享 elementshareinfo）。
+	 * 查询页面可见范围（授权）列表（对标既有规范元素共享 elementshareinfo）。
 	 *
 	 * @param pageId 页面ID
 	 * @return 该页全部未删除授权

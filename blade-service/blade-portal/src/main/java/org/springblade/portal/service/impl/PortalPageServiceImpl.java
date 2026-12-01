@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
 /**
  * 门户页面服务实现
  * <p>
- * 「我的门户」聚合口径（对标泛微：homepage + hpelement + hpElementSettingDetail）：
+ * 「我的门户」聚合口径（对标既有规范：homepage + hpelement + hpElementSettingDetail）：
  * <pre>
  *   目标页解析优先级：portalCode 精确 &gt; 机构默认首页(按部门祖先链最具体) &gt; 全局默认页 &gt; 命中授权页
  *   元素个性化 = blade_portal_element（基准）被 blade_portal_element_setting（当前用户）覆盖
@@ -926,7 +926,7 @@ public class PortalPageServiceImpl implements IPortalPageService {
 
 	/**
 	 * 解析用户所属分部：部门树最浅的非零祖先；自身即顶层部门（无祖先链）时分部=自身。
-	 * 对标泛微 shareinnerhp type=6 分部（SpringBlade 无独立分部表，以顶层部门为分部口径）。
+	 * 对标既有规范 shareinnerhp type=6 分部（SpringBlade 无独立分部表，以顶层部门为分部口径）。
 	 */
 	private Long resolveBranchId(String deptId) {
 		Long deptIdLong = toLongOrNull(deptId);

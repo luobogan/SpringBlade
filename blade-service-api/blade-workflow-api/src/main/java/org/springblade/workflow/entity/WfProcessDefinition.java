@@ -11,7 +11,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 流程定义实体
  *
- * <p>对齐 ecology {@code workflow_base}；status 三态：0草稿 1已发布 3测试（2停用已废除，仅存量数据）。</p>
+ * <p>按{@code workflow_base}；status 三态：0草稿 1已发布 3测试（2停用已废除，仅存量数据）。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -48,7 +48,7 @@ public class WfProcessDefinition extends TenantEntity {
     private Long draftRevision;
 
     /**
-     * 版本组锚点（对齐 ecology workflow_base.activeVersionID）。
+     * 版本组锚点（按workflow_base.activeVersionID）。
      *
      * <p>同一流程的多个版本（同 procKey，version 递增）各自一行记录，
      * 组内每行的该字段都指向「当前激活版本」的 defId；首版 = 自身 id，
@@ -105,13 +105,13 @@ public class WfProcessDefinition extends TenantEntity {
     @Schema(description = "是否自由流程")
     private Integer isFree;
 
-    @Schema(description = "自由流程类型：1简易 2高级（对齐 ecology newFreeWfType）")
+    @Schema(description = "自由流程类型：1简易 2高级（按newFreeWfType）")
     private Integer freeWfType;
 
     @Schema(description = "自由流程预置通用审批节点数量；NULL=未配置（按默认5处理）；调整后须重新发布刷新 proc_def_id")
     private Integer freeNodePoolSize;
 
-    @Schema(description = "路径类型（对齐 ecology path_type 字典 code）")
+    @Schema(description = "路径类型（按path_type 字典 code）")
     private String type;
 
     @Schema(description = "对应表单类型：0自定义表单 1系统表单")
@@ -124,7 +124,7 @@ public class WfProcessDefinition extends TenantEntity {
     private Integer sortOrder;
 
     /**
-     * 归档管理策略（JSON 串，对标 ecology {@code workflow_base.isoverrb / isoveriv}）。
+     * 归档管理策略（JSON 串，对标 既有规范 {@code workflow_base.isoverrb / isoveriv}）。
      *
      * <p>流程级配置：在「流程设计 → 归档与撤回」页签录入，「流程监控」按<b>同一份</b>配置
      * 决定监管动作的显隐与后端强制校验（单一事实源，监控端不另存配置）。
@@ -150,7 +150,7 @@ public class WfProcessDefinition extends TenantEntity {
      * <ul>
      *   <li>{@code recallEnabled}：是否允许「强制收回」</li>
      *   <li>{@code rejectEnabled}：是否允许「监控回退」</li>
-     *   <li>{@code remindSelect}：允许前端用户选择是否提醒（总闸，对齐 ecology {@code workflow_base.isrejectremind}；
+     *   <li>{@code remindSelect}：允许前端用户选择是否提醒（总闸，按{@code workflow_base.isrejectremind}；
      *       节点级 {@code settings.reject.remind} 为节点覆盖）</li>
      *   <li>{@code recallTargetScope}：强制收回落点范围 —
      *       {@code create}(仅创建节点) / {@code history}(已办+创建) / {@code all}(任意可停节点) / {@code specified}(指定清单)</li>
@@ -161,7 +161,7 @@ public class WfProcessDefinition extends TenantEntity {
     private String recallManage;
 
     /**
-     * 流程功能设置（JSON 串，对齐 ecology baseSet/functionSet）。
+     * 流程功能设置（JSON 串，按baseSet/functionSet）。
      *
      * <p>包含标题策略、水印、手机/客户门户、批量提交、共享/转发权限、表单日志、
      * 文档赋权、Excel/内容导入、自动处理、相关交流、邮件审批等流程级开关。
@@ -170,23 +170,23 @@ public class WfProcessDefinition extends TenantEntity {
     @Schema(description = "流程功能设置JSON：标题/水印/批量提交/自动处理/导入/交流/邮件审批等")
     private String functionSettings;
 
-    /** 流程提醒设置（JSON 串，对齐 ecology baseSet/remindSet）。 */
+    /** 流程提醒设置（JSON 串，按baseSet/remindSet）。 */
     @Schema(description = "流程提醒设置JSON：提醒方式/范围/提交确认/错误提醒人等")
     private String remindSettings;
 
-    /** 流程附件设置（JSON 串，对齐 ecology baseSet/annexSet）。 */
+    /** 流程附件设置（JSON 串，按baseSet/annexSet）。 */
     @Schema(description = "流程附件设置JSON：上传/删除/批量下载策略")
     private String annexSettings;
 
-    /** 流程签字意见设置（JSON 串，对齐 ecology baseSet/signOption）。 */
+    /** 流程签字意见设置（JSON 串，按baseSet/signOption）。 */
     @Schema(description = "流程签字意见设置JSON：显示顺序/来源/关联/附件/插入位置")
     private String opinionSettings;
 
-    /** 流程自定义页面设置（JSON 串，对齐 ecology baseSet/customPage）。 */
+    /** 流程自定义页面设置（JSON 串，按baseSet/customPage）。 */
     @Schema(description = "流程自定义页面设置JSON：地址/启用/资源类型")
     private String customPageSettings;
 
-    /** 流程高级设置（JSON 串，对齐 ecology advanceSet 及其页签）。 */
+    /** 流程高级设置（JSON 串，按advanceSet 及其页签）。 */
     @Schema(description = "流程高级设置JSON：编号/督办/联动/报表/签批/功能管理等")
     private String advancedSettings;
 
@@ -195,7 +195,7 @@ public class WfProcessDefinition extends TenantEntity {
      *
      * <p>主键为 ASSIGN_ID 雪花 ID（19 位），若以 JSON 数字返回，前端 JS 解析会丢失精度，
      * 导致编辑保存时 {@code updateById} 用失真主键命中 0 行（后端仍回 success，表现为「假成功」）。
-     * 对齐 BladeX 标准实体做法：id 一律转字符串。</p>
+     * 按 BladeX 标准实体做法：id 一律转字符串。</p>
      */
     @Override
     @JsonSerialize(using = ToStringSerializer.class)

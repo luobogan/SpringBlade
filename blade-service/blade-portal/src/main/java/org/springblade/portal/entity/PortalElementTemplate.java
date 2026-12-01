@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户元素模板实体
  * 对应表：blade_portal_element_template
- * 对标泛微 E-cology：HPELEMENTTEMPLATE（§15.3 B2 elementtemplate 元素模板库：另存为/预览/批量删除）
+ * 对标既有规范：HPELEMENTTEMPLATE（§15.3 B2 elementtemplate 元素模板库：另存为/预览/批量删除）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_element_template")
-@Schema(name = "门户元素模板", description = "元素配置快照模板（对标泛微 HPELEMENTTEMPLATE）")
+@Schema(name = "门户元素模板", description = "元素配置快照模板（对标既有规范 HPELEMENTTEMPLATE）")
 public class PortalElementTemplate extends Model<PortalElementTemplate> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

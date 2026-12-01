@@ -11,7 +11,7 @@
 --   DROP TABLE IF EXISTS `wf_workflow_type`;
 --
 -- 背景
---   对齐 ecology「路径类型」浏览框（BrowserBean type=wftype）。前端新增/编辑「路径」
+--   按「路径类型」浏览框（BrowserBean type=wftype）。前端新增/编辑「路径」
 --   时，「路径类型」字段改用 BROWSER 控件：点击弹出选择弹窗，经
 --   GET /api/blade-workflow/definition/browser/wftype 取数，回写 workflow_type.id。
 --   本表即该浏览框的数据源。

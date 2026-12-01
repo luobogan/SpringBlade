@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 外部交换平台设置（对接其他 OA，对应 E9 odoc_exchange_com_admin/com_* 配置）。
+ * 外部交换平台设置（对接其他 OA，对应 既有规范 odoc_exchange_com_admin/com_* 配置）。
  *
  * <p>type：ws=WebService / ftp=FTP。真正收发由 {@code IOdocExchangeClient} 适配器完成，
  * 适配器实现属环境相关（依赖对方平台契约），此处仅持久化连接配置。</p>

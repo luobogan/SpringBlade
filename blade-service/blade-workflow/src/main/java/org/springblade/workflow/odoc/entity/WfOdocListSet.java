@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文列表列设置（对应 E9 {@code OdocCustomListSet}，按列表编码单例）。
+ * 公文列表列设置（对应 既有规范 {@code OdocCustomListSet}，按列表编码单例）。
  *
  * <p>存某列表（待办/已办/督办/统计/交换…）默认隐藏的列 key（CSV）。前端据此过滤列显隐。
  * 当前为「按列表」的管理员级默认配置（非按用户）；按用户维度留后续。</p>

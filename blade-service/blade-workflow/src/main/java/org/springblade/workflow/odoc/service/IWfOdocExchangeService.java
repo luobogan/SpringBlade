@@ -8,7 +8,7 @@ import org.springblade.workflow.odoc.entity.WfOdocExchangeSetting;
 import java.util.List;
 
 /**
- * 公文交换服务（对应 E9 OdocInnerChangeAction 内部交换 + OdocExchangeWorkflowAction 外部交换）。
+ * 公文交换服务（对应 既有规范 OdocInnerChangeAction 内部交换 + OdocExchangeWorkflowAction 外部交换）。
  */
 public interface IWfOdocExchangeService {
 

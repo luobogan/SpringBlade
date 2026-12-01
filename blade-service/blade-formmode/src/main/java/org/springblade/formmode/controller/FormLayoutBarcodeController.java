@@ -29,11 +29,11 @@ import java.util.Map;
 /**
  * Excel 表单布局「二维/条形码」元素的码图生成。
  *
- * <p>对齐泛微 E9：</p>
+ * <p>按：</p>
  * <ul>
- *   <li>{@code /workflow/createQRCode?msg=...} → {@code CreateQRCodeServlet.java:43-69}（ZXing QR_CODE）</li>
+ *   <li>{@code /workflow/createQRCode?msg=...} → {@code 外部系统同类实现}（ZXing QR_CODE）</li>
  *   <li>{@code /workflow/createWfBarCode?msg=...&type=code128&hrp=none} →
- *       {@code ParseExcelLayout.java:2089-2124}（CODE_128，中文内容回退占位图）</li>
+ *       {@code 外部系统同类实现}（CODE_128，中文内容回退占位图）</li>
  * </ul>
  *
  * <p>本项目由 {@code ExcelPreview/components/ElementNodes.tsx#BarcodeImage} 以 fetch + Blob 方式取图，
@@ -93,7 +93,7 @@ public class FormLayoutBarcodeController {
             headers.setCacheControl(CacheControl.noStore().getHeaderValue());
             return new ResponseEntity<>(out.toByteArray(), headers, org.springframework.http.HttpStatus.OK);
         } catch (WriterException e) {
-            // CODE_128 不支持中文等非 ASCII 内容：对齐 E9 的 illegalBarCode 回退语义
+            // CODE_128 不支持中文等非 ASCII 内容：按的 illegalBarCode 回退语义
             return badRequest("条形码内容含非 ASCII 字符，请改用二维码或英文内容");
         } catch (IOException e) {
             return badRequest("码图输出失败：" + e.getMessage());

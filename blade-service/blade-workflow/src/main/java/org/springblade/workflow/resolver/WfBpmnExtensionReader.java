@@ -98,7 +98,7 @@ public class WfBpmnExtensionReader {
         }
         WfProcessNode p = toProcessNode(defId, nodeKey, n.getName(), BpmnExtensionUtil.readNode(n));
         // 非 UserTask 业务元素（结束/网关/等待/自动…）：元素类型映射是 nodeType 的权威口径，
-        // 与 nodes()/syntheticNode 对齐（这些元素的 wf:node 常缺 nodeType 属性）。
+        // 与 nodes()/syntheticNode 按（这些元素的 wf:node 常缺 nodeType 属性）。
         if (!(n instanceof UserTask)) {
             Integer t = nodeTypeByElement(n);
             if (t != null) {
@@ -478,19 +478,19 @@ public class WfBpmnExtensionReader {
         return node == null ? List.of() : node.detailPerms;
     }
 
-    /** 节点明细表整表权限列表（空列表表示无配置；字段与 {@code wf_node_detail_perm} 表对齐） */
+    /** 节点明细表整表权限列表（空列表表示无配置；字段与 {@code wf_node_detail_perm} 表按） */
     public List<BpmnExtensionUtil.WfDetailTablePermExt> detailTablePerms(Long defId, String nodeKey) {
         BpmnExtensionUtil.WfNodeExt node = readNode(defId, nodeKey);
         return node == null ? List.of() : node.detailTablePerms;
     }
 
-    /** 节点明细表字段筛选规则列表（空列表表示无配置；字段与 {@code wf_node_detail_filter} 表对齐） */
+    /** 节点明细表字段筛选规则列表（空列表表示无配置；字段与 {@code wf_node_detail_filter} 表按） */
     public List<BpmnExtensionUtil.WfDetailFilterExt> detailFilters(Long defId, String nodeKey) {
         BpmnExtensionUtil.WfNodeExt node = readNode(defId, nodeKey);
         return node == null ? List.of() : node.detailFilters;
     }
 
-    /** 节点超时规则列表（空列表表示无配置；字段与 {@code wf_node_timeout} 表对齐） */
+    /** 节点超时规则列表（空列表表示无配置；字段与 {@code wf_node_timeout} 表按） */
     public List<BpmnExtensionUtil.WfTimeoutExt> timeouts(Long defId, String nodeKey) {
         BpmnExtensionUtil.WfNodeExt node = readNode(defId, nodeKey);
         return node == null ? List.of() : node.timeouts;

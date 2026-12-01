@@ -33,7 +33,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 元素注册服务实现（对标泛微 elementregister §15.3 B5 + developguide §15.3 B6）
+ * 元素注册服务实现（对标既有规范 elementregister §15.3 B5 + developguide §15.3 B6）
  * <p>上传 zip 元素开发包 → 读取 manifest.json → 校验（命名规范/租户唯一/不与内置 6 类冲突）
  * → 存档 → 落库。manifest 只读不解压落盘（无 Zip Slip 风险）；zip 原样存档。</p>
  * <p>软删记录占用唯一键(tenant_id+element_type)，故重复注册同一类型时「复活」原行而非插入，

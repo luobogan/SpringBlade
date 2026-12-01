@@ -74,7 +74,7 @@ public class WfFormRenderController {
 
     @PostMapping("/save")
     @Operation(summary = "保存表单（只存不流转）",
-        description = "对齐 ecology「操作菜单 → 保存」：发起态写/更新业务行并返回 dataId（之后发起带上即可复用）；"
+        description = "按「操作菜单 → 保存」：发起态写/更新业务行并返回 dataId（之后发起带上即可复用）；"
             + "办理态写业务行 + 同步当前节点快照，不改任务状态、不推进引擎。不做必填校验。")
     public R<String> save(@RequestBody FormSaveDTO dto) {
         return R.data(formRenderService.save(dto), "已保存");

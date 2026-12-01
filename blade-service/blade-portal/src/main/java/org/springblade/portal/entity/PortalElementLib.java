@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 门户独立元素库实体
  * 对应表：blade_portal_element_lib
- * 对标泛微 E-cology：hpBaseElement / HPELEMENTTEMPLATE（元素库 + 元素模板，§12.5 P3）
+ * 对标既有规范：hpBaseElement / HPELEMENTTEMPLATE（元素库 + 元素模板，§12.5 P3）
  * <p>元素定义入库后可被多个页面「引用」实例化（页面元素记 lib_id）；
  * 封存(status=0)后不可再被新引用，既有引用继续有效。</p>
  */

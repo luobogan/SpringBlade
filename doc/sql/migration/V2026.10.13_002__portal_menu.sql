@@ -61,7 +61,7 @@ SELECT UUID_SHORT(),
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `blade_menu` WHERE `code` = 'portal' AND `is_deleted` = 0);
 
--- 1.1) 已存在的行（早期按单段 /portal 建）对齐为两段路径 ------------------------------
+-- 1.1) 已存在的行（早期按单段 /portal 建）按为两段路径 ------------------------------
 UPDATE `blade_menu`
    SET `path` = '/portal/home'
  WHERE `code` = 'portal' AND `is_deleted` = 0 AND `path` <> '/portal/home';
@@ -80,7 +80,7 @@ SELECT UUID_SHORT(),
        FROM DUAL
        WHERE NOT EXISTS (SELECT 1 FROM `blade_menu` WHERE `code` = 'portal_design' AND `is_deleted` = 0);
 
-       -- 2.1) 历史遗留的按钮型配置（category=2 / is_component=1 / is_open=2）→ 对齐为普通子菜单 -----
+       -- 2.1) 历史遗留的按钮型配置（category=2 / is_component=1 / is_open=2）→ 按为普通子菜单 -----
        --     按钮型页面的路由依赖 /menu/buttons，启动早期 token 未就绪时会 401 → 按钮型路由整批缺失
        --     → 直接输 URL 刷新会概率性 404（本项目既有问题，也影响流程发起/审批、Excel 设计等）。
        --     改用普通子菜单后路由由 /menu/routes 决定（应用内已有重试），稳定可预期。
@@ -109,7 +109,7 @@ FROM `blade_menu` p
 WHERE p.`code` = 'portal' AND p.`is_deleted` = 0
   AND NOT EXISTS (SELECT 1 FROM `blade_menu` m WHERE m.`code` = 'portal_page_list' AND m.`is_deleted` = 0);
 
--- 2.3) 已存在的旧路径（早期误用连字符 /portal/page-manage）→ 对齐为连写 -----------------
+-- 2.3) 已存在的旧路径（早期误用连字符 /portal/page-manage）→ 按为连写 -----------------
 UPDATE `blade_menu` SET `path` = '/portal/pagemanage'
  WHERE `code` = 'portal_page_list' AND `is_deleted` = 0 AND `path` <> '/portal/pagemanage';
 

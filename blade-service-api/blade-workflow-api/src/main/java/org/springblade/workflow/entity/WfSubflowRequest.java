@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 主 / 子流程请求关系（子流程高级设置）。
  *
- * <p>对齐 ecology {@code workflow_subwfrequest}：节点触发子流程时登记一条关系记录，
+ * <p>按{@code workflow_subwfrequest}：节点触发子流程时登记一条关系记录，
  * 据此实现「全部归档才能提交（阻塞主流程归档）/ 数据汇总 / 全部归档后提醒 / 归档后自动流转」。</p>
  *
  * <p>关键设计：子流程触发后，主流程的完成（归档）会被 {@code allEndBeforeSubmit} 阻塞，

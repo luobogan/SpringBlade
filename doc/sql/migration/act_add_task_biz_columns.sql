@@ -74,7 +74,7 @@ DELIMITER ;
 CALL blade_add_col('ACT_RU_TASK', 'BUSINESS_STATUS_', "varchar(32)  DEFAULT NULL COMMENT 'blade 任务子状态(TODO/DONE/FINISHED/AUTO_SUBMIT/COADJUTANT/CIRCULATE/READ)'");
 CALL blade_add_col('ACT_RU_TASK', 'IS_TEST_',         "tinyint      DEFAULT 0    COMMENT '是否测试态任务 0否1是（测试任务不进生产待办/已办列表）'");
 CALL blade_add_col('ACT_RU_TASK', 'ORIGINAL_USER_',   "varchar(64)  DEFAULT NULL COMMENT '代理人代办时的原处理人ID'");
-CALL blade_add_col('ACT_RU_TASK', 'SIGN_ORDER_',      "int          DEFAULT NULL COMMENT '会签关系（对齐 wf_task.sign_order）'");
+CALL blade_add_col('ACT_RU_TASK', 'SIGN_ORDER_',      "int          DEFAULT NULL COMMENT '会签关系（按 wf_task.sign_order）'");
 CALL blade_add_col('ACT_RU_TASK', 'VIEW_TIME_',       "datetime(3)  DEFAULT NULL COMMENT '首次查看时间（流程轨迹已查看判定）'");
 CALL blade_add_col('ACT_RU_TASK', 'TIMEOUT_HANDLED_', "tinyint      DEFAULT 0    COMMENT '超时动作是否已执行 0未1已（防重复触发）'");
 -- blade 业务侧任务ID（wf_task.id）：待办/已办翻源后，列表必须继续吐【业务任务ID】——

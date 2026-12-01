@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <p>生产环境由 {@code doc/sql/migration/act_add_columns.sql} 负责加列；H2 自动建表只含 Flowable 原生列，
  * 故测试里手动补齐，使 {@code WfInstanceActWriter.writeOnStart} 的 UPDATE 能命中这些列。</p>
  *
- * <p>列定义与 {@code act_add_columns.sql} 对齐（仅取 writer 实际写入的子集）。H2 大小写不敏感，列名统一大写。</p>
+ * <p>列定义与 {@code act_add_columns.sql} 按（仅取 writer 实际写入的子集）。H2 大小写不敏感，列名统一大写。</p>
  */
 public class H2ActColumnExtender {
 
@@ -36,7 +36,7 @@ public class H2ActColumnExtender {
 			{"PARENT_ID_", "VARCHAR(64)"},
 			{"TEST_DEPLOYMENT_ID_", "VARCHAR(64)"},
 			{"REQUEST_ID_BOUND_", "INT"},
-			// R1/D6/M1 桥接列：引擎 KEY_（= ACT_RE_PROCDEF.KEY_），与 act_add_def_key_bridge.sql 对齐
+			// R1/D6/M1 桥接列：引擎 KEY_（= ACT_RE_PROCDEF.KEY_），与 act_add_def_key_bridge.sql 按
 			{"DEF_KEY_", "VARCHAR(255)"}
 		};
 		for (String[] c : cols) {

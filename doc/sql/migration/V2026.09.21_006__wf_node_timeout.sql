@@ -7,7 +7,7 @@
 -- 是否幂等: 是（CREATE TABLE IF NOT EXISTS + 列存在性守卫）
 -- 是否丢数据: 否
 -- 回滚脚本: DROP TABLE IF EXISTS `wf_node_timeout`; ALTER TABLE `wf_task` DROP COLUMN `timeout_handled`;
--- 决策依据: 泛微节点信息「超时设置」（超时时长 / 超时动作 / 提醒）；旧 settings.timeout 单条 hours 仅作兜底兼容（不迁移，读取时回退）。
+-- 决策依据: 既有规范节点信息「超时设置」（超时时长 / 超时动作 / 提醒）；旧 settings.timeout 单条 hours 仅作兜底兼容（不迁移，读取时回退）。
 -- ============================================================================
 
 USE `blade_workflow`;
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS `wf_node_timeout` (
     `create_time`    DATETIME         NULL                    COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_node_timeout_def_node` (`def_id`, `node_key`, `seq`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '节点超时规则（多条，对齐泛微超时设置）';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '节点超时规则（多条，按超时设置）';
 
 -- wf_task 加「超时动作已执行」防重列
 SET @v_exists = (SELECT COUNT(1) FROM information_schema.COLUMNS

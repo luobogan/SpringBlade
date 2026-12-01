@@ -684,7 +684,7 @@ public class WfTaskActReader {
      * <p>与列表同口径保留【兜底】：ACT 表达不了的（存量 N:1 会签 / 孤儿 / 无引擎任务的合成待办）
      * 仍按 {@code wf_task.id NOT IN (ACT 已覆盖的 BIZ_TASK_ID_)} 补计，保证角标数字与翻源前一致。</p>
      *
-     * <p><b>已办口径（2026-11-08 对齐）</b>：{@code wf_task} 兜底计数改为
+     * <p><b>已办口径（2026-11-08 按）</b>：{@code wf_task} 兜底计数改为
  * {@code status IN (2,4,6,7,8,11)}，与 {@code WfTaskServiceImpl.done()} 的 statuses 六态一致，
  * 避免角标数与列表条数不一致。原写法 {@code status <> 0} 会把非枚举状态计入角标。</p>
      *
@@ -785,7 +785,7 @@ public class WfTaskActReader {
     /**
      * ACT 读源：<b>超时实例ID集合</b>（blade 实例维度）。
      *
-     * <p>口径与 wf 侧严格对齐（翻源不改行为）：{@code wf_task.status=0 AND due_time < now}
+     * <p>口径与 wf 侧严格按（翻源不改行为）：{@code wf_task.status=0 AND due_time < now}
      * → {@code ACT_RU_TASK.DUE_DATE_ < now}（{@code DUE_DATE_} 是 {@code wf_task.due_time} 的投影）。
      * 实例维度靠 {@code ACT_RU_TASK.PROC_INST_ID_ → ACT_HI_PROCINST.ID_ → BUSINESS_ID_}；
      * {@code BUSINESS_ID_} 即原 {@code wf_instance.id} 雪花值（见 {@code ActHiProcinst#businessId}）。</p>
@@ -862,7 +862,7 @@ public class WfTaskActReader {
     /**
      * ACT 读源：本实例「<b>出现过</b>」的节点 Key 集合。
      *
-     * <p>严格对齐 wf 侧 {@code WfInstanceServiceImpl#loadPassedNodeKeys} 的口径 ——
+     * <p>严格按 wf 侧 {@code WfInstanceServiceImpl#loadPassedNodeKeys} 的口径 ——
      * <b>不加 status 过滤</b>（该方法就是「本实例出现过的所有 node_key」，含当前待办节点、
      * 协办/抄送/传阅节点），翻源不得改变语义。</p>
      *
@@ -911,7 +911,7 @@ public class WfTaskActReader {
     /**
      * ACT 读源：本实例「<b>已办（DONE）</b>」的节点 Key，按办理完成时间<b>倒序</b>。
      *
-     * <p>对齐 wf 侧 {@code WfInstanceServiceImpl#archivedCandidates}：
+     * <p>按 wf 侧 {@code WfInstanceServiceImpl#archivedCandidates}：
      * {@code status = WfTask.STATUS_DONE(2)} → ACT 侧 {@code BUSINESS_STATUS_='DONE'}（映射见
      * {@code WfTaskActWriter#statusStr}），并要求 {@code END_TIME_ IS NOT NULL}（已办结）。</p>
      *
@@ -1267,7 +1267,7 @@ public class WfTaskActReader {
         return ts == null ? null : ts.getTime();
     }
 
-    /** 节点操作者归组用的任务行（与 wf_task 维度对齐，仅含面板所需字段）。 */
+    /** 节点操作者归组用的任务行（与 wf_task 维度按，仅含面板所需字段）。 */
     public static final class NodeOpRow {
         private final String nodeKey;
         private final Long assignee;

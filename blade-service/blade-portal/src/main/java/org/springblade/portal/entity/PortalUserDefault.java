@@ -15,13 +15,13 @@ import java.time.LocalDateTime;
 /**
  * 用户个人默认门户实体
  * 对应表：blade_portal_user_default
- * 对标泛微 E-cology：hpcurrentuse（用户上次访问/个人默认首页，§18.2 landing 优先级）
+ * 对标既有规范：hpcurrentuse（用户上次访问/个人默认首页，§18.2 landing 优先级）
  * <p>landing 优先级：portalCode 精确 &gt; 个人默认 &gt; 机构默认 &gt; 全局默认 &gt; 命中授权页。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_user_default")
-@Schema(name = "用户个人默认门户", description = "用户级默认首页（对标泛微 hpcurrentuse）")
+@Schema(name = "用户个人默认门户", description = "用户级默认首页（对标既有规范 hpcurrentuse）")
 public class PortalUserDefault extends Model<PortalUserDefault> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

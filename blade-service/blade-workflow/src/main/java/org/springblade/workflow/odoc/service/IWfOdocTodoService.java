@@ -5,7 +5,7 @@ import org.springblade.workflow.odoc.dto.OdocListQuery;
 import org.springblade.workflow.odoc.vo.OdocTodoVO;
 
 /**
- * 公文待办 / 已办 / 我的请求 列表服务（对应 E9 OdocReqListCmd）。
+ * 公文待办 / 已办 / 我的请求 列表服务（对应 既有规范 OdocReqListCmd）。
  */
 public interface IWfOdocTodoService {
 

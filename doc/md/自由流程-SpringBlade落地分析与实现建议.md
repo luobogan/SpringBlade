@@ -1,19 +1,19 @@
-# 泛微 E9 自由流程在 SpringBlade 的落地分析与实现建议
+# 既有规范 自由流程在 SpringBlade 的落地分析与实现建议
 
 > **文档性质**：调研 + 落地方案（待评审，非定稿设计）
 > **日期**：2026-11-04
-> **需求基线**：《泛微E9-收发文与正文套红功能分析及SpringBlade落地方案》及 `doc/md` 下 E9 流程系列分析
-> **核查范围**：`D:\workproject\ecology\src`（E9 Java 源码）、`D:\Weaver2020\ecology`（E9 部署态）、`springBlade`（后端 + 前端）、`springBlade\doc\md`（既有分析文档）
+> **需求基线**：《既有规范-收发文与正文套红功能分析及SpringBlade落地方案》及 `doc/md` 下 既有规范 流程系列分析
+> **核查范围**：`D:\workproject\既有规范\src`（既有规范 Java 源码）、`D:\既有规范2020\既有规范`（既有规范 部署态）、`springBlade`（后端 + 前端）、`springBlade\doc\md`（既有分析文档）
 > **声明**：本文全部结论来自**只读**检索与代码核查，**未修改任何业务代码**；文中「推断」类结论已单独标注，不与源码事实混同。
 
 ---
 
 ## 0. 摘要（结论先行）
 
-1. **E9 自由流程的本质是「逐实例运行期动态建节点 + 动态建链」**，不是"预置节点池 + 运行时选路"。它在存储上复用 `workflow_nodelink`，在代码路径上复用 `RequestNodeFlow.getNextNodes()`，但用 `isSelectNextFlow` **短路出口条件求值**，以"人选 + 顺序"替代"条件 + linkorder"。
-2. **E9 自身有两套不同的"自由"机制**（老自由流程：正 id / `workflow_nodebase`；新自由节点：负 id / `workflow_freenode`），数据模型不同、能力不同。springBlade 的 `freeWfType` 注释对齐的是**新体系**，而 `doc/md` 专文分析的是**老体系**，**口径不一致，落地前必须先拍板**。
+1. **既有规范 自由流程的本质是「逐实例运行期动态建节点 + 动态建链」**，不是"预置节点池 + 运行时选路"。它在存储上复用 `workflow_nodelink`，在代码路径上复用 `RequestNodeFlow.getNextNodes()`，但用 `isSelectNextFlow` **短路出口条件求值**，以"人选 + 顺序"替代"条件 + linkorder"。
+2. **既有规范 自身有两套不同的"自由"机制**（老自由流程：正 id / `workflow_nodebase`；新自由节点：负 id / `workflow_freenode`），数据模型不同、能力不同。springBlade 的 `freeWfType` 注释按的是**新体系**，而 `doc/md` 专文分析的是**老体系**，**口径不一致，落地前必须先拍板**。
 3. **springBlade 现状 = 一个有害的空壳 + 一个被低估的底座**：`isFree/freeWfType` 已建列、已做设计器开关，但**运行期零消费**（勾了开关行为与普通流程完全一样，且提示"不允许关闭"）；而「指定流转」已具备运行期跳节点、指定办理人、多目标并行扇出的完整链路，是最接近自由流程的底座。
-4. **`doc/md` 里没有一份 springBlade 侧的自由流程落地设计**——只有 E9 分析专文 + 对比评估里一句 P2 路线 + 技术选型里一个"待业务确认"项。本文即补此缺口。
+4. **`doc/md` 里没有一份 springBlade 侧的自由流程落地设计**——只有 既有规范 分析专文 + 对比评估里一句 P2 路线 + 技术选型里一个"待业务确认"项。本文即补此缺口。
 5. **对比评估中"本项目引擎抽象已支持双态，故推荐免模型"的论据被源码证伪**：全库无 `IWorkflowEngine` / `EngineGateway` / `WfInstanceActReader`，所谓"双态"只是 wf 表↔ACT 表的**读源开关**；叠加 `instance-read-source=act` 与"去 wf_ 表"两项现状，免模型路线成本被明显低估。
 6. **推荐分期**：P0 处理开关半成品 → **P1 用「预置节点池 + 指定流转增强」交付可用的伪自由流程**（改动小、复用全部现有配套、可测可回滚）→ P2 仅在业务确有"任意串节点 / 分支合并 / 模板"需求时，再评估免模型通道，并把配套适配清单作为独立工作量核算。
 7. **`flowtable` 能"摆"不能"跑"**（见 §7.6）：业务表单表 `formtable_main_*` 可承载自由流程步骤的**录入与展示**，但**不能作为运行期流转真源**——列设计期固定、明细表流程链路写不进、无稳定顺序、引擎不读业务表、删除不清理且写入侧无权限裁剪。执行真源必须新建实例级表；**P1 路线 A 则完全不必碰 flowtable**。
@@ -27,34 +27,34 @@
 
 | 资料 | 位置 | 内容 |
 |---|---|---|
-| 专文 | `doc/md/泛微E9-流程自由流程(路由复用)分析.md` | 回答"自由流程是否复用出口条件选择算法"，结论：**部分复用**（复用数据模型与代码路径，不复用条件求值子算法） |
-| 上篇 | `doc/md/泛微E9-流程引擎流转核心深度分析.md` §10 未深入点 #5 | 专文的引子 |
-| E9 源码 | `D:\workproject\ecology\src\weaver\workflow\request\WFFreeFlowManager.java` | 老自由流程定义层（动态建节点、建链、复制出口） |
-| E9 源码 | `D:\workproject\ecology\src\weaver\workflow\request\RequestNodeFlow.java` | 运行期流转（`FreeWorkflowNextoperator()`、`isSelectNextFlow`） |
-| E9 部署态 | `D:\Weaver2020\ecology\workflow\request\FreeWorkflowSet.jsp` / `FreeNodeShow.jsp` | 老设计器（表格 / 图形） |
-| E9 部署态 | `D:\Weaver2020\ecology\src4js\pc4backstage\workflow\components\pathSet\workflowDesign\workflowFree\` | 新自由流程 React 设计器（9 个文件） |
+| 专文 | `doc/md/既有规范-流程自由流程(路由复用)分析.md` | 回答"自由流程是否复用出口条件选择算法"，结论：**部分复用**（复用数据模型与代码路径，不复用条件求值子算法） |
+| 上篇 | `doc/md/既有规范-流程引擎流转核心深度分析.md` §10 未深入点 #5 | 专文的引子 |
+| 既有规范 源码 | `D:\workproject\既有规范\src\既有规范\workflow\request\WFFreeFlowManager.java` | 老自由流程定义层（动态建节点、建链、复制出口） |
+| 既有规范 源码 | `D:\workproject\既有规范\src\既有规范\workflow\request\RequestNodeFlow.java` | 运行期流转（`FreeWorkflowNextoperator()`、`isSelectNextFlow`） |
+| 既有规范 部署态 | `D:\既有规范2020\既有规范\workflow\request\FreeWorkflowSet.jsp` / `FreeNodeShow.jsp` | 老设计器（表格 / 图形） |
+| 既有规范 部署态 | `D:\既有规范2020\既有规范\src4js\pc4backstage\workflow\components\pathSet\workflowDesign\workflowFree\` | 新自由流程 React 设计器（9 个文件） |
 
 ### 1.2 `doc/md` 中涉及自由流程的文档
 
 | 文档 | 命中 | 与自由流程的关系 |
 |---|---|---|
-| `泛微E9-流程自由流程(路由复用)分析.md` | 25 | ★★★ 专文，运行期算法结论 |
-| `审批流程方案-现状分析与技术选型.md` | 18 | ★★ E9 表结构源码级；§1157 把"自由流程是否需迁移"列为**待业务确认** |
-| `E9与Flowable7流程节点功能对比及改造可行性评估.md` | 14 | ★★★ **唯一给出落地路线**（§4.2 / §4.4 / §4.5） |
-| `泛微流程节点信息设置项分析.md` | 14 | ★ 自由节点过滤（`isFree=1` 排除）、`total` 动态计算 |
-| `泛微E9工作流引擎分析.md` | 10 | ★ `workflow_base.isFree` 字段与 `WFManager` setter |
-| `泛微E9-流程workflow模块架构深度分析.md` | 6 | ★ 模块归属 |
+| `既有规范-流程自由流程(路由复用)分析.md` | 25 | ★★★ 专文，运行期算法结论 |
+| `审批流程方案-现状分析与技术选型.md` | 18 | ★★ 既有规范 表结构源码级；§1157 把"自由流程是否需迁移"列为**待业务确认** |
+| `既有规范与Flowable7流程节点功能对比及改造可行性评估.md` | 14 | ★★★ **唯一给出落地路线**（§4.2 / §4.4 / §4.5） |
+| `既有规范流程节点信息设置项分析.md` | 14 | ★ 自由节点过滤（`isFree=1` 排除）、`total` 动态计算 |
+| `既有规范工作流引擎分析.md` | 10 | ★ `workflow_base.isFree` 字段与 `WFManager` setter |
+| `既有规范-流程workflow模块架构深度分析.md` | 6 | ★ 模块归属 |
 | `SpringBlade工作流引擎迁移方案.md` | 6 | ★ 实体/DTO/DDL 带 `is_free`，**无实现** |
-| `泛微流程操作菜单与退回机制分析.md` | 4 | ★ 自由节点退回 `RequestFreeNodeFlowBiz.getFreeRejectNodeids` |
+| `既有规范流程操作菜单与退回机制分析.md` | 4 | ★ 自由节点退回 `RequestFreeNodeFlowBiz.getFreeRejectNodeids` |
 | `审批流程-开发任务说明.md` | 4 | ★ 任务排期提及 |
-| `泛微E9-流程引擎流转核心深度分析.md` | 4 | ★ 专文上篇 |
-| `泛微E9-跨模块风险登记册.md` | 2 | ★ WF-P1-2：E9 自身"设计器两套独立实现"风险 |
-| `泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md` | 2 | ★ 公文侧 `freeFlowTable` 权限表格 |
-| 其余（`泛微E9-流程测试功能分析.md`、`去wf_表-定义主记录翻源设计.md`、`流程版本控制设计与改造说明.md`、`收发文一体化技术方案.md`、`审批流程-数据库结构与迁移记录.md`、`泛微E9表单建模-源码级完整功能分析.md`） | 各 1 | 边缘引用 |
+| `既有规范-流程引擎流转核心深度分析.md` | 4 | ★ 专文上篇 |
+| `既有规范-跨模块风险登记册.md` | 2 | ★ WF-P1-2：既有规范 自身"设计器两套独立实现"风险 |
+| `既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md` | 2 | ★ 公文侧 `freeFlowTable` 权限表格 |
+| 其余（`既有规范-流程测试功能分析.md`、`去wf_表-定义主记录翻源设计.md`、`流程版本控制设计与改造说明.md`、`收发文一体化技术方案.md`、`审批流程-数据库结构与迁移记录.md`、`既有规范表单建模-源码级完整功能分析.md`） | 各 1 | 边缘引用 |
 
 ### 1.3 结论
 
-**既有分析全部是"E9 侧分析"或"能力对比"，没有一份落到 springBlade 的实现设计**。唯一的实现指引是对比评估 §4.4 的一行：
+**既有分析全部是"既有规范侧分析"或"能力对比"，没有一份落到 springBlade 的实现设计**。唯一的实现指引是对比评估 §4.4 的一行：
 
 > 5. **P2 自由流程**：免模型状态机（复用现有 node/link 存储，跳过 BPMN）；
 
@@ -62,7 +62,7 @@
 
 ---
 
-## 2. E9 自由流程的本质机制
+## 2. 既有规范 自由流程的本质机制
 
 ### 2.1 两套"自由"必须分开建模
 
@@ -76,14 +76,14 @@
 | 能力 | 纯串联、逐实例 | 串并行分支、合并策略、模板、传阅、运行期插节点 |
 | 设计器 | `FreeWorkflowSet.jsp`（表格）/ `FreeNodeShow.jsp`（图形） | `freeNodeFlowSet.html` + `workflowFree/` React 组件 |
 
-**口径警示**：springBlade `WfProcessDefinition.freeWfType` 注释写的是「对齐 ecology `newFreeWfType`」（**新体系**），而本文 §2.2-§2.5 分析的老自由流程与 `doc/md` 专文对应**新体系之前的实现**。若按 `freeWfType=2 高级模式` 开工，实际要做的是"新自由节点"（分支/合并/模板），工作量远大于老自由流程。
+**口径警示**：springBlade `WfProcessDefinition.freeWfType` 注释写的是「按`newFreeWfType`」（**新体系**），而本文 §2.2-§2.5 分析的老自由流程与 `doc/md` 专文对应**新体系之前的实现**。若按 `freeWfType=2 高级模式` 开工，实际要做的是"新自由节点"（分支/合并/模板），工作量远大于老自由流程。
 
 ### 2.2 定义层：运行期动态建节点 + 动态建链
 
 `WFFreeFlowManager.SaveFreeFlow(...)` 为**每个实例、每个自定义步骤**插一行节点，再插 `workflow_nodelink` 串成链：
 
 ```java
-// D:/workproject/ecology/src/weaver/workflow/request/WFFreeFlowManager.java:455-456
+// D:/workproject/既有规范/src/既有规范/workflow/request/WFFreeFlowManager.java:455-456
 sql = "update workflow_nodebase set isstart='0',...,IsFreeNode='1',floworder=" + floworder
     + ",Signtype=" + Signtype + ",operators='" + operators + "',requestid=" + requestid
     + ",startnodeid=" + startnodeid + " where id=" + newnodeid;
@@ -107,7 +107,7 @@ sql = "delete from workflow_nodebase where IsFreeNode='1' and startnodeid=" + st
     + " and requestid=" + requestid + " and id not in (" + getExistsFreeNodeIds(params) + ")";
 ```
 
-E9 中可复用的只有**模板**（新引擎 `workflow_freeflow_template`，`SaveFreeNodeCmd` 存/导）和"按表单字段批量生成节点"（`GenerateFreeNodeCmd` 的 `nodeData` JSON）。
+既有规范 中可复用的只有**模板**（新引擎 `workflow_freeflow_template`，`SaveFreeNodeCmd` 存/导）和"按表单字段批量生成节点"（`GenerateFreeNodeCmd` 的 `nodeData` JSON）。
 
 ### 2.3 运行期：短路条件求值
 
@@ -144,7 +144,7 @@ for (linkindex = 0; linkindex < nextnodeids.size(); linkindex++) {
 
 ### 2.4「路由复用」到底指什么
 
-`doc/md/泛微E9-流程自由流程(路由复用)分析.md` 标题中的"路由复用"有三层含义：
+`doc/md/既有规范-流程自由流程(路由复用)分析.md` 标题中的"路由复用"有三层含义：
 
 1. **数据模型复用**：动态步骤写成 `workflow_nodelink` 行（`WFFreeFlowManager` L698-848），与主干出口同表、同字段。
 2. **取数算法复用**：`WFPathUtil.getNodeLinkrs`（L78）用同一条 SQL 按 `(wfrequestid is null or ...)` + `EXISTS` 过滤实例可见节点，实现"定义态/实例态共用一套取数算法"；`RequestNodeFlow.getNextNodes()` 是同一代码路径。
@@ -185,7 +185,7 @@ for (linkindex = 0; linkindex < nextnodeids.size(); linkindex++) {
 @Schema(description = "是否自由流程")
 private Integer isFree;
 
-@Schema(description = "自由流程类型：1简易 2高级（对齐 ecology newFreeWfType）")
+@Schema(description = "自由流程类型：1简易 2高级（按newFreeWfType）")
 private Integer freeWfType;
 ```
 
@@ -263,9 +263,9 @@ if (!system && appointMode != 0) {
 ### 3.6 设置界面分层：不是流程设计器那个页面
 
 > 回应一个具体交互问题：**自由流程的设置界面长什么样、是不是"流程设计 / 画流程图"那个页面？**
-> 结论：**不是**。自由流程节点是逐实例运行期动态建的，定义期画不出来，所以 E9 把设置拆成 **「定义期只配开关」+「运行期才编排步骤」** 两半。
+> 结论：**不是**。自由流程节点是逐实例运行期动态建的，定义期画不出来，所以 既有规范 把设置拆成 **「定义期只配开关」+「运行期才编排步骤」** 两半。
 
-#### 3.6.1 E9 五类界面一览
+#### 3.6.1 既有规范 五类界面一览
 
 | # | 界面 | 时机 / 入口 | 载体 | 可配项 |
 |---|---|---|---|---|
@@ -296,7 +296,7 @@ if (!system && appointMode != 0) {
 
 **b) 高级模式** `FreeNodeShow.jsp`（`freewftype=2`）：可拖拽画布（jQuery UI draggable/droppable）+ 节点详情面板，比表格版多 `road`（路径编辑权 0无/1加签/2后续）、`frms`（表单编辑权）、签章 `trust`、`nodeDo`（转发/收回/归档），工具条 `insert / remove / agency`（`:433-438, 590-610`）。
 
-**c) 新 E9 SPA** `WorkflowFreeContainer.js` 三大块：
+**c) 新 既有规范 SPA** `WorkflowFreeContainer.js` 三大块：
 
 ```text
 ┌─────────────────────────────────────────────────────┐
@@ -312,13 +312,13 @@ if (!system && appointMode != 0) {
 
 字段定义 `GetNodeSettingCmd.java:55-135`、实体 `FreeNodeEntity.java:21-69`、合并策略 `WfFreeRightDetail.js:298-419`（按比例 / 按分支数 / 指定通过分支）。
 
-> ⚠️ **E9 自身的坑**：`WfFreeActionTop.js:86-93`「存为模板 / 从模板导入」与 `:98-125`「添加/删除/替换节点」**整段被注释**，实际节点增删只走画布悬浮菜单 `WorkflowFreeNode_v2.js:167-220`；模板功能有独立界面与 API（`SaveTemplateCmd` / `ImportFromTemplateCmd` / `freeflowTemplate/`），但工具条未启用。不要照着注释里的按钮设计。
+> ⚠️ **既有规范 自身的坑**：`WfFreeActionTop.js:86-93`「存为模板 / 从模板导入」与 `:98-125`「添加/删除/替换节点」**整段被注释**，实际节点增删只走画布悬浮菜单 `WorkflowFreeNode_v2.js:167-220`；模板功能有独立界面与 API（`SaveTemplateCmd` / `ImportFromTemplateCmd` / `freeflowTemplate/`），但工具条未启用。不要照着注释里的按钮设计。
 
 #### 3.6.3 springBlade 现状对照
 
 现有设计器 `WorkflowDesign.tsx:1254-1261` 是 6 个顶层页签（流程卡片 / **基础设置** / 表单管理 / 流转设置 / 归档与撤回 / 高级设置），「流转设置」下再分「图形编辑 / 节点信息 / 出口信息」三个子页签（`:1104-1115`）。
 
-- **已对齐 ①**：`WfDefinitionServiceImpl:2673-2691` 生成的「是否为自由流程」switch +「简易/高级」下拉落在**「基础设置」页**（不是画布），连 tip「自由流程一旦启用，保存后即不允许关闭」都与 E9 一致 —— 定义期入口位置**正确，无需改动**。
+- **已按 ①**：`WfDefinitionServiceImpl:2673-2691` 生成的「是否为自由流程」switch +「简易/高级」下拉落在**「基础设置」页**（不是画布），连 tip「自由流程一旦启用，保存后即不允许关闭」都与 既有规范 一致 —— 定义期入口位置**正确，无需改动**。
 - **完全缺失 ③④**：办理页 `InstanceFlow.tsx` 的弹窗只有退回 / 转办 / 加签 / 传阅 / 附件（`modalType` 那套，`:360-362, 521-528`），**没有「流转设定」步骤编排弹窗，也没有提交时选下一步/选人的 UI**（对应 §3.3 缺口 3）。
 
 #### 3.6.4 界面落点建议
@@ -343,7 +343,7 @@ if (!system && appointMode != 0) {
 | 对比评估 §4.2：路线 a `DynamicBpmnService` | `DynamicBpmnService` 只能改**已存在元素**的属性（assignee / 表达式），不能新增 UserTask；新增节点需 `ProcessInstanceModificationBuilder` 或重新部署，对在途实例不友好 | 该路线能力受限，文档亦判定"能力受限" |
 | 技术选型 §1157：自由流程是否迁移**待业务确认** | 开关已做进产品且不可用 | 需求未拍板先行做了 UI，形成半成品 |
 | 专文治理提示 WF-N9「条件≠权限」 | 现有 `moveActivity` 指定流转同样绕过出口条件 | 落地时必须保留**节点级提交权限**校验 + 可选人/节点白名单 |
-| 对比评估 §4.5："约 90% 能力可对齐，自由流程唯一建议降级" | 与本次核查一致 | 该判断**成立**，支持"自由流程延后"的优先级安排 |
+| 对比评估 §4.5："约 90% 能力可按，自由流程唯一建议降级" | 与本次核查一致 | 该判断**成立**，支持"自由流程延后"的优先级安排 |
 
 **另一处全局风险（推断，需实测确认）**：当前 `instance-read-source=act`、`task-read-source=act`。若自由流程实例不启动引擎，按 act 读源会**查不到实例**（列表 / 详情 / 监控 / 进度图全部隐形）。草稿已有"回退查 `wf_instance`"的兜底先例可复用，但必须为自由流程实例补同类分支。这是免模型路线最易漏的一环。
 
@@ -351,7 +351,7 @@ if (!system && appointMode != 0) {
 
 ## 5. 三条实现路线
 
-| | **A. 预置节点池 + 指定流转增强**（伪自由流程） | **B. 实例级 node/link + 免模型推进器**（真·E9 对齐） | C. `DynamicBpmnService` |
+| | **A. 预置节点池 + 指定流转增强**（伪自由流程） | **B. 实例级 node/link + 免模型推进器**（真·既有规范 按） | C. `DynamicBpmnService` |
 |---|---|---|---|
 | 本质 | BPMN 静态放 N 个通用 UserTask，提交时 `moveActivity` 逐个跳、动态指定办理人 | 每实例建节点/链路行，台账驱动推进，不启引擎 | 运行期改 BPMN 模型 |
 | 任意增删节点 | ❌ 有上限 | ✅ | ❌ |
@@ -369,7 +369,7 @@ if (!system && appointMode != 0) {
 
 ### 5.2 路线 B 说明
 
-对齐 §2.5 最小数据模型：新增 `wf_free_node(node_key, inst_id, def_id, start_node_key, flow_order, node_name, operator_ids, sign_type, ext_json, version)` 与 `wf_free_link(inst_id, from_key, to_key, is_reject, condition_copy)`；`WfFreeFlowManager` 负责保存/删步骤与复制出口；`WfFreeFlowDriver` 负责推进、结束判定、生成合成待办；`doApprove` 在 L390 之前按 `isFreeInstance(inst)` 分叉。
+按 §2.5 最小数据模型：新增 `wf_free_node(node_key, inst_id, def_id, start_node_key, flow_order, node_name, operator_ids, sign_type, ext_json, version)` 与 `wf_free_link(inst_id, from_key, to_key, is_reject, condition_copy)`；`WfFreeFlowManager` 负责保存/删步骤与复制出口；`WfFreeFlowDriver` 负责推进、结束判定、生成合成待办；`doApprove` 在 L390 之前按 `isFreeInstance(inst)` 分叉。
 
 > ⚠️ **初版遗漏已修正（见 §10.1）**：初稿此处的表定义**缺 `node_key`**，而 springBlade 全链路以 `def_id + node_key` 为索引。动态节点必须有**建节点时一次性生成、写入后永不改变**的稳定 key，建议 `node_key = F_<instId>_<flowOrder>`（`F_` 前缀避免与 BPMN 静态 activityId 冲突，长度 ≤64，内嵌实例与步序可回溯），并把 `node_name/operator_ids/sign_type` 冗余进 `wf_task.ext_json`。补 `def_id`（发起时快照绑定）、`version`（§7.7 并发控制）、`(inst_id, flow_order)` / `(inst_id, node_key)` 唯一键。
 
@@ -386,7 +386,7 @@ if (!system && appointMode != 0) {
 - **① 隐藏/禁用**基础信息表单里的 `isFree` 开关（在真正实现前不给用户错觉）；或
 - **② 明确定义为路线 A 入口**，并把 tip 改为"启用后，办理人可在提交时自选下一节点与办理人（可选范围限设计器内预置节点）"，去掉"不允许关闭"的限制。
 
-同时把 `freeWfType` 口径钉死：现有注释对齐的是**新体系** `newFreeWfType`，建议**先只保留简易模式**，高级模式（分支/模板）留到 P2 再启用。
+同时把 `freeWfType` 口径钉死：现有注释按的是**新体系** `newFreeWfType`，建议**先只保留简易模式**，高级模式（分支/模板）留到 P2 再启用。
 
 ### P1：路线 A —— 交付可用的伪自由流程
 
@@ -428,7 +428,7 @@ if (!system && appointMode != 0) {
 
 ### 7.2 条件 ≠ 权限（WF-N9）
 
-指定流转与自由流程都会绕过出口条件求值。**节点级提交权限、可选节点白名单、可选人范围必须独立校验**，不得依赖出口条件做门禁。参照 E9 `workflow_FwLimitSet` / `SelectNextFlowBiz.getNodeScopeSql` / `GetSelectFlowNodesCmd`，以及运行期离职与密级过滤（`RequestFreeNodeFlowBiz:163-167`）。
+指定流转与自由流程都会绕过出口条件求值。**节点级提交权限、可选节点白名单、可选人范围必须独立校验**，不得依赖出口条件做门禁。参照 既有规范 `workflow_FwLimitSet` / `SelectNextFlowBiz.getNodeScopeSql` / `GetSelectFlowNodesCmd`，以及运行期离职与密级过滤（`RequestFreeNodeFlowBiz:163-167`）。
 
 ### 7.3 路线 B 配套适配清单（不可漏）
 
@@ -445,7 +445,7 @@ if (!system && appointMode != 0) {
 
 ### 7.4 实例数据清理
 
-E9 有明确先例：`RequestManager:4979-4981` 删除实例时 `delete from workflow_nodelink where ... wfrequestid=requestid` + `delete from workflow_nodebase where IsFreeNode='1' and requestid=requestid`。springBlade 若引入实例级表，**必须同步实现按 `inst_id` 级联删除**，否则形成孤儿数据（现有 `/test/cleanup` 与实例删除逻辑都要覆盖）。
+既有规范 有明确先例：`RequestManager:4979-4981` 删除实例时 `delete from workflow_nodelink where ... wfrequestid=requestid` + `delete from workflow_nodebase where IsFreeNode='1' and requestid=requestid`。springBlade 若引入实例级表，**必须同步实现按 `inst_id` 级联删除**，否则形成孤儿数据（现有 `/test/cleanup` 与实例删除逻辑都要覆盖）。
 
 ### 7.5 版本与在途实例
 
@@ -460,15 +460,15 @@ E9 有明确先例：`RequestManager:4979-4981` 删除实例时 `delete from wor
 
 | 语境 | 实际所指 | 与自由流程的关系 |
 |---|---|---|
-| E9 `freeFlowTable` | `D:/Weaver2020/ecology/src4js/pc4backstage/odoc/components/createDoc/freeFlowFuntionManager/freeFlowCom.js:92` 的 CSS 类，后台**「权限设置」可编辑表格**（操作列仅"删除"） | **是权限配置表，不是步骤设计器**；名字易误导，勿当成"串节点的表格"照搬 |
-| E9 `getWorkflowTable` | `D:/workproject/ecology/src/weaver/workflow/workflow/WfDataSource.java:28 / :345`「工作流程表」数据源，返回 `workflow_formbase` / `workflow_bill` / `Sys_tabledict` 表字典供浏览按钮选表 | 无关 |
+| 既有规范 `freeFlowTable` | `D:/既有规范2020/既有规范/src4js/pc4backstage/odoc/components/createDoc/freeFlowFuntionManager/freeFlowCom.js:92` 的 CSS 类，后台**「权限设置」可编辑表格**（操作列仅"删除"） | **是权限配置表，不是步骤设计器**；名字易误导，勿当成"串节点的表格"照搬 |
+| 既有规范 `getWorkflowTable` | `D:/workproject/既有规范/src/既有规范/workflow/workflow/WfDataSource.java:28 / :345`「工作流程表」数据源，返回 `workflow_formbase` / `workflow_bill` / `Sys_tabledict` 表字典供浏览按钮选表 | 无关 |
 | **springBlade 文档里的 flowtable** | `doc/md/归档管理与撤回管理-设计说明.md:41` 定义：`formtable_main_{formId}` = **实例级表单业务数据表**（由 formmode 动态生成，每实例一行字段值） | **本节讨论对象** |
 
-术语依据：`泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md` §四、`收发文一体化技术方案.md` §1.4。全仓唯一真正的 `flowtable` 字面量是 `WorkflowServiceUtil.java:1782` 的 properties key `MobileShinkFlowTable.workflowids`，与公文无关。
+术语依据：`既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md` §四、`收发文一体化技术方案.md` §1.4。全仓唯一真正的 `flowtable` 字面量是 `WorkflowServiceUtil.java:1782` 的 properties key `MobileShinkFlowTable.workflowids`，与公文无关。
 
 #### 7.6.2 可行部分：录入 / 展示层
 
-明细表 `{主表}_dt{N}` 物理上是「主表 1 行 + N 行、`main_id` 关联」（`DynamicTableServiceImpl.java:76-85`；`FormDataServiceImpl.java:337-442`），`ModeFormGroup.grouptype=2` 提供设计期明细行增删改开关（`blade.sql:10124-10143`）。前端 `ExcelPreview` / Luckysheet 明细区天然可画出「逐行填：步骤名 / 办理人 / 会签类型」的表格——**正是 E9 `FreeWorkflowSet.jsp:146-160` 老设计器的形态**（顺序 / 节点名 / Signtype / 操作者四列）。
+明细表 `{主表}_dt{N}` 物理上是「主表 1 行 + N 行、`main_id` 关联」（`DynamicTableServiceImpl.java:76-85`；`FormDataServiceImpl.java:337-442`），`ModeFormGroup.grouptype=2` 提供设计期明细行增删改开关（`blade.sql:10124-10143`）。前端 `ExcelPreview` / Luckysheet 明细区天然可画出「逐行填：步骤名 / 办理人 / 会签类型」的表格——**正是 既有规范 `FreeWorkflowSet.jsp:146-160` 老设计器的形态**（顺序 / 节点名 / Signtype / 操作者四列）。
 
 明细数据以扁平键进入 `fieldValues`：
 
@@ -540,7 +540,7 @@ if (dto.getInstanceId() != null) { ... upsertSnapshot(dto.getInstanceId(), nodeK
 **可复用 flowtable 做「步骤录入 / 展示 / 归档留痕」，但执行真源必须独立**：
 
 ```text
-前端明细表 UI（对齐 E9 FreeWorkflowSet 形态）
+前端明细表 UI（按FreeWorkflowSet 形态）
         │ 提交时一份数据两写
         ├─→ formtable 明细 / wf_form_snapshot   ← 给人看、归档留痕（可读性）
         └─→ wf_free_node(inst_id, flow_order, node_name,
@@ -557,7 +557,7 @@ if (dto.getInstanceId() != null) { ... upsertSnapshot(dto.getInstanceId(), nodeK
 
 ### 7.7 并发与幂等（第二轮复查新增）
 
-E9 侧：`WFFreeFlowManager.java:109-124` 用 `private static Object syncObject` + `synchronized` 只保护「取新节点 id」（`getNodeNewId` / `getNodeNewIdBase` 的 `insert` + `select max(id)`），`CreateNewGroup` 同样同步（L167-168）；而 `SaveFreeFlow` 的「删旧链 + 重建」（L269-277 先删 `workflow_flownode` / `workflow_nodelink` / 按 `id not in (getExistsFreeNodeIds(params))` 删节点，L396-405 再逐步建）**不是事务级互斥**。两人同时编辑同一实例时，A 的 `id not in (A 的参数)` 会把 B 刚插的节点删掉、A 已删的链路让 B 断链；`select max(id)` 在多 JVM 集群下也不是全局唯一。源码未见实例级版本号或行锁（此为源码推断，未做并发实测）。
+既有规范侧：`WFFreeFlowManager.java:109-124` 用 `private static Object syncObject` + `synchronized` 只保护「取新节点 id」（`getNodeNewId` / `getNodeNewIdBase` 的 `insert` + `select max(id)`），`CreateNewGroup` 同样同步（L167-168）；而 `SaveFreeFlow` 的「删旧链 + 重建」（L269-277 先删 `workflow_flownode` / `workflow_nodelink` / 按 `id not in (getExistsFreeNodeIds(params))` 删节点，L396-405 再逐步建）**不是事务级互斥**。两人同时编辑同一实例时，A 的 `id not in (A 的参数)` 会把 B 刚插的节点删掉、A 已删的链路让 B 断链；`select max(id)` 在多 JVM 集群下也不是全局唯一。源码未见实例级版本号或行锁（此为源码推断，未做并发实测）。
 
 springBlade 侧：目前无实例级自由步骤表，故既无并发问题也无并发控制；全模块 `FOR UPDATE` / `@Version` **0 命中**。可复用先例只有 `WfDefinitionServiceImpl:567-576, 649-660` 的 `draftRevision` 乐观锁（`BpmnSaveDTO.baseRevision` 条件递增）与 `WfTimeoutJob:73-98` 的 MySQL `GET_LOCK/RELEASE_LOCK` 选主。
 
@@ -575,7 +575,7 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 
 ## 8. 待决事项（需业务 / 架构拍板）
 
-1. **对齐哪套 E9 机制**：老自由流程（纯串联、逐实例动态节点）还是新自由节点（负 id、分支/合并/模板）？决定 `freeWfType=2` 的真实含义与工作量。
+1. **按哪套 既有规范 机制**：老自由流程（纯串联、逐实例动态节点）还是新自由节点（负 id、分支/合并/模板）？决定 `freeWfType=2` 的真实含义与工作量。
 2. **是否真的需要"任意增删节点"**：若真实诉求只是"临时自选审批人/加签/串签"，路线 A 即可覆盖，不必付路线 B 的成本。
 3. **`isFree` 开关 P0 处置**：隐藏还是重新定义为路线 A 入口？
 4. **节点数上限**（路线 A）：预置多少个通用节点，是否允许运行时动态扩展 BPMN（会引入重部署）。
@@ -590,11 +590,11 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 
 ## 9. 证据索引
 
-### 9.1 E9 源码
+### 9.1 既有规范 源码
 
 | 结论 | 文件 | 行 |
 |---|---|---|
-| 动态建节点（表结构） | `D:\workproject\ecology\src\weaver\workflow\request\WFFreeFlowManager.java` | 124-141 |
+| 动态建节点（表结构） | `D:\workproject\既有规范\src\既有规范\workflow\request\WFFreeFlowManager.java` | 124-141 |
 | 每步骤建节点 | 同上 | 396-405 |
 | 实例归属 / 顺序 / 直存人 | 同上 | 455-456 |
 | 按实例清理旧节点 | 同上 | 275 |
@@ -603,22 +603,22 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 | 读已定义步骤 `getFreeWFStep` | 同上 | 84-87 |
 | 兄弟节点批量套用 | 同上 | 1039-1099 |
 | 自由流程权限 `workflow_freeright` | 同上 | 429-440, 1827-1838 |
-| 命中动态节点 → `FreeWorkflowNextoperator()` | `D:\workproject\ecology\src\weaver\workflow\request\RequestNodeFlow.java` | 1044-1061 |
+| 命中动态节点 → `FreeWorkflowNextoperator()` | `D:\workproject\既有规范\src\既有规范\workflow\request\RequestNodeFlow.java` | 1044-1061 |
 | `FreeWorkflowNextoperator()` 按 operators 生成操作者 | 同上 | 3690-3694, 3736 |
 | 指定流转装入所选 link | 同上 | 1832-1861 |
 | **`if (isSelectNextFlow) break;`** | 同上 | 1891-1894 |
 | 固定节点段恢复条件求值 | 同上 | 1184-1188 |
-| 新自由节点 `getNextNodeOperators` | `D:\workproject\ecology\src\com\engine\workflow\biz\freeNode\RequestFreeNodeFlowBiz.java` | 145-151, 1019-1025 |
-| 负 id 判定 / `isFreeFlow` | `D:\workproject\ecology\src\com\engine\workflow\biz\freeNode\FreeNodeBiz.java` | 72-75, 1241-1249 |
-| `SignOrder.CC_*` 传阅常量 | `D:\workproject\ecology\src\com\engine\workflow\constant\node\SignOrder.java` | 23-27 |
-| 实例可见节点过滤 SQL | `D:\workproject\ecology\src\weaver\workflow\request\WFPathUtil.java` | 78 |
-| 实例清理动态节点/链路 | `D:\workproject\ecology\src\weaver\workflow\request\RequestManager.java` | 4979-4981 |
+| 新自由节点 `getNextNodeOperators` | `D:\workproject\既有规范\src\com\engine\workflow\biz\freeNode\RequestFreeNodeFlowBiz.java` | 145-151, 1019-1025 |
+| 负 id 判定 / `isFreeFlow` | `D:\workproject\既有规范\src\com\engine\workflow\biz\freeNode\FreeNodeBiz.java` | 72-75, 1241-1249 |
+| `SignOrder.CC_*` 传阅常量 | `D:\workproject\既有规范\src\com\engine\workflow\constant\node\SignOrder.java` | 23-27 |
+| 实例可见节点过滤 SQL | `D:\workproject\既有规范\src\既有规范\workflow\request\WFPathUtil.java` | 78 |
+| 实例清理动态节点/链路 | `D:\workproject\既有规范\src\既有规范\workflow\request\RequestManager.java` | 4979-4981 |
 | 统一构造 `RequestNodeFlow`（无 isfree 大分支） | 同上 | 3199-3239 |
-| 定义态节点缓存排除 `isfreenode` | `D:\workproject\ecology\src\weaver\workflow\workflow\WorkflowNodeComInfo.java` | 31 |
-| 选路范围控制 | `D:\workproject\ecology\src\com\engine\workflow\cmd\requestForm\GetSelectFlowNodesCmd.java` | 94-98, 130-132 |
-| 老设计器表单（顺序/节点名/会签/操作者） | `D:\Weaver2020\ecology\workflow\request\FreeWorkflowSet.jsp` | 146-160 |
-| 新自由流程设计器入口 | `D:\Weaver2020\ecology\workflow\workflowDesign\freeNodeFlowSet.html` | 79-105 |
-| `workflow_nodebase` DDL | `D:\Weaver2020\ecology\data\ST\1table.sql` | 22180-22201 |
+| 定义态节点缓存排除 `isfreenode` | `D:\workproject\既有规范\src\既有规范\workflow\workflow\WorkflowNodeComInfo.java` | 31 |
+| 选路范围控制 | `D:\workproject\既有规范\src\com\engine\workflow\cmd\requestForm\GetSelectFlowNodesCmd.java` | 94-98, 130-132 |
+| 老设计器表单（顺序/节点名/会签/操作者） | `D:\既有规范2020\既有规范\workflow\request\FreeWorkflowSet.jsp` | 146-160 |
+| 新自由流程设计器入口 | `D:\既有规范2020\既有规范\workflow\workflowDesign\freeNodeFlowSet.html` | 79-105 |
+| `workflow_nodebase` DDL | `D:\既有规范2020\既有规范\data\ST\1table.sql` | 22180-22201 |
 
 ### 9.2 springBlade 源码
 
@@ -679,19 +679,19 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 | 明细表 DDL 样例（无序号/实例列） | 同上 | 6058-6064, 6333-6340 |
 | `wf_instance.data_id` / `uk_biz_key` | 同上 | 10617-10648 |
 | 迁移说明「仅主表带 request_id，明细用 main_id」 | `doc/sql/migration/V2026.09.20_004__formtable_request_id_bigint.sql` | 21-25 |
-| E9 `freeFlowTable` CSS 类 / 「工作流程表」数据源 | `D:/Weaver2020/ecology/src4js/.../freeFlowCom.js`；`D:/workproject/ecology/src/.../WfDataSource.java` | 92 / 28, 345 |
+| 既有规范 `freeFlowTable` CSS 类 / 「工作流程表」数据源 | `D:/既有规范2020/既有规范/src4js/.../freeFlowCom.js`；`D:/workproject/既有规范/src/.../WfDataSource.java` | 92 / 28, 345 |
 
 ### 9.3 `doc/md` 既有分析
 
 | 文档 | 关键位置 |
 |---|---|
-| `泛微E9-流程自由流程(路由复用)分析.md` | §1 结论、§3 定义层、§4 运行时、§5 固定节点段、§7 WF-N9、§8 证据索引 |
-| `E9与Flowable7流程节点功能对比及改造可行性评估.md` | §1.2 表模型、§3.2 差异表 L165/183、§4.2 row223、§4.4 L242、§4.5 L249 |
+| `既有规范-流程自由流程(路由复用)分析.md` | §1 结论、§3 定义层、§4 运行时、§5 固定节点段、§7 WF-N9、§8 证据索引 |
+| `既有规范与Flowable7流程节点功能对比及改造可行性评估.md` | §1.2 表模型、§3.2 差异表 L165/183、§4.2 row223、§4.4 L242、§4.5 L249 |
 | `审批流程方案-现状分析与技术选型.md` | §2.3 表结构 L98/L324/L343-352/L405-412、§2.7.9 L538、§待确认 L1157 |
-| `泛微流程节点信息设置项分析.md` | L388, L676-698, L770, L974 |
-| `泛微流程操作菜单与退回机制分析.md` | L71, L155-157, L423 |
-| `泛微E9-跨模块风险登记册.md` | WF-P1-2（L81） |
-| `泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md` | §四 `flowtable` 术语澄清（L232-268）、结论 3（L655） |
+| `既有规范流程节点信息设置项分析.md` | L388, L676-698, L770, L974 |
+| `既有规范流程操作菜单与退回机制分析.md` | L71, L155-157, L423 |
+| `既有规范-跨模块风险登记册.md` | WF-P1-2（L81） |
+| `既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md` | §四 `flowtable` 术语澄清（L232-268）、结论 3（L655） |
 | `收发文一体化技术方案.md` | §1.4 `flowtable` 术语澄清（L213-226）、`freeFlowTable` 权限表格（L219） |
 | `归档管理与撤回管理-设计说明.md` | L41「flowtable = 实例级表单业务数据表」定义、§七 flowtable 回退可行性核查（L147-166） |
 
@@ -699,15 +699,15 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 
 | 主题 | 文件 | 行 |
 |---|---|---|
-| 定义期开关（老） | `D:/Weaver2020/ecology/workflow/workflow/addwf0.jsp`、`addwf0_script.jsp`、`wf_operation.jsp` | 943-956 / 369-372 / 357,367,483,492,936 |
-| 定义期开关（新） | `D:/Weaver2020/ecology/src4js/.../pathSet/mainFrame/AddCondition.js`、`baseSet/BaseInfoCondition.js`；`D:/workproject/ecology/src/.../cmd/workflowPath/baseInfo/GetBaseInfoConditionCmd.java`、`DoAddWFCmd.java`、`DoEditWFCmd.java` | 64-90 / 100-121 / 326-347 / 105,172-173 / 196,322-327 |
-| 运行期「流转设定」入口 | `D:/Weaver2020/ecology/workflow/request/ManageRequestNoFormIframe.jsp`、`AddRequestIframe.jsp`；`D:/workproject/ecology/src/.../cmd/requestForm/GetRightMenuCmd.java` | 1787-1793, 3225-3267 / 581-587, 1827-1863 / 1777-1780, 2376-2379 |
-| SPA 弹窗 | `D:/Weaver2020/ecology/src4js/pc4mobx/workflowForm/util/rightBtn.js`、`.../workflow/workflowDesign/readOnly-index.html`、`freeNodeFlowSet.html` | 680-740 / 78 / 79-105 |
-| 表格 / 图形 / 简易三代设计器 | `D:/Weaver2020/ecology/workflow/request/FreeWorkflowSet.jsp`、`FreeNodeShow.jsp`、`FreeNodeWin.jsp`、`FreeNodeShowSimple.jsp` | 74-198, 34-38 / 255-283, 590-610 / 28-60 / 8-26, 69-88 |
-| 新 SVG 三大块 | `D:/Weaver2020/ecology/src4js/.../workflowFree/WorkflowFreeContainer.js`、`WfFreeActionTop.js`、`WfFreeRightDetail.js`、`WorkflowFreeNode_v2.js`；`GetNodeSettingCmd.java` | 57-67 / 86-93, 98-125 / 298-419 / 167-220 / 55-135 |
-| 编辑权与后台权限表 | `D:/workproject/ecology/src/.../biz/freeNode/LoadFreeNodeBiz.java`、`.../odoc/util/updateSign/OdocFreeFlowUtil.java`、`.../odoc/constant/FreeFlowBtnEnum.java`；`D:/Weaver2020/ecology/data/ST/sql202005271203.sql` | 116-151 / 41-88 / 5-12 / 1-13 |
-| 模板 / 共享 Cmd | `D:/workproject/ecology/src/.../cmd/freeNode/SaveTemplateCmd.java`、`ImportFromTemplateCmd.java`、`GetTemplateListCmd.java`、`DelTemplateCmd.java` | 33-69 / 40-60 / 54-58 / 40-61 |
-| 移动端 | `D:/workproject/ecology/src/weaver/mobile/webservices/workflow/WorkflowServiceImpl.java` | 3135-3165, 4063-4075, 7557-7630 |
+| 定义期开关（老） | `D:/既有规范2020/既有规范/workflow/workflow/addwf0.jsp`、`addwf0_script.jsp`、`wf_operation.jsp` | 943-956 / 369-372 / 357,367,483,492,936 |
+| 定义期开关（新） | `D:/既有规范2020/既有规范/src4js/.../pathSet/mainFrame/AddCondition.js`、`baseSet/BaseInfoCondition.js`；`D:/workproject/既有规范/src/.../cmd/workflowPath/baseInfo/GetBaseInfoConditionCmd.java`、`DoAddWFCmd.java`、`DoEditWFCmd.java` | 64-90 / 100-121 / 326-347 / 105,172-173 / 196,322-327 |
+| 运行期「流转设定」入口 | `D:/既有规范2020/既有规范/workflow/request/ManageRequestNoFormIframe.jsp`、`AddRequestIframe.jsp`；`D:/workproject/既有规范/src/.../cmd/requestForm/GetRightMenuCmd.java` | 1787-1793, 3225-3267 / 581-587, 1827-1863 / 1777-1780, 2376-2379 |
+| SPA 弹窗 | `D:/既有规范2020/既有规范/src4js/pc4mobx/workflowForm/util/rightBtn.js`、`.../workflow/workflowDesign/readOnly-index.html`、`freeNodeFlowSet.html` | 680-740 / 78 / 79-105 |
+| 表格 / 图形 / 简易三代设计器 | `D:/既有规范2020/既有规范/workflow/request/FreeWorkflowSet.jsp`、`FreeNodeShow.jsp`、`FreeNodeWin.jsp`、`FreeNodeShowSimple.jsp` | 74-198, 34-38 / 255-283, 590-610 / 28-60 / 8-26, 69-88 |
+| 新 SVG 三大块 | `D:/既有规范2020/既有规范/src4js/.../workflowFree/WorkflowFreeContainer.js`、`WfFreeActionTop.js`、`WfFreeRightDetail.js`、`WorkflowFreeNode_v2.js`；`GetNodeSettingCmd.java` | 57-67 / 86-93, 98-125 / 298-419 / 167-220 / 55-135 |
+| 编辑权与后台权限表 | `D:/workproject/既有规范/src/.../biz/freeNode/LoadFreeNodeBiz.java`、`.../odoc/util/updateSign/OdocFreeFlowUtil.java`、`.../odoc/constant/FreeFlowBtnEnum.java`；`D:/既有规范2020/既有规范/data/ST/sql202005271203.sql` | 116-151 / 41-88 / 5-12 / 1-13 |
+| 模板 / 共享 Cmd | `D:/workproject/既有规范/src/.../cmd/freeNode/SaveTemplateCmd.java`、`ImportFromTemplateCmd.java`、`GetTemplateListCmd.java`、`DelTemplateCmd.java` | 33-69 / 40-60 / 54-58 / 40-61 |
+| 移动端 | `D:/workproject/既有规范/src/既有规范/mobile/webservices/workflow/WorkflowServiceImpl.java` | 3135-3165, 4063-4075, 7557-7630 |
 | **springBlade：nodeKey 全链路索引** | `WfTask.java` / `WfTaskVO.java` / `WfFormSnapshot.java` / `WfNodeFieldPerm.java` / `WfNodeTimeout.java` / `WfNodeOperator.java` | 51-52 / 54-58 / 26-36 / 40-69 / 32-36 / 27-32 |
 | 快照空 key 静默丢弃 / 覆盖 | `WfFormRenderServiceImpl.java` | 207-210, 402-425（404-406 return） |
 | 节点名回查 / 操作菜单兜底 | `WfTaskServiceImpl.java:996-1028, 256-268, 1082-1089`；`WfNodeSettingsUtil.java:206-220` | — |
@@ -715,13 +715,13 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 | 退回 BFS / 意见 / 进度图 | `WfRejectManager.java:83-152`；`WfInstanceServiceImpl.java:1181-1333, 3837-3890` | — |
 | 超时 / MI 变量硬编码 | `WfTimeoutJob.java:136-163, 189-230`；`WfTimeoutServiceImpl.java:74-95`；`WfDefinitionServiceImpl.java:2348-2400` | — |
 | 发布时序（保存≠生效） | `WfDefinitionServiceImpl.java:500-503, 542-553, 567-576`；`WfDefinitionController.java:110-113, 121-128`；`application.yml:132-140` | — |
-| 并发先例（乐观锁 / 选主锁） | `WfDefinitionServiceImpl.java:567-576, 649-660`；`WfTimeoutJob.java:73-98`；E9 `WFFreeFlowManager.java:109-124, 269-277` | — |
+| 并发先例（乐观锁 / 选主锁） | `WfDefinitionServiceImpl.java:567-576, 649-660`；`WfTimeoutJob.java:73-98`；既有规范 `WFFreeFlowManager.java:109-124, 269-277` | — |
 
 ---
 
 ## 10. 遗漏项复查（第二轮，2026-11-04）
 
-> **复查方法**：在 §1-§9 基础上，再派两轮只读源码核查，分别针对「**动态节点 key 的连锁影响**」与「**E9 自由流程周边能力 vs springBlade 覆盖**」，逐项比对 E9 实现、springBlade 对应物与本文档已有覆盖度。
+> **复查方法**：在 §1-§9 基础上，再派两轮只读源码核查，分别针对「**动态节点 key 的连锁影响**」与「**既有规范 自由流程周边能力 vs springBlade 覆盖**」，逐项比对 既有规范 实现、springBlade 对应物与本文档已有覆盖度。
 > **总结论**：初版覆盖了「机制本身」（动态建节点、路由复用、flowtable 载体、三条路线），但**低估了运行期动态节点对全链路的连锁影响**，并遗漏了 8 类周边能力。其中 **10.1 是最严重的一项，且是初版方案自身的设计缺陷**。
 
 ### 10.1 【最严重】`node_key` 缺口及其连锁断点
@@ -748,14 +748,14 @@ springBlade 侧：目前无实例级自由步骤表，故既无并发问题也�
 
 ### 10.2 退回 / 强制收回在无静态出口下失效
 
-E9：简易模式 `FreeWorkflowSimple.getRejectToNodeId/getRejectUserId`（`:545-675`，`signtype=2` 时退给**前一个操作者**、还原被代理人 `:644-646`）；自由节点 `RequestFreeNodeFlowBiz.getFreeRejectNodeids` / `getRejectRangeNodes`（`:707-710, 1109-1182`）；`FreeNodeEntity.isselectrejectnode / isSubmitDirectNode`（`:88-91`）。
+既有规范：简易模式 `FreeWorkflowSimple.getRejectToNodeId/getRejectUserId`（`:545-675`，`signtype=2` 时退给**前一个操作者**、还原被代理人 `:644-646`）；自由节点 `RequestFreeNodeFlowBiz.getFreeRejectNodeids` / `getRejectRangeNodes`（`:707-710, 1109-1182`）；`FreeNodeEntity.isselectrejectnode / isSubmitDirectNode`（`:88-91`）。
 
 springBlade：`WfRejectManager:91-121` 完全靠 `WfNodeLink.toNodeKey` **反向入边 BFS**，无入边即 `order` 空 → `:127-129` 返回空集合 → `WfTaskServiceImpl:516-520` 抛「当前节点没有可退回的节点」；目标还必须在候选内（`:536-537`）；`forceRecallTo:2219-2220` 要求引擎运行态、`:2236-2239` 目标必须是定义中真实 UserTask。**「按 operators 顺序退给前一人」语义全库无对应**。
-（已有可复用物：`RejectDTO.targetNodeKey/remindNodeKeys/resubmitMode`，且 `resubmitMode` 有运行期消费 `WfTaskServiceImpl:557-563`、`WfInstanceServiceImpl:2758`、`WfMonitorController:169-176`，对齐 E9 `isSubmitDirectNode`。）
+（已有可复用物：`RejectDTO.targetNodeKey/remindNodeKeys/resubmitMode`，且 `resubmitMode` 有运行期消费 `WfTaskServiceImpl:557-563`、`WfInstanceServiceImpl:2758`、`WfMonitorController:169-176`，按`isSubmitDirectNode`。）
 
 ### 10.3 并发与幂等
 
-详见新增 **§7.7**。要点：E9 `synchronized` 只保护取 id，`select max(id)` 集群不唯一，删旧建新非事务互斥；springBlade 全模块 `FOR UPDATE`/`@Version` 0 命中，路线 B 需补乐观锁 / 单事务整包替换 / 唯一键 / 幂等键 / 审计清理 5 项。
+详见新增 **§7.7**。要点：既有规范 `synchronized` 只保护取 id，`select max(id)` 集群不唯一，删旧建新非事务互斥；springBlade 全模块 `FOR UPDATE`/`@Version` 0 命中，路线 B 需补乐观锁 / 单事务整包替换 / 唯一键 / 幂等键 / 审计清理 5 项。
 
 ### 10.4 发布 / 部署时序是 P1 的硬前提
 
@@ -763,7 +763,7 @@ springBlade：`WfRejectManager:91-121` 完全靠 `WfNodeLink.toNodeKey` **反向
 
 ### 10.5 周边能力落差清单
 
-| # | 能力 | E9 | springBlade | 初版覆盖 |
+| # | 能力 | 既有规范 | springBlade | 初版覆盖 |
 |---|---|---|---|---|
 | 1 | **会签 5 值** | `SignOrder` 0/1/2/3/4 + `nodetype=4 CIRCULATE` | `signOrder` 注释写 0-4，**运行期只实现 0/1/2**（`resolveSignOrder:1362-1365` 把 3/4 落到或签）；`circulateTask` 只插一条 `STATUS_CIRCULATE` 行、无提交门禁。**「依次逐个」已具备，勿误判为缺** | 仅一笔带过 |
 | 2 | **超时字段** | `advanceRemind`、`before/afterLoopRemind`、`*RemindInterval`、`overtimeToNextOperator`、`overflowtimetype` 多形态，且是**实例级节点行** | 有 `WfNodeTimeout`（durationMin/actionWay/targetNodeKey/remindTypes）与 `WfTimeoutJob`（扫 ACT_RU_TASK、`GET_LOCK` 选主、`timeout_handled` 幂等），但缺上述提前/循环提醒与自动流转下一人；规则是**定义期静态** `wf_node_timeout(def_id,node_key)` | 仅一笔带过 |
@@ -776,11 +776,11 @@ springBlade：`WfRejectManager:91-121` 完全靠 `WfNodeLink.toNodeKey` **反向
 
 ### 10.6 公文（odoc）侧自由流程六权限 —— 与项目主线直接相关
 
-E9：`sql202005271203.sql:1-13` 建 `odoc_freeflow_manager(id, workflowid, type, typeobjectid, updateSign, appendSign, withDraw, updateOperator, archiving, adjustlog)`；`FreeFlowBtnEnum:5-12` 六权限（**改签 / 代录意见 / 收回 / 改办理人 / 归档 / 调整日志**）；`OdocFreeFlowUtil:41-88, 108-148` 生成可编辑列与条件；前端 `freeFlowCom.js:81-113` 的 `WeaTableEditable` + 添加权限弹窗（`freeFlowAddCom.js:18-19`）。
+既有规范：`sql202005271203.sql:1-13` 建 `odoc_freeflow_manager(id, workflowid, type, typeobjectid, updateSign, appendSign, withDraw, updateOperator, archiving, adjustlog)`；`FreeFlowBtnEnum:5-12` 六权限（**改签 / 代录意见 / 收回 / 改办理人 / 归档 / 调整日志**）；`OdocFreeFlowUtil:41-88, 108-148` 生成可编辑列与条件；前端 `freeFlowCom.js:81-113` 的 `WeaTableEditable` + 添加权限弹窗（`freeFlowAddCom.js:18-19`）。
 
 springBlade：`blade-workflow/.../odoc/` 精确检索 `freeflow|updateSign|appendSign|adjustlog|withDraw|updateOperator` **仅命中 `EsignSigner.appendSignData`（HTTP 签章签名，无关）**；`doc/sql` 无对应 DDL；odoc 端点只有 `/odoc/doc/*`、`/odoc/todo|done|my-request`、`/odoc/supervise/*`、`/odoc/dict/*`。
 
-> **判断**：§7.6.1 已正确把 `freeFlowTable` 定性为「权限设置可编辑表格」，但初版只把它当术语澄清，**没有把六权限作为独立能力纳入范围**。项目主线是收发文对齐 E9，这块应明确决策（已加入 §8 待决第 8 项）：随 P2 做 / 单列一期 / 明确不做。
+> **判断**：§7.6.1 已正确把 `freeFlowTable` 定性为「权限设置可编辑表格」，但初版只把它当术语澄清，**没有把六权限作为独立能力纳入范围**。项目主线是收发文按，这块应明确决策（已加入 §8 待决第 8 项）：随 P2 做 / 单列一期 / 明确不做。
 
 ### 10.7 本次修订对初版结论的影响
 
@@ -799,7 +799,7 @@ springBlade：`blade-workflow/.../odoc/` 精确检索 `freeflow|updateSign|appen
 
 | 日期 | 内容 |
 |---|---|
-| 2026-11-04 | 首次整理。整合 E9 源码核查、springBlade 现状核查、`doc/md` 既有分析盘点，给出偏差、三路线对比与 P0/P1/P2 实施建议。**未修改任何业务代码**。 |
+| 2026-11-04 | 首次整理。整合 既有规范 源码核查、springBlade 现状核查、`doc/md` 既有分析盘点，给出偏差、三路线对比与 P0/P1/P2 实施建议。**未修改任何业务代码**。 |
 | 2026-11-04 | 新增 **§7.6「载体选择：flowtable 能否承载自由流程步骤」**：澄清三种 `flowtable` 术语，核查 formmode 主表/明细表链路，给出「能摆不能跑」结论、五条硬障碍、扁平键易误判坑、三种载体对比与两写建议；同步补充摘要第 7 条、待决事项第 7 项、§9.2/§9.3 证据索引。仍为只读核查，未改业务代码。 |
-| 2026-11-04 | 第二轮复查：新增 **§3.6「设置界面分层」（E9 五类界面 + 三代弹窗形态 + springBlade 落点）** 与 **§10「遗漏项复查」**（node_key 连锁断点、退回、并发、发布时序、8 类周边能力、公文六权限）；新增 §7.7 并发与幂等、§9.4 补证；**修正初版 §5.2 表设计缺 `node_key` 的缺陷**，补 `def_id/version` 与 node_key 生成规则；§5.1 / §6 P1 补发布时序与会签口径；摘要补第 8 条、待决补 8-10 项。**全程只读核查，未修改任何业务代码**。 |
+| 2026-11-04 | 第二轮复查：新增 **§3.6「设置界面分层」（既有规范 五类界面 + 三代弹窗形态 + springBlade 落点）** 与 **§10「遗漏项复查」**（node_key 连锁断点、退回、并发、发布时序、8 类周边能力、公文六权限）；新增 §7.7 并发与幂等、§9.4 补证；**修正初版 §5.2 表设计缺 `node_key` 的缺陷**，补 `def_id/version` 与 node_key 生成规则；§5.1 / §6 P1 补发布时序与会签口径；摘要补第 8 条、待决补 8-10 项。**全程只读核查，未修改任何业务代码**。 |
 | 2026-11-04 | **技术路线定稿 + 全量实施完成**：放弃初版「免模型 + `F_<instId>_<flowOrder>` 动态 key」，改采 **「静态节点池绑定 + 实例级步骤编排 + 影子节点装饰」**——`wf_task.node_key` 恒为池内静态 activityId，`WfFreeNodeResolver` 装饰成带步骤名/会签/角色标记的 `WfProcessNode`，使公文四钩子、字段权限、菜单、超时、快照、进度图等以 `def_id+node_key` 为索引的链路无需重写；末步 `completeTask` 走 EndEvent 复用既有归档。P0/P1/P2 全部落地，含节点池默认生成与数量可配、办理页两个新弹窗、四处级联清理、退回实例链路、测试态短路、并发乐观锁。验证：编译 BUILD SUCCESS、单测 **22/22**、BPMN 校验 PASS、真机端到端 **17/17**，演示数据全量回滚（含引擎运行态/部署/procdef）。实施细节、逐项适配结论、已知限制与回退方式见 **`自由流程-实施与验收手册.md`**。 |

@@ -12,12 +12,12 @@ import lombok.EqualsAndHashCode;
 /**
  * 字段选项配置实体类
  * 对应数据库表：mode_form_field_option
- * 对标泛微E9 selectItem 表
+ * 对标既有规范 selectItem 表
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("mode_form_field_option")
-@Schema(name = "字段选项配置", description = "字段选项配置实体（对标泛微E9 selectItem）")
+@Schema(name = "字段选项配置", description = "字段选项配置实体（对标既有规范 selectItem）")
 public class FieldOption extends Model<FieldOption> {
 
     @TableId(value = "id", type = IdType.AUTO)

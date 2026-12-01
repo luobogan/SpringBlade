@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 用户个人门户布局服务实现（对标泛微 hpcurrentuse §18.2/§23）
+ * 用户个人门户布局服务实现（对标既有规范 hpcurrentuse §18.2/§23）
  */
 @Slf4j
 @Service

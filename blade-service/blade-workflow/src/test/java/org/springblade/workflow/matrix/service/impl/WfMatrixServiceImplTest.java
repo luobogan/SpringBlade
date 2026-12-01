@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 /**
  * WfMatrixServiceImpl.matchUsers 纯逻辑单测（mock Mapper，不依赖 MySQL）。
  *
- * <p>锁定 E9 缺陷清单转化的硬性要求：</p>
+ * <p>锁定 既有规范 缺陷清单转化的硬性要求：</p>
  * <ul>
  *   <li>#1 条件集合为空 = 不匹配（返回空），绝不退化为全表匹配</li>
  *   <li>#2 条件值为空 → 该条件不参与匹配（禁止等价于 is null）</li>
@@ -70,7 +70,7 @@ class WfMatrixServiceImplTest {
 	}
 
 	@Test
-	@DisplayName("E9#1 条件集合为空 = 不匹配（禁止退化为全表匹配）")
+	@DisplayName("既有规范#1 条件集合为空 = 不匹配（禁止退化为全表匹配）")
 	void emptyConditionsNoMatch() {
 		Long mid = 1L;
 		stubMatrix(mid);
@@ -84,7 +84,7 @@ class WfMatrixServiceImplTest {
 	}
 
 	@Test
-	@DisplayName("E9#2 条件值为空 → 该条件不参与匹配（禁止等价于 is null），其余有效条件仍生效")
+	@DisplayName("既有规范#2 条件值为空 → 该条件不参与匹配（禁止等价于 is null），其余有效条件仍生效")
 	void emptyConditionValueSkipped() {
 		Long mid = 1L;
 		stubMatrix(mid);
@@ -101,7 +101,7 @@ class WfMatrixServiceImplTest {
 	}
 
 	@Test
-	@DisplayName("E9#3 AND 多条件匹配 + dataOrder 升序 + 去重保序")
+	@DisplayName("既有规范#3 AND 多条件匹配 + dataOrder 升序 + 去重保序")
 	void andMatchOrderedDedup() {
 		Long mid = 1L;
 		stubMatrix(mid);

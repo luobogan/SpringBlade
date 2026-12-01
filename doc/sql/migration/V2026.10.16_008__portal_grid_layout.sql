@@ -6,8 +6,8 @@
 -- 影响表    : 新建 blade_portal_grid_layout / blade_portal_grid_layout_share；
 --             blade_menu（特色门户页菜单 1 + 权限按钮 2）、blade_role_menu（授权）
 -- 变更类型  : DDL + DML
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §16.2（tsportal 特色门户）
---              泛微前端标签为「特色门户」，后端真实类是 PortalGridLayoutAction，
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §16.2（tsportal 特色门户）
+--              既有规范前端标签为「特色门户」，后端真实类是 PortalGridLayoutAction，
 --              底层表 hp_grid_layout(+hp_grid_layout_element)：按 layout_type 分
 --              「登录前门户(login) / 登录后门户(theme)」，支持启用(layout_use)、
 --              设为默认入口(layout_default_entrance)、共享、预览。
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_grid_layout` (
   KEY `idx_default` (`layout_default_entrance`),
   KEY `idx_is_deleted` (`is_deleted`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='特色门户-门户网格布局（对标泛微 hp_grid_layout §16.2）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='特色门户-门户网格布局（对标既有规范 hp_grid_layout §16.2）';
 
 -- 2) 门户网格布局授权表（使用限制：1全员/2部门/3个人，对标 commonshareinfo）----------
 CREATE TABLE IF NOT EXISTS `blade_portal_grid_layout_share` (

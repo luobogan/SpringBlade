@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.time.LocalDateTime;
 
 /**
- * 公文督办记录（按实例，对应 E9 odoc_superviseinfo）。
+ * 公文督办记录（按实例，对应 既有规范 odoc_superviseinfo）。
  *
  * <p>对在途公文发起的一条督办：督办人(supervisorId) 督促发起人(starterId) 的实例尽快办理。
  * status：0督办中 1已办结 2已取消。</p>

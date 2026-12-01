@@ -25,7 +25,7 @@ public class FormDataDTO implements Serializable {
      * 表单ID (billid)
      *
      * <p><b>类型修正（2026-10-20）</b>：对应 {@code workflow_bill.id}（DDL bigint）。
-     * 原为 {@code Integer} 无法承载 ecology 迁移表单的 19 位雪花 ID。</p>
+     * 原为 {@code Integer} 无法承载 既有规范 迁移表单的 19 位雪花 ID。</p>
      */
     @Schema(description = "表单ID (billid, workflow_bill.id)")
     private Long billid;

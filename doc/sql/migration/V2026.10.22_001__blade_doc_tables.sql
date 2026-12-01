@@ -1,9 +1,9 @@
 -- V2026.10.22_001__blade_doc_tables.sql
 -- 内容引擎（DocEngine）→ SpringBlade 落地 · 基础设施阶段 I-2
 --   新建 blade-doc 微服务 9 张表（org.springblade.doc.entity.*，均继承 TenantEntity）。
---   对齐《泛微E9-内容引擎-SpringBlade落地规范》§1 表/实体映射。
+--   按《既有规范-内容引擎-SpringBlade落地规范》§1 表/实体映射。
 -- 幂等：CREATE TABLE IF NOT EXISTS，可重复执行；库无关（作用于当前 DATABASE()，dev 为共享 blade 库）。
--- 公共列口径：对齐 blade 库既有表（tenant_id + create_user/create_dept/create_time/update_user/update_time/status/is_deleted）。
+-- 公共列口径：按 blade 库既有表（tenant_id + create_user/create_dept/create_time/update_user/update_time/status/is_deleted）。
 
 CREATE TABLE IF NOT EXISTS `doc_sec_category` (
   `id` BIGINT NOT NULL COMMENT '主键',

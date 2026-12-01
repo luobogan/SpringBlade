@@ -27,7 +27,7 @@ public class ModeRightInfo implements Serializable {
      *
      * <p><b>类型修正（2026-10-20）</b>：modeinfo.id 是 19 位雪花 Long，原 int 列存不下，
      * 导致模块权限对自建模块/迁移表单完全失效。DDL 已由 V2026.10.20_003 改 bigint，
-     * 实体同步对齐为 {@code Long}。</p>
+     * 实体同步按为 {@code Long}。</p>
      */
     @Schema(description = "模块ID（modeinfo.id，bigint）")
     private Long modeid;
@@ -47,10 +47,10 @@ public class ModeRightInfo implements Serializable {
     @Schema(description = "是否包含子部门：1是 0否")
     private Integer includesub;
 
-    @Schema(description = "密级下限（E9 showlevel，0~100；NULL=不限制）")
+    @Schema(description = "密级下限（既有规范 showlevel，0~100；NULL=不限制）")
     private Integer showlevel;
 
-    @Schema(description = "密级上限（E9 showlevel2，NULL=不封顶）")
+    @Schema(description = "密级上限（既有规范 showlevel2，NULL=不封顶）")
     private Integer showlevel2;
 
     @Schema(description = "授权方案ID")

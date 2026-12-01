@@ -7,7 +7,7 @@
 -- 是否丢数：否
 -- 回滚脚本：ALTER TABLE `wf_node_link` DROP COLUMN `extra_operations`;
 -- 决策依据：流程节点信息设置项补齐（项8 出口级附加操作）。出口（连线）上的附加操作脚本，
---           离开该出口时执行（http/sql/field/action 前缀分派，复用 WfActionExecutor），对齐 E9 连线附加操作。
+--           离开该出口时执行（http/sql/field/action 前缀分派，复用 WfActionExecutor），按连线附加操作。
 -- =============================================================================
 
 USE `blade_workflow`;

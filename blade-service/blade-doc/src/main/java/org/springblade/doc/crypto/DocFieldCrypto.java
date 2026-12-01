@@ -11,7 +11,7 @@ import java.util.Base64;
 /**
  * 自定义字段加解密（AES）。
  *
- * <p><b>修复 E9 §18.4「加密静默失效」</b>：E9 因写入用 {@code HrmCustomFieldByInfoType}、
+ * <p><b>修复 既有规范 §18.4「加密静默失效」</b>：既有规范 因写入用 {@code HrmCustomFieldByInfoType}、
  * 读取用 {@code DocCustomFieldBySecCategory}，两处 scope 不一致导致加密被静默跳过、明文入库。
  * 本实现读与写共用同一 {@link DocFieldCrypto}（同一 key/口径），不可能出现 scope 错配；
  * 并由 {@code DocFieldCryptoTest} 断言「确实加密 + 可还原」，防止再次静默失效。</p>

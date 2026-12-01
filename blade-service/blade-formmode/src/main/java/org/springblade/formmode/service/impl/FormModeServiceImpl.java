@@ -44,7 +44,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         // 2. 创建表单定义（workflow_bill）
         String mainTableName = "formtable_main_" + billId;
         WorkflowBill bill = new WorkflowBill();
-        // WorkflowBill.id 与 DDL（bigint AUTO_INCREMENT）对齐：自建为负数、迁移表单为雪花ID
+        // WorkflowBill.id 与 DDL（bigint AUTO_INCREMENT）按：自建为负数、迁移表单为雪花ID
         bill.setId(billId.longValue());
         bill.setFormName(formModeDTO.getBillname());
         bill.setTableName(mainTableName);
@@ -68,7 +68,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         modeInfo.setModename(formModeDTO.getModename());
         modeInfo.setModedescription(formModeDTO.getModedescription());
         // billId 由 generateBillId() 产生（负数 int，自建表单机制）；
-        // modeinfo.billid 已对齐 bigint，此处显式拓宽
+        // modeinfo.billid 已按 bigint，此处显式拓宽
         modeInfo.setBillid(billId.longValue());
         modeInfo.setModetype(0);
         modeInfo.setStatus(formModeDTO.getStatus() != null ? formModeDTO.getStatus() : 1);
@@ -123,7 +123,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
             return false;
         }
 
-        // modeinfo.billid 已对齐 bigint（V2026.10.20_003），直接取 Long
+        // modeinfo.billid 已按 bigint（V2026.10.20_003），直接取 Long
         Long billId = modeInfo.getBillid();
 
         // 删除相关配置

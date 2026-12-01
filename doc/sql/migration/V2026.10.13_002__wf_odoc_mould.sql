@@ -15,7 +15,7 @@
 --
 -- 背景
 --   方案 §3.2.2：红头模板（含书签的 .docx）及其书签定义、书签→表单字段映射；
---   wf_odoc_doc_bookmark 落套红时的书签实际值，便于审计与复用（对应 E9 MouldBookMark / DocMouldBookMark）。
+--   wf_odoc_doc_bookmark 落套红时的书签实际值，便于审计与复用（对应 既有规范 MouldBookMark / DocMouldBookMark）。
 
 CREATE TABLE IF NOT EXISTS `wf_odoc_mould` (
     `id`             BIGINT       NOT NULL COMMENT '模板ID(雪花)',

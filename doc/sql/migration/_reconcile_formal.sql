@@ -11,7 +11,7 @@ SELECT
      WHERE w.is_test=0 AND w.engine_inst_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM ACT_HI_PROCINST t WHERE t.PROC_INST_ID_=w.engine_inst_id)) AS formal_wf_orphan;
 
-SELECT '=== 逐字段差异计数（仅正式+已对齐） ===' AS step;
+SELECT '=== 逐字段差异计数（仅正式+已按） ===' AS step;
 SELECT
   SUM(t.BUSINESS_ID_ IS NULL OR t.BUSINESS_ID_ <> w.id)                                                   AS diff_business_id,
   SUM(t.STARTER_    IS NULL OR t.STARTER_    <> w.starter)                                                 AS diff_starter,

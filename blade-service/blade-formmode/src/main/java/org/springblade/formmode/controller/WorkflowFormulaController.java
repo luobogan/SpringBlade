@@ -13,11 +13,11 @@ import java.util.List;
 
 /**
  * 自定义函数控制器
- * 对标泛微E9 workflow_formula 表（新建自定义函数）
+ * 对标既有规范 workflow_formula 表（新建自定义函数）
  */
 @RestController
 @RequestMapping("/formula")
-@Tag(name = "自定义函数管理", description = "自定义函数管理（对标泛微E9 workflow_formula）")
+@Tag(name = "自定义函数管理", description = "自定义函数管理（对标既有规范 workflow_formula）")
 @RequiredArgsConstructor
 public class WorkflowFormulaController {
 

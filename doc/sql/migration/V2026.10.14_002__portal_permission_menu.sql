@@ -7,8 +7,8 @@
 -- 变更类型  : DML
 -- 是否幂等  : 是（按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §13.4
---              泛微 PortalRight 权限码 + biz/right 反射策略 + PortalRightUtil.checkUserRight
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §13.4
+--              既有规范 PortalRight 权限码 + biz/right 反射策略 + PortalRightUtil.checkUserRight
 -- 说明      : 三个权限码对应 PortalConstant.PERM_PAGE_MAINT / PERM_ELEMENT_MAINT / PERM_PAGE_DEFAULT，
 --             由后端 PortalRightUtil.check(code) 直查 blade_role_menu 判定（administrator 已在下授全量）。
 --             权限按钮为 category=2 && is_component=0（path 留空）：不注册路由、不进侧边菜单，仅作门禁码。

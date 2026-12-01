@@ -12,8 +12,7 @@
 --   ALTER TABLE `wf_task` DROP COLUMN `is_test`;
 --
 -- 背景
---   流程测试从「配置走查」升级为「真实引擎 + 真实表单 + 测试态标记」（对齐 ecology
---   workflow_requestbase.deleted=1）：草稿流程临时部署到 Flowable 真实发起，跑完真实流转，
+--   流程测试从「配置走查」升级为「真实引擎 + 真实表单 + 测试态标记」（按--   workflow_requestbase.deleted=1）：草稿流程临时部署到 Flowable 真实发起，跑完真实流转，
 --   但实例/待办打 is_test=1 标记，可一键清理，不污染正常流程数据。
 --   test_deployment_id 记录本次测试产生的临时部署，便于清理时级联卸载（cascade 清掉 ACT_* 数据）。
 

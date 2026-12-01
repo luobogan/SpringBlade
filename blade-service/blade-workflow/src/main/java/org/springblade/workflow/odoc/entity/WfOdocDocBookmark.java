@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 正文书签实际值（对应 E9 DocMouldBookMark 实例值）
+ * 正文书签实际值（对应 既有规范 DocMouldBookMark 实例值）
  *
  * <p>套红落地时记录每个书签的实际值，便于审计、回溯与复用。</p>
  */

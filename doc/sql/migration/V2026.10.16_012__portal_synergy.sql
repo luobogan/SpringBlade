@@ -5,8 +5,8 @@
 -- 目标库    : blade
 -- 影响表    : 新建 blade_portal_synergy_area；blade_menu（协同区页菜单 1 + 权限按钮 2）、blade_role_menu（授权）
 -- 变更类型  : DDL + DML
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §15.7 C2（synergy 协同区）
---             E-cology：知识/流程/流程表单/流程节点四类协同，以 hpid 操作 hpinfo_workflow/synergy_base；
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §15.7 C2（synergy 协同区）
+--             既有规范：知识/流程/流程表单/流程节点四类协同，以 hpid 操作 hpinfo_workflow/synergy_base；
 --             宽度设置/启用禁用/参数/新建页与查看处理页两种页面。
 -- 本地化说明:
 --             1) 协同区=把「门户上一块绑定流程域数据的面板」做成可治理配置：本模块实现
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_synergy_area` (
   KEY `idx_is_deleted` (`is_deleted`),
   KEY `idx_status` (`status`),
   KEY `idx_area_type` (`area_type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户协同区配置（对标泛微 synergy §15.7 C2；知识型延后）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户协同区配置（对标既有规范 synergy §15.7 C2；知识型延后）';
 
 -- 2) 管理页菜单（普通子菜单，两段连写路径 → ./pages/Portal/Synergy/index.tsx）------
 INSERT INTO `blade_menu`

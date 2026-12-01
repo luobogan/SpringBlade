@@ -8,7 +8,7 @@ import org.springblade.workflow.odoc.entity.WfOdocProcessSet;
 import java.util.List;
 
 /**
- * 文种转换服务（对应 E9 OdocDocTypeChangeAction 的 9 端点，收敛为设置/赋值/记录/提交四类）。
+ * 文种转换服务（对应 既有规范 OdocDocTypeChangeAction 的 9 端点，收敛为设置/赋值/记录/提交四类）。
  */
 public interface IWfOdocDocTypeChangeService {
 

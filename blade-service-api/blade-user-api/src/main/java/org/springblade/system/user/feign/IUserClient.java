@@ -167,7 +167,7 @@ public interface IUserClient {
 	R<List<Long>> allUserIds(@RequestParam(value = "limit", required = false) Integer limit);
 
 	/**
-	 * 取指定用户的「主管」用户ID（上级 / 直线经理，贴近 E9 ManagerID）。
+	 * 取指定用户的「主管」用户ID（上级 / 直线经理，贴近 既有规范 ManagerID）。
 	 *
 	 * @param userId 用户ID
 	 * @return 主管用户ID；无主管或用户不存在时返回 null
@@ -199,7 +199,7 @@ public interface IUserClient {
 	/**
 	 * 批量判定用户是否「在职有效」（供流程节点操作者解析后剔除离职/无效人员）。
 	 *
-	 * <p>对齐 ecology isEmptyOrAllDimissionPerson：逻辑删除 或 人员状态为 解聘(4)/退休(5) 视为无效。
+	 * <p>按isEmptyOrAllDimissionPerson：逻辑删除 或 人员状态为 解聘(4)/退休(5) 视为无效。
 	 * 返回 id -&gt; 是否有效；不存在/已删除的用户不会出现在 map 中（调用方据此判定为无效）。</p>
 	 *
 	 * @param ids 用户ID集合

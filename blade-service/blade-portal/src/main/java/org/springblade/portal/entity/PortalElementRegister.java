@@ -11,7 +11,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 元素注册实体（对标泛微 elementregister §15.3 B5）
+ * 元素注册实体（对标既有规范 elementregister §15.3 B5）
  * <p>上传 zip 元素开发包 → 解压读取 manifest.json → 校验命名/唯一性 → 登记。
  * 编译型前端约束：注册的自定义元素须前端部署对应渲染器后方可设计/渲染。</p>
  */

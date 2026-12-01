@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档点赞（对应 E9 PRAISE_INFO）：一人一赞。
+ * 文档点赞（对应 既有规范 PRAISE_INFO）：一人一赞。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

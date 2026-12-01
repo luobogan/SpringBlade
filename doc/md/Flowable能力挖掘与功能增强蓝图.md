@@ -138,7 +138,7 @@
 
 **E1. 引擎级自动化执行能力**
 - 目标：ServiceTask 真正能执行业务动作，且**同步/异步可控、失败可重试、可审计**。
-- 范围：JavaDelegate / delegateExpression / 脚本三类执行体；与现有 `WfActionExecutor` 动作注册表对齐，避免两套执行语义。
+- 范围：JavaDelegate / delegateExpression / 脚本三类执行体；与现有 `WfActionExecutor` 动作注册表按，避免两套执行语义。
 
 **E2. 事件驱动执行与跨流程协同**
 - 目标：流程可被"消息/信号/业务事件"驱动发起与推进，具备**事件驱动的流程间协同**。

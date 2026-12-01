@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * 菜单样式保存入参（新增/编辑）
- * 对标泛微 hpMenuStyle menuh/menuv §14.2 E
+ * 对标既有规范 hpMenuStyle menuh/menuv §14.2 E
  */
 @Data
 @Schema(name = "菜单样式入参", description = "新增/编辑菜单样式（menuh/menuv）")

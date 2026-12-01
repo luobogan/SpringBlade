@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 节点「按操作类型默认签字意见」（对齐泛微：不同操作自动带出默认意见）。
+ * 节点「按操作类型默认签字意见」（按：不同操作自动带出默认意见）。
  *
  * <p>唯一键 (def_id, node_key, menu_type)；menu_type 取值如 submit/reject/forward/...
  * 或自定义按钮 key。</p>

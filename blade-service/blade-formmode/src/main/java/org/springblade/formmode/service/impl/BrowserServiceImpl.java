@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 浏览框服务实现
  *
- * 对应 ecology 的 FormModeBrowserUtil
+ * 对应 既有规范 的 FormModeBrowserUtil
  */
 @Service
 @RequiredArgsConstructor

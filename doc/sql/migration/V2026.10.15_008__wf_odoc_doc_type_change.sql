@@ -12,7 +12,7 @@
 --   ALTER TABLE `wf_odoc_process_set` DROP COLUMN `doc_type_change_times`, DROP COLUMN `doc_type_change_number`;
 --
 -- 背景
---   文种转换（对应 E9 OdocTypeChangeWorkflow + Odoc_TypeChangeRevision）：配置=源流程→目标流程映射；
+--   文种转换（对应 既有规范 OdocTypeChangeWorkflow + Odoc_TypeChangeRevision）：配置=源流程→目标流程映射；
 --   记录=某实例的变更留痕；次数限制落在建文设置（docTypeChangeNumber 1不限/2一次/3自定义）。
 --   引擎级重路由/起新实例为后续增强（方案 §14.5），当前 submit 记录变更并更新公文镜像 officalType。
 

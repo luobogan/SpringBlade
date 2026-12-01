@@ -7,8 +7,8 @@
 -- 变更类型  : DDL
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS）
 -- 是否丢数据: 否（纯新增表）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §13.4
---              泛微 PortalLogInfo（userid/type/item/sql/ip/opdate）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §13.4
+--              既有规范 PortalLogInfo（userid/type/item/sql/ip/opdate）
 --              + BizLogContext / LogUtil.removeIntersectionEntry 前后值 diff
 -- 回滚脚本  : DROP TABLE IF EXISTS `blade_portal_log`;
 -- 说明      : 记录门户页面/元素/个性化的写操作（操作人/类型/业务标识/前后值摘要/IP/时间），
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_log` (
   KEY `idx_biz_key` (`biz_key`),
   KEY `idx_create_user` (`create_user`),
   KEY `idx_create_time` (`create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户业务审计日志表（对标泛微 PortalLogInfo）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户业务审计日志表（对标既有规范 PortalLogInfo）';
 
 -- 校验输出 -------------------------------------------------------------------
 SELECT COUNT(*) AS `log_rows` FROM `blade_portal_log`;

@@ -88,7 +88,7 @@ import static org.springblade.core.tenant.TenantGuard.EntityType.USER;
 public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implements IUserService {
 	private static final String GUEST_NAME = "guest";
 	private static final String MINUS_ONE = "-1";
-	/** 人员状态默认值：正式（对齐 ecology AddResourceBaseCmd 新建默认 status=1） */
+	/** 人员状态默认值：正式（按AddResourceBaseCmd 新建默认 status=1） */
 	private static final Integer DEFAULT_PERSON_STATUS = 1;
 	/** SM2 密文前缀（与 blade-auth TokenUtil.ENCRYPT_PREFIX 一致），用于识别前端加密密码 */
 	private static final String SM2_PREFIX = "04";
@@ -110,7 +110,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 	@Value("${blade.auth.private-key:}")
 	private String sm2PrivateKey;
 
-	/** 默认初始密码（可配置，对齐 ecology ChgPasswdReminder；Nacos blade.default-password，缺省 123456） */
+	/** 默认初始密码（可配置，按ChgPasswdReminder；Nacos blade.default-password，缺省 123456） */
 	@Value("${blade.default-password:123456}")
 	private String defaultPassword;
 
@@ -166,7 +166,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 			throw new ServiceException("租户ID不能为空");
 		}
 		TenantGuard.verifyBatch(roleService, Func.toLongList(user.getRoleId()), ROLE);
-		// 工号缺省（新增）时按编码规则自动生成（对齐 ecology CodeRuleManager；规则未配置则保持空）
+		// 工号缺省（新增）时按编码规则自动生成（按CodeRuleManager；规则未配置则保持空）
 		if (Func.isEmpty(user.getId()) && Func.isEmpty(user.getWorkCode())) {
 			user.setWorkCode(workCodeRuleService.generate(user.getTenantId(), "USER"));
 		}
@@ -207,7 +207,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 				throw new ServiceException("当前账号已被使用!");
 			}
 		}
-		// 工号租户内唯一（DB 唯一键 uk_blade_user_tenant_workcode 兜底；对齐 ecology hrmResourceCheck）
+		// 工号租户内唯一（DB 唯一键 uk_blade_user_tenant_workcode 兜底；按hrmResourceCheck）
 		if (Func.isNotEmpty(user.getWorkCode())) {
 			Long workCodeCnt = baseMapper.selectCount(Wrappers.<User>query().lambda()
 				.eq(User::getTenantId, user.getTenantId())
@@ -217,7 +217,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 				throw new ServiceException("当前工号已被使用!");
 			}
 		}
-		// 证件号唯一（对齐 ecology HrmResourceAddService#save 的证件号校验）
+		// 证件号唯一（按HrmResourceAddService#save 的证件号校验）
 		if (Func.isNotEmpty(user.getCertificateNum())) {
 			Long certCnt = baseMapper.selectCount(Wrappers.<User>query().lambda()
 				.eq(User::getTenantId, user.getTenantId())
@@ -229,11 +229,11 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 		}
 		boolean isCreate = Func.isEmpty(user.getId());
 		boolean saved = isCreate ? save(user) : updateById(user);
-		// P2 伴生写入：自定义字段值落扩展表（对齐 ecology cus_fielddata；与主表同事务）
+		// P2 伴生写入：自定义字段值落扩展表（按cus_fielddata；与主表同事务）
 		if (saved && Func.isNotEmpty(user.getExtData())) {
 			userExtDataService.saveExtData(user.getId(), user.getExtData());
 		}
-		// P3-3 伴生初始化：新用户信息完善度（对齐 ecology HrmInfoStatus；与主表同事务）
+		// P3-3 伴生初始化：新用户信息完善度（按HrmInfoStatus；与主表同事务）
 		if (saved && isCreate) {
 			userCompleteStatusService.initDefault(user.getId());
 			// P3-4 消息通知：事务提交成功后才发，失败仅记日志不回滚建档
@@ -243,7 +243,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 	}
 
 	/**
-	 * P3-4：建档成功后向直属主管（managerId）发送待办/欢迎消息（对齐 Ecology 人员创建后的组织联动）
+	 * P3-4：建档成功后向直属主管（managerId）发送待办/欢迎消息（按人员创建后的组织联动）
 	 * <p>注册为事务提交后回调：消息中心抖动不得导致建档失败。</p>
 	 */
 	private void notifyManagerOnCreate(User user) {
@@ -504,7 +504,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 				userExcel.setTenantId(currentTenantId);
 				User user = Objects.requireNonNull(BeanUtil.copyProperties(userExcel, User.class));
 				user.setTenantId(currentTenantId);
-				// 人员状态缺省取"正式"（对齐 ecology AddResourceBaseCmd 默认 status=1）
+				// 人员状态缺省取"正式"（按AddResourceBaseCmd 默认 status=1）
 				if (user.getPersonStatus() == null) {
 					user.setPersonStatus(DEFAULT_PERSON_STATUS);
 				}
@@ -514,7 +514,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 				user.setPostId(sysClient.getPostIds(currentTenantId, userExcel.getPostName()));
 				// 设置角色ID
 				user.setRoleId(sysClient.getRoleIds(currentTenantId, userExcel.getRoleName()));
-				// 设置默认密码（可配置，对齐 resetPassword）
+				// 设置默认密码（可配置，按 resetPassword）
 				user.setPassword(defaultPassword);
 				this.submit(user);
 			} catch (Exception e) {
@@ -595,7 +595,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 		if (Func.isBlank(field) || Func.isBlank(value)) {
 			return false;
 		}
-		// 超管可指定任意租户预检；其他用户强制当前会话租户（对齐 selectPage 的租户口径）
+		// 超管可指定任意租户预检；其他用户强制当前会话租户（按 selectPage 的租户口径）
 		String resolvedTenant = SecureUtil.isAdministrator()
 			? Func.toStr(tenantId, SecureUtil.getTenantId())
 			: SecureUtil.getTenantId();
@@ -630,7 +630,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 		String resolvedTenant = SecureUtil.isAdministrator()
 			? Func.toStr(tenantId, SecureUtil.getTenantId())
 			: SecureUtil.getTenantId();
-		// 生成后循环校验唯一性（撞库自动重取，最多 10 次；对齐 ecology 编码规则预留号段思想）
+		// 生成后循环校验唯一性（撞库自动重取，最多 10 次；按编码规则预留号段思想）
 		for (int i = 0; i < 10; i++) {
 			String candidate = workCodeRuleService.generate(resolvedTenant, "USER");
 			if (Func.isBlank(candidate)) {

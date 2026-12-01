@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * 把它计入 {@code siblings} 属过度保守，会让被抄送过的任务在审批时
  * {@code BUSINESS_STATUS_} 停在 {@code TODO}。</p>
  *
- * <p><b>可重跑 SQL 判据</b>（对齐 {@code doc/sql/migration/_verify_task_1to1.sql} 第 ⑥ 项
+ * <p><b>可重跑 SQL 判据</b>（按 {@code doc/sql/migration/_verify_task_1to1.sql} 第 ⑥ 项
  * 双写漂移；在真实库上把 T1 换成实际 engine_task_id）：</p>
  * <pre>{@code
  * SELECT h.ID_, h.BUSINESS_STATUS_, t.status

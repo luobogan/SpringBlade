@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档回复（对应 E9 doc_reply）：支持子回复（parentId 指向父回复）。
+ * 文档回复（对应 既有规范 doc_reply）：支持子回复（parentId 指向父回复）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

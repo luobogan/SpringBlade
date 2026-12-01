@@ -1,13 +1,13 @@
 -- =====================================================================
 -- 集团树结构 regroup + 公司档案同步（2026-10-09，配合文档 §15.2 / §15.7）
--- ① 公司档案：blade_tenant.tenant_name 同步 E9 hrmcompany.companyname
---    （E9 现值 '维森集团'，按 §10.2 名称归一化规则 → '鼎泰集团'；仅租户 000000，勿动其他演示租户）
+-- ① 公司档案：blade_tenant.tenant_name 同步 既有规范 hrmcompany.companyname
+--    （既有规范 现值 '维森集团'，按 §10.2 名称归一化规则 → '鼎泰集团'；仅租户 000000，勿动其他演示租户）
 -- ② 组织树：根级分公司挂到「鼎泰集团股份有限公司」(id=1000000005, ecology_id=5) 下，
---    并用递归 CTE 全量重算该子树 ancestors（对齐 ecology supsubcomid 层级语义）。
---    注：ecology_id=34/35/36 三个分部在 E9 中本就嵌套（滨江→鼎泰地产、客户成功→鼎泰商务、客户体验中心→鼎泰集团），
+--    并用递归 CTE 全量重算该子树 ancestors（按supsubcomid 层级语义）。
+--    注：ecology_id=34/35/36 三个分部在 既有规范 中本就嵌套（滨江→鼎泰地产、客户成功→鼎泰商务、客户体验中心→鼎泰集团），
 --        其父不变，ancestors 随父链重算。
--- ⚠️ 若重跑 EcologyOrgMigration.java，须追加 --regroup-under-group 参数（工具已内置同逻辑），
---    否则 migrateSubcompanies 会把 parent_id 还原为 E9 源数据的平铺结构。
+-- ⚠️ 若重跑 OrgMigration.java，须追加 --regroup-under-group 参数（工具已内置同逻辑），
+--    否则 migrateSubcompanies 会把 parent_id 还原为 既有规范 源数据的平铺结构。
 -- 幂等：重复执行结果一致（parent_id/ancestors/tenant_name 均为确定性赋值）。
 -- =====================================================================
 

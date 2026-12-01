@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 字段扩展属性服务接口
- * 对标泛微E9 ModeFormFieldExtend 表
+ * 对标既有规范 ModeFormFieldExtend 表
  */
 public interface IFieldExtendService extends IService<FieldExtend> {
 

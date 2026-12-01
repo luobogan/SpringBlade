@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户默认首页（按机构）实体
  * 对应表：blade_portal_default
- * 对标泛微 E-cology：defaultportal（按机构指定登录后默认首页，见 §13.8）
+ * 对标既有规范：defaultportal（按机构指定登录后默认首页，见 §13.8）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_default")
-@Schema(name = "门户默认首页（按机构）", description = "按机构指定登录后默认首页（对标泛微 defaultportal）")
+@Schema(name = "门户默认首页（按机构）", description = "按机构指定登录后默认首页（对标既有规范 defaultportal）")
 public class PortalDefault extends Model<PortalDefault> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

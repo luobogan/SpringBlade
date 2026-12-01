@@ -1,23 +1,23 @@
 -- =====================================================================
--- 部门/分部改造：blade_dept 追加字段（对齐 ecology hrmsubcompany/hrmdepartment）
--- 见 doc/md/用户创建功能改造计划-对齐ecology架构.md 第 8 章 §8.5 方案 A
+-- 部门/分部改造：blade_dept 追加字段（按hrmsubcompany/hrmdepartment）
+-- 见 doc/md/用户创建功能改造计划-按架构.md 第 8 章 §8.5 方案 A
 -- 说明：
---   1) 单表树以 dept_type 区分分部(1)/部门(2)，替代 Ecology 双表模型；
+--   1) 单表树以 dept_type 区分分部(1)/部门(2)，替代 既有规范 双表模型；
 --   2) ⚠️ blade_dept 为逻辑删除（is_deleted），删除组织时代码会将 dept_code 置 NULL，
 --      否则唯一键会导致编号永久无法复用；
 --   3) canceled=封存（可解封），语义 ≠ is_deleted（逻辑删除）。
 -- =====================================================================
 
 ALTER TABLE blade_dept
-  ADD COLUMN dept_type       tinyint     NOT NULL DEFAULT 2 COMMENT '节点类型:1分部 2部门(对齐ecology hrmsubcompany/hrmdepartment双表模型)' AFTER parent_id,
-  ADD COLUMN dept_code       varchar(50) NULL COMMENT '编号(对齐subcompanycode/departmentcode),租户内唯一' AFTER dept_name,
-  ADD COLUMN subcompany_id   bigint      NULL COMMENT '所属分部节点id(对齐hrmdepartment.subcompanyid1冗余外键),仅部门节点填写' AFTER dept_code,
+  ADD COLUMN dept_type       tinyint     NOT NULL DEFAULT 2 COMMENT '节点类型:1分部 2部门(按hrmsubcompany/hrmdepartment双表模型)' AFTER parent_id,
+  ADD COLUMN dept_code       varchar(50) NULL COMMENT '编号(按subcompanycode/departmentcode),租户内唯一' AFTER dept_name,
+  ADD COLUMN subcompany_id   bigint      NULL COMMENT '所属分部节点id(按hrmdepartment.subcompanyid1冗余外键),仅部门节点填写' AFTER dept_code,
   ADD COLUMN canceled        tinyint     NOT NULL DEFAULT 0 COMMENT '封存标志:0正常 1封存(可解封,语义≠is_deleted)' AFTER sort,
-  ADD COLUMN manager_user_id bigint      NULL COMMENT '部门主管/协管人用户id(对齐coadjutant)' AFTER canceled,
-  ADD COLUMN out_key         varchar(64) NULL COMMENT '外部系统同步外键(对齐outkey)',
-  ADD COLUMN sync_uuid       varchar(32) NULL COMMENT '同步UUID(对齐uuid)',
+  ADD COLUMN manager_user_id bigint      NULL COMMENT '部门主管/协管人用户id(按coadjutant)' AFTER canceled,
+  ADD COLUMN out_key         varchar(64) NULL COMMENT '外部系统同步外键(按outkey)',
+  ADD COLUMN sync_uuid       varchar(32) NULL COMMENT '同步UUID(按uuid)',
   ADD COLUMN pinyin          varchar(100) NULL COMMENT '拼音搜索列(由dept_name+full_name生成)',
-  ADD COLUMN limit_users     int         NULL COMMENT '分部人员数上限(对齐limitUsers,仅超管可设)',
+  ADD COLUMN limit_users     int         NULL COMMENT '分部人员数上限(按limitUsers,仅超管可设)',
   ADD COLUMN dept_level      int         NULL COMMENT '层级号(由ancestors推导,10级上限)';
 
 ALTER TABLE blade_dept
@@ -26,7 +26,7 @@ ALTER TABLE blade_dept
   ADD INDEX idx_blade_dept_type (tenant_id, dept_type);
 
 -- =====================================================================
--- 组织编码规则表（对齐 ecology CodeRuleManager / hrm_coderulereserved 简化版）
+-- 组织编码规则表（按CodeRuleManager / hrm_coderulereserved 简化版）
 -- 供工号(work_code)/部门编号(dept_code) 自动生成：prefix + yyyyMMdd + 序列
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS blade_code_rule (

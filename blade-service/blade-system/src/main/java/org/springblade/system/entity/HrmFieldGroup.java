@@ -28,7 +28,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 人员字段分组（对齐 ecology hrm_fieldgroup）
+ * 人员字段分组（按hrm_fieldgroup）
  *
  * @author Chill
  */

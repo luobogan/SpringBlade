@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 公文意见模板（常用批示语 / 签字意见模板）。
  *
- * <p>对齐泛微 E9 的过程意见/常用批示语（{@code workflow_processinst} 的 phraseShort/phraseDesc
+ * <p>按的过程意见/常用批示语（{@code workflow_processinst} 的 phraseShort/phraseDesc
  * 及意见显示格式设置）。本实现把「常用意见」沉淀为可维护模板：defId 为空=全局公共模板，
  * 非空=归属某流程定义。</p>
  */

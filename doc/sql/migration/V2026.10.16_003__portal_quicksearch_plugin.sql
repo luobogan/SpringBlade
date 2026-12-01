@@ -9,7 +9,7 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子/菜单按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §14.2 H（quicksearchmanage 快捷搜索管理）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §14.2 H（quicksearchmanage 快捷搜索管理）
 --             §14.2 G（pluginmanage 插件管理：pid/文件路径/是否启用/排序/类型）
 --             快捷搜索总开关已落 blade_portal_setting.quick_search_enabled（V2026.10.16_002），
 --             本迁移只负责搜索类型表 + 使用限制共享 + 插件登记表。
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_quick_search` (
   UNIQUE KEY `uk_tenant_module_type` (`tenant_id`, `module`, `type`),
   KEY `idx_is_use` (`is_use`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='快捷搜索类型（对标泛微 quick_search_types §14.2）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='快捷搜索类型（对标既有规范 quick_search_types §14.2）';
 
 -- 2) 快捷搜索使用限制（对标 commonshareinfo module=qs §14.3；1全员/2部门/3个人/4角色/5分部）------
 CREATE TABLE IF NOT EXISTS `blade_portal_quick_search_share` (
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_quick_search_share` (
   KEY `idx_search_id` (`search_id`),
   KEY `idx_share` (`share_type`, `share_id`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='快捷搜索使用限制（对标泛微 commonshareinfo）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='快捷搜索使用限制（对标既有规范 commonshareinfo）';
 
 -- 3) 插件登记表（对标 hppluginsetting §14.2 G）-------------------------------------------
 CREATE TABLE IF NOT EXISTS `blade_portal_plugin` (
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_plugin` (
   UNIQUE KEY `uk_tenant_pid` (`tenant_id`, `pid`),
   KEY `idx_is_use` (`is_use`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户插件登记（对标泛微 hppluginsetting §14.2）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户插件登记（对标既有规范 hppluginsetting §14.2）';
 
 -- 4) 种子：常用快捷搜索类型（系统内置不可删）--------------------------------------------
 INSERT INTO `blade_portal_quick_search`

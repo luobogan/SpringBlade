@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 明细表组属性控制器（对齐泛微 E9 modeformgroup）
+ * 明细表组属性控制器（按modeformgroup）
  *
  * <p>提供明细表「设计期属性」的读写：可新增 / 可编辑 / 可删除 / 可复制行、
  * 打印是否显示序号、是否允许横向滚动。</p>

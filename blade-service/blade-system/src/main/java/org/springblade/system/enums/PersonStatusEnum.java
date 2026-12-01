@@ -20,10 +20,10 @@ import lombok.Getter;
 import org.springblade.core.tool.utils.Func;
 
 /**
- * 人员状态枚举（对齐 ecology hrmresource.status 经典枚举）
+ * 人员状态枚举（按hrmresource.status 经典枚举）
  * <p>
  * <b>在职判定口径（P3-5，已确认）</b>：在职集合 = {@code 0,1,2,3,5}，仅 {@code 4 解聘} 拒绝登录，
- * 对齐 Ecology {@code ResourceComInfo} 的在职判定；退休(5) 仍属在职，可正常登录。
+ * 按{@code ResourceComInfo} 的在职判定；退休(5) 仍属在职，可正常登录。
  * 存量数据 {@code person_status} 为 NULL 时按在职放行，保证向后兼容。
  *
  * @author Chill

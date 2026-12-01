@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS `wf_odoc_layout_file` (
     KEY `idx_layout_doc` (`doc_id`, `format`, `layout_stage`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公文版式文件';
 
--- 公文元数据（写入 OFD 元数据区，档案检索用；对应 E9 getMetaData）
+-- 公文元数据（写入 OFD 元数据区，档案检索用；对应 既有规范 getMetaData）
 CREATE TABLE IF NOT EXISTS `wf_odoc_meta` (
     `id`           BIGINT       NOT NULL COMMENT 'ID(雪花)',
     `doc_id`       BIGINT       NOT NULL,

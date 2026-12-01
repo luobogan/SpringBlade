@@ -21,7 +21,7 @@ import java.util.Map;
 /**
  * 内容引擎 - 文档交互（回复 / 点赞 / 评分）。
  *
- * <p>写操作一律 POST（守 G1，对治 E9「doPraise/addShare 等 GET 写」）；
+ * <p>写操作一律 POST（守 G1，对治 既有规范「doPraise/addShare 等 GET 写」）；
  * 读取走记录级 canRead（落地规范 §3）。</p>
  */
 @RestController

@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * 审批触发服务接口
  *
- * 对应 ecology 的 ModeDataApproval
+ * 对应 既有规范 的 ModeDataApproval
  */
 public interface IApprovalTriggerService {
 

@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户菜单样式实体
  * 对应表：blade_portal_menu_style
- * 对标泛微 E-cology：hpMenuStyle（menustyletype=menuh/menuv，§14.2 E menustylelib 菜单样式库）
+ * 对标既有规范：hpMenuStyle（menustyletype=menuh/menuv，§14.2 E menustylelib 菜单样式库）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_menu_style")
-@Schema(name = "门户菜单样式", description = "横向/纵向菜单样式（对标泛微 hpMenuStyle menuh/menuv）")
+@Schema(name = "门户菜单样式", description = "横向/纵向菜单样式（对标既有规范 hpMenuStyle menuh/menuv）")
 public class PortalMenuStyle extends Model<PortalMenuStyle> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

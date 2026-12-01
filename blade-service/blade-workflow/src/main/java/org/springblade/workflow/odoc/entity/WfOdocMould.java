@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文模板（对应 E9 docmould）
+ * 公文模板（对应 既有规范 docmould）
  *
  * <p>mould_type: 1编辑模板 2套红(显示)模板 3打印呈批模板 4智能排版版式；
  * gbtProfileId 绑定 GB/T 9704 版式规则，docTypeCode 对应 15 文种。</p>

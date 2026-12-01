@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 /**
  * 节点「前/后附加操作」与「子流程触发」的执行入口。
  *
- * <p>对应节点信息的 {@code settings.preOperate / postOperate / subflow}。泛微 E9 侧这些是
+ * <p>对应节点信息的 {@code settings.preOperate / postOperate / subflow}。既有规范侧这些是
  * 真正的动作配置（接口调用 / DML / 字段赋值 / 触发子流程）。</p>
  *
  * <p><b>异常策略</b>（节点信息「流程异常处理」）：
@@ -122,7 +122,7 @@ public class NodeActionExecutor {
      * 实际动作执行体：委派给 {@link WfActionExecutor} 按 {@code script} 前缀分派
      * （{@code http(s)://} / {@code sql:} / {@code field:}）。
      *
-     * <p>支持**多行脚本**（对齐 E9：一个节点可挂多条附加操作）：每行一条命令，按顺序依次执行；
+     * <p>支持**多行脚本**（按：一个节点可挂多条附加操作）：每行一条命令，按顺序依次执行；
      * 空行与以 {@code #} / {@code //} 开头的注释行跳过。单行脚本（旧数据）行为不变。</p>
      */
     protected void doExecute(WfInstance inst, WfProcessNode node, String phase, String script, Long operator) {
@@ -218,7 +218,7 @@ public class NodeActionExecutor {
     }
 
     /**
-     * 出口级附加操作：离开 {@code fromKey} 进入 {@code toKey} 该出口时执行（对齐 E9 连线上的附加操作）。
+     * 出口级附加操作：离开 {@code fromKey} 进入 {@code toKey} 该出口时执行（按连线上的附加操作）。
      *
      * <p>读取 {@code wf_node_link.extra_operations}（多行脚本，前缀分派：http / sql / field / action）；
      * 在目标节点上下文（toKey）下执行。异常按「流程异常处理」策略处理（stop 中断 / continue 跳过）。</p>

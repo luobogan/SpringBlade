@@ -27,7 +27,7 @@ import java.util.List;
  * 节点权限控制器
  *
  * <p>对应文档 §6.2：节点字段权限矩阵与明细表权限的读写。
- * perm 语义：0隐藏 1只读 2可编辑 3必填（对齐 ecology fieldattr）。</p>
+ * perm 语义：0隐藏 1只读 2可编辑 3必填（按fieldattr）。</p>
  */
 @RestController
 @RequestMapping("/definition")

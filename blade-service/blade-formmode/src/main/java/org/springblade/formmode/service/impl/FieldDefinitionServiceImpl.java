@@ -17,7 +17,7 @@ import org.springblade.formmode.service.IFieldDefinitionService;
 import org.springblade.formmode.service.IFieldExtendService;
 import org.springblade.formmode.service.IFieldOptionService;
 import org.springblade.formmode.service.IWorkflowBillService;
-import org.springblade.formmode.utils.E9FieldTypeMapper;
+import org.springblade.formmode.utils.LegacyFieldTypeMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +45,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
         }
         Integer htmlType = field.getFieldHtmlType();
         if (htmlType == null) {
-            htmlType = E9FieldTypeMapper.HTML_TEXT;
+            htmlType = LegacyFieldTypeMapper.HTML_TEXT;
         }
         if (htmlType < 1 || htmlType > 9) {
             throw new ServiceException("字段HTML类型仅支持 1-9");
@@ -57,7 +57,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
             throw new ServiceException("字段类型必须为非负整数");
         }
         Integer browType = field.getBrowType();
-        if (htmlType == E9FieldTypeMapper.HTML_BROWSER) {
+        if (htmlType == LegacyFieldTypeMapper.HTML_BROWSER) {
             if (browType == null) {
                 browType = fieldType;
             }

@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 目录审批工作流明细（对应 E9 DocSecCategoryApproveWfDetail）：一个目录可挂多条审批流。
+ * 目录审批工作流明细（对应 既有规范 DocSecCategoryApproveWfDetail）：一个目录可挂多条审批流。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

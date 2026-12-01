@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * 动态表管理服务接口
  *
- * 对应 ecology 的 DoAddFormCmd.createTable() + FormManager.createMainForm()
+ * 对应 既有规范 的 DoAddFormCmd.createTable() + FormManager.createMainForm()
  */
 public interface IDynamicTableService {
 

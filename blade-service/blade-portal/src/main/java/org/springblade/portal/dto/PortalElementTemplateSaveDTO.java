@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * 元素模板保存入参（另存为模板）
- * 对标泛微 HPELEMENTTEMPLATE §15.3 B2
+ * 对标既有规范 HPELEMENTTEMPLATE §15.3 B2
  */
 @Data
 @Schema(name = "元素模板入参", description = "新增/编辑元素模板（另存为模板）")

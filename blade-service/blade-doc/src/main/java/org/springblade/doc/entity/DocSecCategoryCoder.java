@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 目录编号规则成员（对应 E9 codemain/codedetail）：目录级编号由若干「成员」按序拼接。
+ * 目录编号规则成员（对应 既有规范 codemain/codedetail）：目录级编号由若干「成员」按序拼接。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

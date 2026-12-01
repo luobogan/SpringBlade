@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 门户菜单控制器（对标泛微 portalmenu §14）
+ * 门户菜单控制器（对标既有规范 portalmenu §14）
  * <p>写接口采用「HAS_AUTH + PortalRightUtil.check(权限码)」双层门禁；
  * 运行时菜单树 /menu/tree 仅需登录，按当前用户过滤可见范围。</p>
  */
@@ -49,7 +49,7 @@ public class PortalMenuController {
 
 	@GetMapping("/menu/system-tree")
 	@PreAuth(PortalConstant.HAS_AUTH)
-	@Operation(summary = "系统菜单树(前端/后端菜单)", description = "当前用户有权限的系统导航菜单(blade_menu)：前端菜单=左侧整树、后端菜单=顶部；按角色授权过滤，超管见全部（对标泛微 LeftMenu/MainMenu 同一套引擎）")
+	@Operation(summary = "系统菜单树(前端/后端菜单)", description = "当前用户有权限的系统导航菜单(blade_menu)：前端菜单=左侧整树、后端菜单=顶部；按角色授权过滤，超管见全部（对标既有规范 LeftMenu/MainMenu 同一套引擎）")
 	public R<List<PortalMenuNode>> systemTree(
 		@Parameter(description = "区域：front 前端(左)/top 后端(顶)") @RequestParam(required = false, defaultValue = "front") String region) {
 		return R.data(menuService.systemMenuTree(region));
@@ -114,7 +114,7 @@ public class PortalMenuController {
 	}
 
 	/**
-	 * 部门菜单批量授权：一次性对齐某部门在该类型下的可见菜单集合
+	 * 部门菜单批量授权：一次性按某部门在该类型下的可见菜单集合
 	 */
 	@PostMapping("/menu/dept/share/set")
 	@PreAuth(PortalConstant.HAS_AUTH)

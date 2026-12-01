@@ -25,7 +25,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 用户新增表单 schema（对齐 ecology getHrmResourceAddForm：分组 + 字段元数据）
+ * 用户新增表单 schema（按getHrmResourceAddForm：分组 + 字段元数据）
  *
  * @author Chill
  */
@@ -56,7 +56,7 @@ public class UserFormSchemaVO implements Serializable {
 	private List<FieldItem> fields;
 
 	/**
-	 * 字段元数据（对齐 ecology HrmFieldManager：isUse / isMand / eleclazzname）
+	 * 字段元数据（按HrmFieldManager：isUse / isMand / eleclazzname）
 	 */
 	@Data
 	@Schema(description = "用户表单 schema 字段")

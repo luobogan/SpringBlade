@@ -13,7 +13,7 @@
 --   ALTER TABLE `form_layout` DROP COLUMN `layout_type`;
 --
 -- 背景
---   对齐 ecology 的 layouttype 语义：同一表单可有多套布局（0编辑/1显示/3监控/4打印），
+--   按的 layouttype 语义：同一表单可有多套布局（0编辑/1显示/3监控/4打印），
 --   并可按流程节点（node_key）绑定不同布局。blade-workflow 组装「审批态渲染包」时
 --   经 Feign 调 formmode 的 /form-layout/{formId}?layouttype=&nodeKey= 取布局，回退顺序：
 --   节点级(指定类型) → 节点级(默认0) → 表单级(指定类型) → 表单级(默认0) → 任意最新一条。
@@ -36,7 +36,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `form_layout`
          ADD COLUMN `layout_type` INT NOT NULL DEFAULT 0
-         COMMENT ''布局类型：0编辑(默认) 1显示 3监控 4打印（对齐 ecology layouttype）''
+         COMMENT ''布局类型：0编辑(默认) 1显示 3监控 4打印（按layouttype）''
          AFTER `layout_config`',
     'SELECT ''SKIP: form_layout.layout_type already exists'' AS migration_info'
 );

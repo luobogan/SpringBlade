@@ -28,7 +28,7 @@ SELECT
   SUM(TENANT_ID_ IS NULL OR TENANT_ID_='') AS tenant_missing
 FROM ACT_HI_PROCINST;
 
-SELECT '=== 6. 对齐校验：wf_instance 与 ACT_HI_PROCINST 通过 engine_inst_id 关联完整性 ===' AS step;
+SELECT '=== 6. 按校验：wf_instance 与 ACT_HI_PROCINST 通过 engine_inst_id 关联完整性 ===' AS step;
 SELECT
   (SELECT COUNT(*) FROM wf_instance w WHERE w.engine_inst_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM ACT_HI_PROCINST t WHERE t.PROC_INST_ID_ = w.engine_inst_id)) AS wf_orphan_no_act,

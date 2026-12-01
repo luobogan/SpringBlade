@@ -8,7 +8,7 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子/菜单按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §14（门户菜单 portalmenu）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §14（门户菜单 portalmenu）
 --              门户自有导航菜单（top 顶部 / toolbar 工具栏 / quick 快捷入口），
 --              父子层级 + 使用限制共享（对标 commonshareinfo/elementshareinfo），
 --              与系统菜单（blade_menu/blade-system 维护）相互独立。
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_menu` (
   KEY `idx_parent` (`parent_id`),
   KEY `idx_is_deleted` (`is_deleted`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户菜单（对标泛微 portalmenu）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户菜单（对标既有规范 portalmenu）';
 
 -- 2) 门户菜单授权表（使用限制：1全员/2部门/3个人）--------------------------------
 CREATE TABLE IF NOT EXISTS `blade_portal_menu_share` (

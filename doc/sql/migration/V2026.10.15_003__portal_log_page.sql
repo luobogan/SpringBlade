@@ -7,7 +7,7 @@
 -- 变更类型  : DML
 -- 是否幂等  : 是（按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §13.4（门户审计 PortalLogInfo）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §13.4（门户审计 PortalLogInfo）
 --              后端 GET /log/list 已就绪（HAS_ADMIN），本脚本登记前端页面菜单。
 -- 说明      : 路径两段 /portal/log → 组件 ./pages/Portal/Log/index.tsx（末段 log → Log）。
 -- 回滚脚本  :

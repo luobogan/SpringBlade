@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springblade.doc.entity.DocDetail;
 
 /**
- * 文档检索服务（记录级权限可见性，等价 E9 DocShareUtil.getOnlyHasRight）。
+ * 文档检索服务（记录级权限可见性，等价 既有规范 DocShareUtil.getOnlyHasRight）。
  */
 public interface IDocSearchService {
 

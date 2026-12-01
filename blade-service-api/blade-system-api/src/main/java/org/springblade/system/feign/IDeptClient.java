@@ -38,7 +38,7 @@ public interface IDeptClient {
 	/**
 	 * 取某组织节点所属「分部(division)」节点ID。
 	 *
-	 * <p>解析规则（对齐 ecology hrmdepartment.subcompanyid1）：</p>
+	 * <p>解析规则（按hrmdepartment.subcompanyid1）：</p>
 	 * <ul>
 	 *   <li>传入节点本身是分部(deptType=1) → 返回自身；</li>
 	 *   <li>传入部门(deptType=2) → 返回其所属分部 subcompanyId；</li>

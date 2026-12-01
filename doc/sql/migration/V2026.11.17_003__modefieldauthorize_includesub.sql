@@ -10,7 +10,7 @@
 -- 回滚脚本  : ALTER TABLE modefieldauthorize DROP COLUMN includesub;
 --
 -- 背景
---   E9 的部门授权支持「含子部门」（orgrelation 展开），SB 的模块权限表 moderightinfo 已有
+--   既有规范 的部门授权支持「含子部门」（orgrelation 展开），SB 的模块权限表 moderightinfo 已有
 --   includesub，但字段授权表 modefieldauthorize 缺失该列，导致字段权限的部门授权只能精确匹配。
 --   本列补齐后，字段权限部门授权可展开子孙部门（与模块权限同口径）。
 -- =============================================================================

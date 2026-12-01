@@ -20,7 +20,7 @@ import org.springblade.core.log.exception.ServiceException;
 /**
  * 人员状态（在职性）登录守卫（P3-5）
  * <p>
- * 对齐 Ecology {@code ResourceComInfo} 的在职判定：在职集合 = {@code 0,1,2,3,5}，
+ * 按{@code ResourceComInfo} 的在职判定：在职集合 = {@code 0,1,2,3,5}，
  * <b>仅 4（解聘）</b> 拒绝登录；退休(5) 仍属在职，可正常登录。
  * 存量数据 {@code person_status} 为 NULL 时按在职放行（向后兼容）。
  * </p>
@@ -33,7 +33,7 @@ import org.springblade.core.log.exception.ServiceException;
  */
 public final class PersonStatusGuard {
 
-	/** 解聘（对齐 ecology hrmresource.status=4，即离职） */
+	/** 解聘（按hrmresource.status=4，即离职） */
 	public static final int DISMISS = 4;
 	/** 拒绝登录提示语 */
 	public static final String ACCOUNT_DISABLED = "账号已停用";

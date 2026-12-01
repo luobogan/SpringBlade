@@ -5,7 +5,7 @@ import org.springblade.workflow.odoc.entity.WfOdocReceiveGroup;
 import java.util.List;
 
 /**
- * 收发文公共组服务（对应 E9 receiveunit_group）。
+ * 收发文公共组服务（对应 既有规范 receiveunit_group）。
  */
 public interface IWfOdocReceiveGroupService {
 

@@ -13,11 +13,11 @@
 --                 DROP COLUMN `is_required`;
 --             （perm 列始终保留，回滚后旧读取路径立即恢复）
 --
--- 背景（对齐 ecology workflow_nodeform 的三列 isview / iseditable / ismandatory）
---   ecology 用三列独立表示字段属性，每列 0/1/2/3（0 不选 / 1 选 / 2 禁用不选 / 3 禁用选）；
+-- 背景（按workflow_nodeform 的三列 isview / iseditable / ismandatory）
+--   既有规范 用三列独立表示字段属性，每列 0/1/2/3（0 不选 / 1 选 / 2 禁用不选 / 3 禁用选）；
 --   本项目此前压成单列 `perm`（0 隐藏 / 1 只读 / 2 可编辑 / 3 必填），
 --   由此**丢失了组合维度**——例如「显示但非必填且不可编辑」与
---   「显示 + 可编辑 + 必填」无法分别表达，且无法表达 ecology 的独立勾选。
+--   「显示 + 可编辑 + 必填」无法分别表达，且无法表达 既有规范 的独立勾选。
 --
 --   本迁移改为三个独立列（Boolean 语义），仍保留 `perm` 作为**兼容派生列**：
 --     is_visible  字段是否显示  1=显示 0=隐藏

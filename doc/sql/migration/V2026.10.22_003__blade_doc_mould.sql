@@ -1,5 +1,5 @@
 -- V2026.10.22_003__blade_doc_mould.sql
--- 内容引擎 · 显示模板（C-9）：doc_mould。对齐 E9 DocMould。
+-- 内容引擎 · 显示模板（C-9）：doc_mould。按DocMould。
 -- 幂等：CREATE TABLE IF NOT EXISTS；库无关。
 CREATE TABLE IF NOT EXISTS `doc_mould` (
   `id` BIGINT NOT NULL COMMENT '主键',

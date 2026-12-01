@@ -94,7 +94,7 @@ public class WfTimeoutServiceImpl implements IWfTimeoutService {
 
     /**
      * P3-5：从 BPMN {@code wf:timeout} 读取已启用规则。BPMN 超时 schema 与 {@code wf_node_timeout}
-     * 字段对齐（回填已结构化写入），转换逻辑见 {@link WfBpmnExtensionReader#toNodeTimeouts}（纯函数，可单测回归）。
+     * 字段按（回填已结构化写入），转换逻辑见 {@link WfBpmnExtensionReader#toNodeTimeouts}（纯函数，可单测回归）。
      */
     private List<WfNodeTimeout> timeoutsFromBpmn(Long defId, String nodeKey) {
         return WfBpmnExtensionReader.toNodeTimeouts(defId, nodeKey, bpmnReader.timeouts(defId, nodeKey));

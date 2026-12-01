@@ -95,7 +95,7 @@ public class LocalOdocFileStore implements IOdocFileStore {
 	@Override
 	public String getDownloadUrl(Long fileId) {
 		// 预览/下载统一走 blade-workflow 的 content 端点（内部转 fileStore.download）
-		// 签名 token 防未授权枚举下载（E9 DOC-P0-4 同款）
+		// 签名 token 防未授权枚举下载（既有规范 DOC-P0-4 同款）
 		return "/odoc/file/" + fileId + "/content?token=" + signer.sign(String.valueOf(fileId));
 	}
 

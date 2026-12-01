@@ -1,8 +1,8 @@
-# SpreadJS 在 Ecology 项目中的核心 API 接口清单
+# SpreadJS 在 既有规范 项目中的核心 API 接口清单
 
 ## 概述
 
-Ecology 项目使用了两种版本的 SpreadJS 电子表格组件：
+既有规范 项目使用了两种版本的 SpreadJS 电子表格组件：
 
 | 版本类型 | 命名空间 | 主要模块 |
 |---------|---------|---------|
@@ -43,8 +43,8 @@ Ecology 项目使用了两种版本的 SpreadJS 电子表格组件：
 | 设置图片布局 | `.backgroundImageLayout(layout)` | 背景图布局方式 |
 | 设置边框 | `.borderTop(border)` | 设置上边框 |
 | 设置字体 | `.font(font)` | 设置字体样式 |
-| 水平对齐 | `.hAlign(align)` | 设置水平对齐 |
-| 垂直对齐 | `.vAlign(align)` | 设置垂直对齐 |
+| 水平按 | `.hAlign(align)` | 设置水平按 |
+| 垂直按 | `.vAlign(align)` | 设置垂直按 |
 
 ### 1.4 工作表区域常量
 
@@ -109,8 +109,8 @@ $.wijmo.wijspread.SheetArea.rowHeader  // 行标题区域
 | 获取值 | `cell.value()` | 获取单元格值 |
 | 设置背景色 | `cell.backColor(color)` | 设置单元格背景色 |
 | 设置字体 | `cell.font(font)` | 设置字体样式 |
-| 水平对齐 | `cell.hAlign(align)` | 设置水平对齐方式 |
-| 垂直对齐 | `cell.vAlign(align)` | 设置垂直对齐方式 |
+| 水平按 | `cell.hAlign(align)` | 设置水平按方式 |
+| 垂直按 | `cell.vAlign(align)` | 设置垂直按方式 |
 | 设置边框 | `cell.borderTop(border)` | 设置单元格边框 |
 | 设置背景图 | `cell.backgroundImage(url)` | 设置背景图片 |
 | 设置图片布局 | `cell.backgroundImageLayout(layout)` | 背景图布局 |
@@ -137,8 +137,8 @@ $.wijmo.wijspread.SheetArea.rowHeader  // 行标题区域
 | 枚举类型 | 枚举值 | 说明 |
 |---------|-------|------|
 | **SheetArea** | `viewport` / `colHeader` / `rowHeader` | 工作表区域 |
-| **HorizontalAlign** | `left` / `center` / `right` | 水平对齐方式 |
-| **VerticalAlign** | `top` / `center` / `bottom` | 垂直对齐方式 |
+| **HorizontalAlign** | `left` / `center` / `right` | 水平按方式 |
+| **VerticalAlign** | `top` / `center` / `bottom` | 垂直按方式 |
 | **TextDecorationType** | `underline` / `lineThrough` | 文本装饰类型 |
 | **ImageLayout** | `none` / `stretch` / `zoom` | 图片布局方式 |
 | **Commands.Key** | `c` / `v` / `x` / `del` / `s` | 快捷键键码 |
@@ -261,4 +261,4 @@ window.GC.Spread.Common.CultureManager.culture("zh-cn");
 
 **文档版本**: v1.0  
 **生成时间**: 2026-06-02  
-**适用项目**: Ecology (D:\Weaver2020\ecology)
+**适用项目**: 既有规范 (D:\既有规范2020\既有规范)

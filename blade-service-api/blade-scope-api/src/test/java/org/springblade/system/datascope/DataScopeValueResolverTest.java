@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * {@link DataScopeValueResolver} 语义固化测试。
  *
- * <p>目的：把「与上游 {@code BladeDataScopeHandler#sqlCondition} 对齐」的关键口径钉死，
+ * <p>目的：把「与上游 {@code BladeDataScopeHandler#sqlCondition} 按」的关键口径钉死，
  * 防止后续改动再次漂移。历史上已发生过的三类漂移：
  * 多部门丢失（scope_type=3/4 只取单个部门）、自定义值域解析失败即 fail-open（越权）、
  * 未知 scope_type 被放过（等于没配权限）。</p>

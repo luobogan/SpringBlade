@@ -1,12 +1,12 @@
 # 收发文落地设计（三）：版式文件 OFD / PDF「真·电子公文」方案
 
 > 上游文档：
-> - 《泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md》（业务与套红机制）
+> - 《既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md》（业务与套红机制）
 > - 《收发文落地-编辑器选型与套红合成设计.md》（P1 选型 / P3 套红合成 / DDL / 状态机）
 >
 > 本文定义**套红技术的权威标准方案（以此为准）**：最新的套红技术不再是单纯的「Word 宏」或「图片叠加」，而是**以 GB/T 9704 标准为底座、以 OFD/PDF 版式文件为载体，结合 AI 智能排版与 CA 电子签章的一体化解决方案**——政府 / 国企主流、信创环境标配、最终归档与签发形态。「Word 宏 / VBA」与「图片叠加红头」两条旧路线明确淘汰（见 §1.3）。
 >
-> 核心证据来源：`D:\workproject\ecology\src\weaver\odoc/ofd/**`（E9 独立 OFD 子系统）、`weaver/workflow/qiyuesuo/**`（契约锁电子签章）、`weaver/wps/officed/**`（带修订转 PDF / 水印）。
+> 核心证据来源：`D:\workproject\既有规范\src\既有规范\odoc/ofd/**`（既有规范 独立 OFD 子系统）、`既有规范/workflow/qiyuesuo/**`（契约锁电子签章）、`既有规范/wps/officed/**`（带修订转 PDF / 水印）。
 
 ---
 
@@ -36,26 +36,26 @@
 
 | 代际 | 技术路线 | 实现方式 | 判定 |
 |---|---|---|---|
-| 一代 | **Word 宏 / VBA 套红** | 在 Word 里用宏打开红头模板、替换书签、插入正文（E9 的 `WebOffice_odoc.js:589 WebUseTemplate`、iWebOffice 控件消息包属此类） | **淘汰**：强依赖 Windows + Office/插件，无法服务化，无法进入版式文件体系 |
+| 一代 | **Word 宏 / VBA 套红** | 在 Word 里用宏打开红头模板、替换书签、插入正文（既有规范 的 `WebOffice_odoc.js:589 WebUseTemplate`、iWebOffice 控件消息包属此类） | **淘汰**：强依赖 Windows + Office/插件，无法服务化，无法进入版式文件体系 |
 | 二代 | **图片叠加红头** | 把红头渲染成图片贴到正文上方 | **淘汰**：红头不可检索、不可复用、放大失真，不符合版式文件结构化要求 |
 | 三代 | **版式文件一体化套红** | **GB/T 9704 标准底座 + OFD/PDF 版式载体 + AI 智能排版 + CA 电子签章**，全链路服务端完成 | **标准方案（本文档即按此设计）** |
 
 **因此本项目套红能力的设计基准是三代方案**：
 1. **GB/T 9704 是底座**——不是"画个红头"，而是把国标的版头/主体/版记三要素、字体字号、页边距、行数字数、红色分隔线全部规则化（详见 §2.5）；
 2. **OFD/PDF 是载体**——套红的产出物必须是版式文件，而非可再编辑的 docx（详见 §2）；
-3. **AI 智能排版**承接"正文 → 规范版式"的自动化（详见 §2.6），E9 的 `SmartOfficial` 只是其雏形；
+3. **AI 智能排版**承接"正文 → 规范版式"的自动化（详见 §2.6），既有规范 的 `SmartOfficial` 只是其雏形；
 4. **CA 电子签章**是套红后的必然动作，二者共同构成"可信电子公文"（详见 §2.4）。
 
 > 注：docx + 书签替换（路线一）在本项目中**降级为"企业内部轻量公文 / 移动端兜底"的过渡形态**，不再是政务公文的目标形态。设计上保留它，是为了兼容企业场景与存量数据，而非作为标准。
 
 ---
 
-## 二、E9 的版式文件子系统解剖
+## 二、既有规范 的版式文件子系统解剖
 
 ### 2.1 策略接口 + 四家信创厂商实现
 
 ```java
-// weaver/odoc/ofd/interf/OFDConvertor.java:18
+// 既有规范/odoc/ofd/interf/OFDConvertor.java:18
 public interface OFDConvertor{
     /** 将文档转换为 OFD，返回 oldImagefileId -> newImagefileId 映射 */
     Map<Integer, Integer> convert(Set<Integer> imagefileIdSet) throws Exception;
@@ -67,17 +67,17 @@ public interface OFDConvertor{
 
 | 实现 | 厂商 | 文件 |
 |---|---|---|
-| `ShukeOFDConvertor` | **数科 OFD** | `weaver/odoc/ofd/impl/ShukeOFDConvertor.java` |
-| `YozoOFDConvertor` | **永中 Office** | `weaver/odoc/ofd/impl/YozoOFDConvertor.java` |
-| `FuxinOFDConvertor` | **福昕 OFD** | `weaver/odoc/ofd/impl/FuxinOFDConvertor.java` |
-| `FuxinGSDKOFDConvertor` | **福昕 GSDK** | `weaver/odoc/ofd/impl/FuxinGSDKOFDConvertor.java` |
+| `ShukeOFDConvertor` | **数科 OFD** | `既有规范/odoc/ofd/impl/ShukeOFDConvertor.java` |
+| `YozoOFDConvertor` | **永中 Office** | `既有规范/odoc/ofd/impl/YozoOFDConvertor.java` |
+| `FuxinOFDConvertor` | **福昕 OFD** | `既有规范/odoc/ofd/impl/FuxinOFDConvertor.java` |
+| `FuxinGSDKOFDConvertor` | **福昕 GSDK** | `既有规范/odoc/ofd/impl/FuxinGSDKOFDConvertor.java` |
 
 **这是最值得复刻的设计**：用策略接口屏蔽厂商差异，项目按客户信创环境（已采购哪家 OFD）切换实现，主流程零改动。
 
 ### 2.2 公文元数据注入 OFD（关键，易遗漏）
 
 ```java
-// weaver/odoc/ofd/impl/ShukeOFDConvertor.java:52
+// 既有规范/odoc/ofd/impl/ShukeOFDConvertor.java:52
 public Map<Integer, Integer> convert(Set<Integer> imagefileIdSet, int requestid, User user){
     Map<String, String> meta = new HashMap<>();
     if(requestid > 0){
@@ -91,31 +91,31 @@ public Map<Integer, Integer> convert(Set<Integer> imagefileIdSet, int requestid,
     }
 ```
 
-**意义**：OFD 支持**结构化文档元数据**（对应 GB/T 33190 的元数据要求：文号、标题、密级、紧急程度、成文日期、发文单位…）。E9 在转换时把流程实例里的公文信息写进 OFD 元数据区，使版式文件**既可读又可检索**（档案系统可按元数据检索）。这是"纸面红头"变"结构化电子公文"的关键一步。
+**意义**：OFD 支持**结构化文档元数据**（对应 GB/T 33190 的元数据要求：文号、标题、密级、紧急程度、成文日期、发文单位…）。既有规范 在转换时把流程实例里的公文信息写进 OFD 元数据区，使版式文件**既可读又可检索**（档案系统可按元数据检索）。这是"纸面红头"变"结构化电子公文"的关键一步。
 
 ### 2.3 支撑能力矩阵
 
-| 能力 | E9 实现 | 位置 |
+| 能力 | 既有规范 实现 | 位置 |
 |---|---|---|
-| docx → OFD | `ConvertTest.officeToOFD(filePath, ofdFilePath, meta)` | `weaver/odoc/ofd/util/` |
-| WPS 侧 docx → OFD | `ConvertDocToOfd` / `ConvertFileToOfd` | `weaver/wps/doccenter/impl/`、`weaver/wps/view/linux/convert/` |
-| 附件也转 OFD | `ConvertAttachOFDService` | `weaver/odoc/ofd/service/` |
-| **带修订 + 批注转 PDF** | `ConvertToPdfWithRevisionAndComent` | `weaver/wps/officed/` |
-| 正文转 PDF | `TexttoPDFManager` | `weaver/workflow/request/` |
-| 水印 | `OfficedWatermark` | `weaver/wps/officed/` |
-| 条码 / PDF417 | `WorkflowBarCodeSetManager` + `weaver.PDF417Manager` | `weaver/workflow/workflow/` |
-| OFD 上传 / 下载 Servlet | `UploadServlet` / `DownloadServlet` | `weaver/odoc/ofd/web/` |
-| OFD 工具 | `OFDConvertUtil` / `OFDCommonUtil` / `ConvertToPdfForDcs` | `weaver/odoc/ofd/util/` |
+| docx → OFD | `ConvertTest.officeToOFD(filePath, ofdFilePath, meta)` | `既有规范/odoc/ofd/util/` |
+| WPS 侧 docx → OFD | `ConvertDocToOfd` / `ConvertFileToOfd` | `既有规范/wps/doccenter/impl/`、`既有规范/wps/view/linux/convert/` |
+| 附件也转 OFD | `ConvertAttachOFDService` | `既有规范/odoc/ofd/service/` |
+| **带修订 + 批注转 PDF** | `ConvertToPdfWithRevisionAndComent` | `既有规范/wps/officed/` |
+| 正文转 PDF | `TexttoPDFManager` | `既有规范/workflow/request/` |
+| 水印 | `OfficedWatermark` | `既有规范/wps/officed/` |
+| 条码 / PDF417 | `WorkflowBarCodeSetManager` + `既有规范.PDF417Manager` | `既有规范/workflow/workflow/` |
+| OFD 上传 / 下载 Servlet | `UploadServlet` / `DownloadServlet` | `既有规范/odoc/ofd/web/` |
+| OFD 工具 | `OFDConvertUtil` / `OFDCommonUtil` / `ConvertToPdfForDcs` | `既有规范/odoc/ofd/util/` |
 | 福昕 GSDK 直连 | `com/foxit/ofd/gsdk/service/GsdkServiceApi` | `com/foxit/ofd/gsdk/` |
 
 ### 2.4 电子签章：坐标定位 + 反射解耦
 
 ```java
-// weaver/workflow/qiyuesuo/external/QYSExternalAction.java:31
+// 既有规范/workflow/qiyuesuo/external/QYSExternalAction.java:31
 public String createSinglePersonalContract(int signerId, String imageFileIds,
                                            double offsetX, double offsetY, int page) {
     // 用反射调用契约锁集成 jar（不在主源码内，解耦）
-    Class<?> c = Class.forName("weaver.workflow.qiyuesuo.external.QYSExternalInterface");
+    Class<?> c = Class.forName("既有规范.workflow.qiyuesuo.external.QYSExternalInterface");
     Method m = c.getMethod("createSinglePersonalContract", Integer.class, String.class,
                            Double.class, Double.class, Integer.class);
     response = (String) m.invoke(c.getConstructor(User.class).newInstance(user),
@@ -138,7 +138,7 @@ public String personalAutoSign(Long contractId) { ... }   // 个人自动签署
 
 - **GB/T 9704-2012《党政机关公文格式》**（替代 1999 版）是党政机关公文排版的国家标准，也是本项目套红能力的**唯一格式基准**。
 - 国标规定的 15 个文种：决议、决定、命令（令）、公报、公告、通告、意见、通知、通报、报告、请示、批复、议案、函、纪要。
-- **佐证**：E9 的 `odoc/odoc/resource/mouldbookmark.json` 已按文种建立套红模板（通知 5042、函 5025、请示 5039、批复 5035、通报 5041、纪要 5026、令 5521、通告 5040、意见 5034、决议 5032、议案 5038、公告 5024、决定 5027）。我们的工作不是重新设计版式，而是**把每个文种模板升级为"GB/T 9704 合规版式"**。
+- **佐证**：既有规范 的 `odoc/odoc/resource/mouldbookmark.json` 已按文种建立套红模板（通知 5042、函 5025、请示 5039、批复 5035、通报 5041、纪要 5026、令 5521、通告 5040、意见 5034、决议 5032、议案 5038、公告 5024、决定 5027）。我们的工作不是重新设计版式，而是**把每个文种模板升级为"GB/T 9704 合规版式"**。
 
 ### 2.5.2 三要素结构（版式文件的分区依据）
 
@@ -212,10 +212,10 @@ public class Gbt9704Profile {
 
 ## 2.6 AI 智能排版
 
-### 2.6.1 E9 的雏形与其局限
+### 2.6.1 既有规范 的雏形与其局限
 
 ```java
-// weaver/wps/view/linux/convert/SmartOfficial.java:34
+// 既有规范/wps/view/linux/convert/SmartOfficial.java:34
 public int smartOfficial(int mouldImagefileId, int imageFileId, String imagefileName){
     ...
     requestParams.put("id", documentWpsId);
@@ -224,7 +224,7 @@ public int smartOfficial(int mouldImagefileId, int imageFileId, String imagefile
     httpUtil.post(propUtil.getSmartOfficialApi(), requestParams, null);
 ```
 
-E9 的做法是"选一个版式模板，把文档整体重排"，**不理解正文结构**——标题层级、主送机关、落款仍需用户自行保证。这正是三代方案要用 AI 补齐的部分。
+既有规范 的做法是"选一个版式模板，把文档整体重排"，**不理解正文结构**——标题层级、主送机关、落款仍需用户自行保证。这正是三代方案要用 AI 补齐的部分。
 
 ### 2.6.2 三代方案的 AI 智能排版三层模型
 
@@ -355,7 +355,7 @@ blade:
         meta-enabled: true       # 是否注入公文元数据到 OFD
 ```
 
-### 4.2 电子签章抽象（对齐契约锁的反射解耦模式）
+### 4.2 电子签章抽象（按契约锁的反射解耦模式）
 
 ```java
 public interface IOdocSealService {
@@ -368,7 +368,7 @@ public interface IOdocSealService {
 }
 ```
 
-**装配方式**（对齐 E9 反射解耦）：CA 厂商 SDK 以独立 starter/jar 提供，接口由本项目定义，实现由厂商包注册；未装配时 `available()=false`，前端隐藏签章按钮。这样**按客户已采购的 CA 厂商切换，主流程零改动**。
+**装配方式**（按反射解耦）：CA 厂商 SDK 以独立 starter/jar 提供，接口由本项目定义，实现由厂商包注册；未装配时 `available()=false`，前端隐藏签章按钮。这样**按客户已采购的 CA 厂商切换，主流程零改动**。
 
 ### 4.3 DDL 补充（在《收发文落地-编辑器选型与套红合成设计.md》§2 基础上新增）
 
@@ -389,7 +389,7 @@ CREATE TABLE `wf_odoc_layout_file` (
   KEY `idx_layout_doc` (`doc_id`, `format`, `layout_stage`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公文版式文件';
 
--- 公文元数据（写入 OFD 元数据区，档案检索用；对应 E9 getMetaData）
+-- 公文元数据（写入 OFD 元数据区，档案检索用；对应 既有规范 getMetaData）
 CREATE TABLE `wf_odoc_meta` (
   `id`             BIGINT       NOT NULL,
   `doc_id`         BIGINT       NOT NULL,
@@ -462,14 +462,14 @@ ant-design-pro 现有前端**没有任何 PDF/OFD 阅读器**（检索仅命中 
 | 场景 | 方案 |
 |---|---|
 | PDF 预览 | `pdfjs-dist`（`react-pdf`）自托管，或后端转图片流 |
-| OFD 预览 | **数科 OFD Web 控件** / **福昕 OFD Web** / 永中 OFD Web（按客户采购选型，与后端 `ofd.vendor` 对齐） |
+| OFD 预览 | **数科 OFD Web 控件** / **福昕 OFD Web** / 永中 OFD Web（按客户采购选型，与后端 `ofd.vendor` 按） |
 | 移动端 | 版式文件转图片分页 / 厂商 H5 SDK |
 | 签章交互 | 在阅读器上点击定位盖章坐标 → 回传 `page/offsetX/offsetY` |
 | 降级 | 无 OFD 控件时降级为 PDF 预览 + 「签章需 PC 端」提示 |
 
 建议封装为统一组件 `LayoutFileViewer`（props: `fileUrl / format / onSealPointPick / readonly`），内部按 `format` 与配置分发到具体厂商控件——与后端 `IOdocFormatConvertor` 的策略模式对应。
 
-### 4.6 元数据注入（对齐 E9 `getMetaData`）
+### 4.6 元数据注入（按`getMetaData`）
 
 ```java
 // 定稿/转版式时，从流程实例与表单快照提取公文元数据
@@ -510,7 +510,7 @@ Map<String,String> meta = OdocMetaExtractor.extract(instanceId, defId);
 
 | 层 | 需确认/适配 | 说明 |
 |---|---|---|
-| OS | 麒麟 / 统信 UOS / 中标麒麟 | OFD 厂商 SDK 通常提供 Linux 版（E9 的 WPS 转换即在 `wps/view/linux/`） |
+| OS | 麒麟 / 统信 UOS / 中标麒麟 | OFD 厂商 SDK 通常提供 Linux 版（既有规范 的 WPS 转换即在 `wps/view/linux/`） |
 | DB | 达梦 / 人大金仓 / 南大通用 | 版式文件存文件服务或 BLOB；元数据表注意字符集与 JSON 列兼容 |
 | 中间件 | 东方通 / 宝兰德 | 无特殊要求 |
 | OFD 厂商 | 数科 / 永中 / 福昕 / 福昕GSDK | 按客户采购，策略接口切换 |
@@ -553,7 +553,7 @@ Map<String,String> meta = OdocMetaExtractor.extract(instanceId, defId);
 1. **套红技术的权威定义（以此为准）**：最新的套红技术不再是单纯的「Word 宏」或「图片叠加」，而是**以 GB/T 9704 标准为底座、以 OFD/PDF 版式文件为载体，结合 AI 智能排版与 CA 电子签章的一体化解决方案**。Word 宏/VBA 套红与图片叠加红头两条路线**明确淘汰**。
 2. **版式文件（OFD/PDF）是电子公文的定稿与签发形态**，不是套红的替代品；正确链路是 `docx 编辑 → AI 智能排版 → 套红(GB/T 9704) → 版式 → CA 电子签章 → OFD-A 归档`。
 3. **一体化四要素**：GB/T 9704 规则库（格式基准，必须自建且确定性）＋ AI 智能排版（L1 规则引擎 → L2 结构识别 → L3 合规校验，可分步落地）＋ OFD/PDF 版式载体 ＋ CA 电子签章（指定页 + 坐标盖章 + 时间戳）。任一缺失即不构成"真·电子公文"。
-4. **E9 的最佳可复刻设计是三个"策略 + 解耦"**：
+4. **既有规范 的最佳可复刻设计是三个"策略 + 解耦"**：
    - `OFDConvertor` 接口 + 四家厂商实现（数科/永中/福昕/福昕GSDK）→ 按客户信创环境切换；
    - 电子签章用**反射调用厂商集成 jar**（契约锁）→ 编译期不耦合、运行期可选装配；
    - `SmartOfficial` 的"模板重排"是 AI 排版雏形，需升级为"规则库 + 结构识别"两层。

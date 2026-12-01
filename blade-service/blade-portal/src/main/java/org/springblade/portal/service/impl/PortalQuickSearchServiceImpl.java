@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 快捷搜索管理服务实现（对标泛微 quicksearchmanage §14.2 H）
+ * 快捷搜索管理服务实现（对标既有规范 quicksearchmanage §14.2 H）
  */
 @Slf4j
 @Service

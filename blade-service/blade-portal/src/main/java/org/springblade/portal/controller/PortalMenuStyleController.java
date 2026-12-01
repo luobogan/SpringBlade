@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 菜单样式库控制器（对标泛微 menustylelib §14.2 E，hpMenuStyle menuh/menuv）
+ * 菜单样式库控制器（对标既有规范 menustylelib §14.2 E，hpMenuStyle menuh/menuv）
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "菜单样式库", description = "横向/纵向菜单样式维护（对标泛微 hpMenuStyle menuh/menuv）")
+@Tag(name = "菜单样式库", description = "横向/纵向菜单样式维护（对标既有规范 hpMenuStyle menuh/menuv）")
 public class PortalMenuStyleController {
 
 	private final IPortalMenuStyleService menuStyleService;

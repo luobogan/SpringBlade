@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 内部交换记录（本单位机构间，对应 E9 exchange_senddocinfo_inner / exchange_receive_doc_inner）。
+ * 内部交换记录（本单位机构间，对应 既有规范 exchange_senddocinfo_inner / exchange_receive_doc_inner）。
  *
  * <p>把一条公文推送给目标机构：direction=1 发出（发起方视角）、2 接收（目标方视角）。
  * documentIdentifier 为交换生成的公文标识，issued_number_of_document 回写文号。</p>

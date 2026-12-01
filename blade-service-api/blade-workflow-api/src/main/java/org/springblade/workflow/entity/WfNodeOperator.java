@@ -10,8 +10,8 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 节点操作者实体
  *
- * <p>对齐 ecology {@code workflow_groupdetail}。</p>
- * <p>op_type 对齐 OperatorDBType：3人员 1部门 30分部 2角色 58岗位 4所有人 /
+ * <p>按{@code workflow_groupdetail}。</p>
+ * <p>op_type 按 OperatorDBType：3人员 1部门 30分部 2角色 58岗位 4所有人 /
  * 17创建人本人 18创建人上级 19本部门 / 40本人 41上级 /
  * 5字段-人员 6字段-人员上级 42字段-部门 43字段-角色 / 99矩阵 97接口 98SQL。</p>
  * <p>bhxj：0本部 1含下级 2含上级 3逐级向上。</p>
@@ -34,7 +34,7 @@ public class WfNodeOperator extends TenantEntity {
     @Schema(description = "操作组序号")
     private Integer groupNo;
 
-    @Schema(description = "操作者类型（对齐 OperatorDBType）")
+    @Schema(description = "操作者类型（按 OperatorDBType）")
     private Integer opType;
 
     @Schema(description = "对象ID或表单字段名")

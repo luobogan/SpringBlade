@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文督办设置（流程级，对应 E9 odoc_supervisesetting / supervisedelay / superviseremind）。
+ * 公文督办设置（流程级，对应 既有规范 odoc_supervisesetting / supervisedelay / superviseremind）。
  *
  * <p>按流程定义配置：由谁督办、超期多少天触发、提醒方式。督办记录按实例落 {@link WfOdocSupervise}。</p>
  */

@@ -1,6 +1,6 @@
 # SpringBlade 工作流引擎迁移方案
 
-> **目标**: 基于泛微E9工作流引擎设计，将其完整迁移至SpringBlade后端与ant-design-pro前端项目中
+> **目标**: 基于既有规范工作流引擎设计，将其完整迁移至SpringBlade后端与ant-design-pro前端项目中
 > **要求**: 实现工作流引擎与表单建模功能的深度集成，使用Univer替换ExcelDesign
 > **日期**: 2026-06-02
 
@@ -25,10 +25,10 @@
 
 | 目标 | 说明 |
 |------|------|
-| **完整迁移** | 将泛微E9工作流引擎完整迁移到SpringBlade项目 |
+| **完整迁移** | 将既有规范工作流引擎完整迁移到SpringBlade项目 |
 | **深度集成** | 工作流引擎与表单建模功能深度集成 |
 | **Univer替换** | 使用Univer替换ExcelDesign模块 |
-| **JSON格式** | 采用JSON格式存储（与泛微E9实际格式一致） |
+| **JSON格式** | 采用JSON格式存储（与既有规范实际格式一致） |
 | **现代化技术栈** | Spring Boot 3.5.9 + React 18 + TypeScript |
 
 ### 1.2 技术栈
@@ -136,7 +136,7 @@ SpringBlade 工作流引擎
 package org.springblade.workflow.manager;
 
 /**
- * 工作流管理器（对标泛微E9的WFManager）
+ * 工作流管理器（对标既有规范的WFManager）
  */
 public class WorkflowManager {
 
@@ -197,7 +197,7 @@ public class WorkflowManager {
 package org.springblade.workflow.manager;
 
 /**
- * 流程请求管理器（对标泛微E9的RequestManager）
+ * 流程请求管理器（对标既有规范的RequestManager）
  */
 public class RequestManager {
 
@@ -281,7 +281,7 @@ public class RequestManager {
 package org.springblade.workflow.engine;
 
 /**
- * 工作流引擎核心（对标泛微E9的工作流引擎）
+ * 工作流引擎核心（对标既有规范的工作流引擎）
  */
 @Service
 public class WorkflowEngine {
@@ -1301,7 +1301,7 @@ CREATE TABLE IF NOT EXISTS `form_layout` (
     `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '布局ID',
     `form_id`             BIGINT       NOT NULL COMMENT '表单ID（关联workflow_bill）',
     `layout_name`         VARCHAR(200) DEFAULT NULL COMMENT '布局名称',
-    `layout_json`         LONGTEXT     DEFAULT NULL COMMENT '布局JSON（兼容泛微E9格式）',
+    `layout_json`         LONGTEXT     DEFAULT NULL COMMENT '布局JSON（兼容既有规范格式）',
     `layout_config`        TEXT         DEFAULT NULL COMMENT '布局配置JSON',
     `status`               INT          DEFAULT 1 COMMENT '状态：1启用 0禁用',
     `tenant_id`            VARCHAR(32)  DEFAULT '000000' COMMENT '租户ID',
@@ -1310,7 +1310,7 @@ CREATE TABLE IF NOT EXISTS `form_layout` (
     PRIMARY KEY (`id`),
     KEY `idx_form_id` (`form_id`),
     KEY `idx_tenant` (`tenant_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表单布局表（JSON格式，兼容泛微E9）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表单布局表（JSON格式，兼容既有规范）';
 ```
 
 ### 4.2 数据库表关系图
@@ -1385,7 +1385,7 @@ workflow_bill (单据表)
 
 ### 5.4 JSON格式说明
 
-#### 5.4.1 表单布局JSON格式（兼容泛微E9）
+#### 5.4.1 表单布局JSON格式（兼容既有规范）
 
 ```json
 {
@@ -1914,10 +1914,10 @@ server {
 
 | 特点 | 说明 |
 |------|------|
-| **完整迁移** | 基于泛微E9工作流引擎设计，完整迁移所有核心功能 |
+| **完整迁移** | 基于既有规范工作流引擎设计，完整迁移所有核心功能 |
 | **深度集成** | 工作流引擎与表单建模功能深度集成 |
 | **Univer替换** | 使用Univer替换ExcelDesign，开源免费 |
-| **JSON格式** | 采用JSON格式存储，兼容泛微E9实际格式 |
+| **JSON格式** | 采用JSON格式存储，兼容既有规范实际格式 |
 | **现代化技术栈** | Spring Boot 3.5.9 + React 18 + TypeScript |
 
 ### 9.2 后续工作
@@ -1936,4 +1936,4 @@ server {
 **文档版本**: v1.0
 **生成时间**: 2026-06-02
 **适用项目**: SpringBlade + ant-design-pro
-**目标**: 完整迁移泛微E9工作流引擎，实现与表单建模的深度集成
+**目标**: 完整迁移既有规范工作流引擎，实现与表单建模的深度集成

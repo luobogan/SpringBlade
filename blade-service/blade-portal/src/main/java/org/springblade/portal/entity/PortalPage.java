@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户页面配置实体
  * 对应表：blade_portal_page
- * 对标泛微 E-cology：homepage（门户页面容器）
+ * 对标既有规范：homepage（门户页面容器）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_page")
-@Schema(name = "门户页面", description = "门户页面配置（对标泛微 homepage）")
+@Schema(name = "门户页面", description = "门户页面配置（对标既有规范 homepage）")
 public class PortalPage extends Model<PortalPage> implements Serializable {
 
 	private static final long serialVersionUID = 1L;
@@ -46,7 +46,7 @@ public class PortalPage extends Model<PortalPage> implements Serializable {
 	private Integer isDefault;
 
 	@TableField("page_type")
-	@Schema(name = "页面类型：0登录前门户 1登录后门户（对标泛微 loginpage/mainpage）")
+	@Schema(name = "页面类型：0登录前门户 1登录后门户（对标既有规范 loginpage/mainpage）")
 	private Integer pageType;
 
 	@TableField("view_count")

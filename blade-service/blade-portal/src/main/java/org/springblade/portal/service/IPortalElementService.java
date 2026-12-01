@@ -53,7 +53,7 @@ public interface IPortalElementService {
 	 * 保存当前用户对某个元素的个性化设置（upsert）
 	 *
 	 * <p>userId 取当前登录人（不接受入参传入，防越权）；已有记录则更新，否则新增。
-	 * 对标泛微 hpElementSettingDetail 的「元素定义 + 用户明细覆盖」两层模型。</p>
+	 * 对标既有规范 hpElementSettingDetail 的「元素定义 + 用户明细覆盖」两层模型。</p>
 	 *
 	 * @param dto 个性化设置入参
 	 * @return 是否成功

@@ -7,7 +7,7 @@
 -- 变更类型  : DDL
 -- 是否幂等  : 是（information_schema 守卫逐列加）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §16.1 / §18.2 / §18.3④
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §16.1 / §18.2 / §18.3④
 --              SystemLoginTemplate.openTimer 的拉模式（无 Quartz Job，渲染时按当前时间比对）。
 --              门户主题同理：open_timer=1 且当前在 [timer_start,timer_end] 的主题，
 --              在解析时优先于「租户默认主题」（但仍低于用户偏好与页面指定主题）。

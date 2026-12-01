@@ -2,8 +2,8 @@
 -- 迁移：wf_process_definition.archive_manage / recall_manage
 --      —— 流程级「归档管理」与「撤回管理」策略
 --
--- 背景（对标 ecology workflow_base）
---   E9 把这两组开关放在流程基础表 workflow_base 上：
+-- 背景（对标 既有规范 workflow_base）
+--   既有规范 把这两组开关放在流程基础表 workflow_base 上：
 --     · isoverrb  = 归档可强制收回
 --     · isoveriv  = 归档可干预
 --     · isrejectremind / ischangrejectnode / isselectrejectnode = 退回/撤回提醒与节点选择

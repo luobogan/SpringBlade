@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 素材库服务实现（对标泛微 materiallib §15.4 C2；文件走资源服务，本表记元数据）
+ * 素材库服务实现（对标既有规范 materiallib §15.4 C2；文件走资源服务，本表记元数据）
  */
 @Slf4j
 @Service

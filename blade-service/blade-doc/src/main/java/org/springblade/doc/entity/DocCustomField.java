@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 自定义字段定义（对应 E9 cus_formdict）。
+ * 自定义字段定义（对应 既有规范 cus_formdict）。
  *
  * <p>fieldType：1单行文本(1text/2int/3float) 2多行文本 3浏览按钮 4复选框 5选择框。</p>
  */
@@ -31,6 +31,6 @@ public class DocCustomField extends TenantEntity {
     @Schema(description = "是否加密存储 0否 1是")
     private Integer isEncrypt;
 
-    @Schema(description = "加密/权限作用域(读与写必须一致，防 E9 §18.4 静默失效)")
+    @Schema(description = "加密/权限作用域(读与写必须一致，防 既有规范 §18.4 静默失效)")
     private String scope;
 }

@@ -217,7 +217,7 @@ public class MessageServiceImpl extends BaseServiceImpl<org.springblade.message.
 		if (dto == null || Func.isEmpty(dto.getUserIds()) || Func.isBlank(dto.getTenantId())) {
 			return false;
 		}
-		// T11.1 用户级提醒配置过滤（对齐 ecology MESSAGE_CONFIG）：
+		// T11.1 用户级提醒配置过滤（按MESSAGE_CONFIG）：
 		// 精确配置（flow_key=具体流程）优先于通配（'*'）；无任何配置默认接收。
 		// 表里只存"偏离默认值"的记录，故一次 IN 查询即可完成整批接收人判定。
 		List<Long> receivers = new ArrayList<>();

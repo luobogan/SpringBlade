@@ -14,8 +14,8 @@ import java.util.Date;
 /**
  * 流程任务实体（待办 / 已办）
  *
- * <p>对齐 ecology {@code workflow_currentoperator}。</p>
- * <p>status 对齐 ecology {@code isremark}：0待办 2已办 4办结 6自动提交
+ * <p>按{@code workflow_currentoperator}。</p>
+ * <p>status 按{@code isremark}：0待办 2已办 4办结 6自动提交
  * 7协办 8抄送 11传阅。</p>
  * <p>engine_task_id 为 Flowable 任务ID（弱关联）；original_user 用于代理人代办场景。</p>
  *

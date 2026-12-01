@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户应用设置实体（租户单例）
  * 对应表：blade_portal_setting
- * 对标泛微 E-cology：portalsetting（§16.3，SystemSet + PortalThemeConfig + PortalPageConfig 合并）
+ * 对标既有规范：portalsetting（§16.3，SystemSet + PortalThemeConfig + PortalPageConfig 合并）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_setting")
-@Schema(name = "门户应用设置", description = "门户全局应用设置（租户单例，对标泛微 portalsetting）")
+@Schema(name = "门户应用设置", description = "门户全局应用设置（租户单例，对标既有规范 portalsetting）")
 public class PortalSetting extends Model<PortalSetting> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

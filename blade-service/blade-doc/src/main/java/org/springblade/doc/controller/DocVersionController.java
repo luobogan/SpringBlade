@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * 内容引擎 - 版本/文件列表（C-7）。
  *
- * <p>版本存于 {@link DocImageFile#getVersionId()}（对齐 E9「无物理 docversion 表」结论）；
+ * <p>版本存于 {@link DocImageFile#getVersionId()}（按「无物理 docversion 表」结论）；
  * 读取需记录级 canRead。</p>
  */
 @RestController

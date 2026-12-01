@@ -15,14 +15,14 @@ import java.time.LocalDateTime;
 /**
  * 用户个人门户布局实体
  * 对应表：blade_portal_user_layout
- * 对标泛微 E-cology：用户专属 hplayout / hpcurrentuse（§18.2 / §23）
+ * 对标既有规范：用户专属 hplayout / hpcurrentuse（§18.2 / §23）
  * <p>按 (userId, pageId) 一行，layout_json 存该用户对该门户页元素的排列覆盖
  * （排序/行号/栅格宽/显隐）。为空=沿用创建者默认布局。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_user_layout")
-@Schema(name = "用户个人门户布局", description = "按用户持久化门户元素排列（对标泛微 hpcurrentuse）")
+@Schema(name = "用户个人门户布局", description = "按用户持久化门户元素排列（对标既有规范 hpcurrentuse）")
 public class PortalUserLayout extends Model<PortalUserLayout> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

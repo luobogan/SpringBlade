@@ -11,13 +11,13 @@ import java.util.Map;
 /**
  * 表单数据管理服务接口
  *
- * 对应 ecology 的 ModeDataManager（核心数据管理器）
+ * 对应 既有规范 的 ModeDataManager（核心数据管理器）
  */
 public interface IFormDataService {
 
     /**
      * 保存表单数据（新建/编辑/删除）
-     * 对应 ecology ModeDataManager.saveModeData()
+     * 对应 既有规范 ModeDataManager.saveModeData()
      */
     Long saveFormData(FormDataDTO formDataDTO);
 

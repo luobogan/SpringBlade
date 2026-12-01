@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 插件管理控制器（对标泛微 pluginmanage §14.2 G，hppluginsetting）
+ * 插件管理控制器（对标既有规范 pluginmanage §14.2 G，hppluginsetting）
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "插件管理", description = "门户插件登记（pid/文件路径/启用/排序/类型，对标泛微 hppluginsetting）")
+@Tag(name = "插件管理", description = "门户插件登记（pid/文件路径/启用/排序/类型，对标既有规范 hppluginsetting）")
 public class PortalPluginController {
 
 	private final IPortalPluginService pluginService;

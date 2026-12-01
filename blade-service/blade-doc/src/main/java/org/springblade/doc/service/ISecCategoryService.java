@@ -5,7 +5,7 @@ import org.springblade.doc.entity.DocSecCategory;
 import java.util.List;
 
 /**
- * 文档目录服务（对齐《泛微E9-内容引擎-SpringBlade落地规范》§3 目录管理）。
+ * 文档目录服务（按《既有规范-内容引擎-SpringBlade落地规范》§3 目录管理）。
  */
 public interface ISecCategoryService {
 

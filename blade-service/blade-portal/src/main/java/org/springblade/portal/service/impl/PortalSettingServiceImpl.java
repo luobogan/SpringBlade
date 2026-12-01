@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 /**
- * 门户应用设置服务实现（对标泛微 portalsetting §16.3，租户单例 upsert）
+ * 门户应用设置服务实现（对标既有规范 portalsetting §16.3，租户单例 upsert）
  */
 @Slf4j
 @Service

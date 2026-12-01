@@ -53,10 +53,10 @@ import java.util.stream.Collectors;
  * </table>
  *
  * <p><b>多选说明</b>：前端「人员/部门/角色/岗位」选择器均为多选，落库的 {@code objId} 是
- * <b>逗号分隔的 id 串</b>（与 E9 一致）。因此 {@link #parseIds} 负责把 objId 拆成多个 id，
+ * <b>逗号分隔的 id 串</b>（与 既有规范 一致）。因此 {@link #parseIds} 负责把 objId 拆成多个 id，
  * 人员类直接展开为多人，部门/角色/岗位类逐个查询后合并去重。</p>
  *
- * <p><b>「上级」类数据源</b>：{@code blade_user.manager_id}（个人主管 / 直线经理，贴近 E9 的 ManagerID）。
+ * <p><b>「上级」类数据源</b>：{@code blade_user.manager_id}（个人主管 / 直线经理，贴近 既有规范 的 ManagerID）。
  * 18 / 41 取发起人（starter）的主管，6 取「字段-人员」对应用户的主管。</p>
  *
  * <p><b>「本部门」语义</b>：取「到达本节点的当前办理人」所在部门的成员。首节点到达人 = 发起人（starter），
@@ -183,7 +183,7 @@ public class WfOperatorResolver {
         for (WfNodeOperator op : operators) {
             ids.addAll(resolveByType(op, starter, currentOperator, formData));
         }
-        // 显式剔除「离职/无效」人员（对齐 ecology isEmptyOrAllDimissionPerson）：
+        // 显式剔除「离职/无效」人员（按isEmptyOrAllDimissionPerson）：
         // 解析到的操作者中，逻辑删除 或 人员状态为 解聘(4)/退休(5) 的视为无效并予以剔除。
         // 若某节点解析到的操作者全部无效 → 集合变空 → 上游守卫阻断提交并点名下个节点。
         return new ArrayList<>(filterActive(ids));
@@ -192,7 +192,7 @@ public class WfOperatorResolver {
     /**
      * 按操作者类型解析；不支持的类型返回空集合并 warn（不抛异常）。
      *
-     * <p><b>bhxj 范围语义（对齐 ecology workflow_groupdetail 的 bhxj）</b>：</p>
+     * <p><b>bhxj 范围语义（按workflow_groupdetail 的 bhxj）</b>：</p>
      * <ul>
      *   <li>0 本部 / 1 含下级：普通解析（部门类 1 已通过 {@code containChild} 含子孙部门）；</li>
      *   <li>2 含上级：在解析结果基础上，叠加每个办理人的<b>直接主管</b>（manager）；</li>
@@ -479,7 +479,7 @@ public class WfOperatorResolver {
     }
 
     /**
-     * 显式剔除「离职/无效」人员（对齐 ecology isEmptyOrAllDimissionPerson）：
+     * 显式剔除「离职/无效」人员（按isEmptyOrAllDimissionPerson）：
      * 解析出的办理人里，逻辑删除 或 人员状态为 解聘(4)/退休(5) 的视为无效，从集合中移除。
      *
      * <p>调用用户中心批量判定在职有效性；<b>降级策略</b>：用户中心不可用 / 返回空 map 时，
@@ -568,7 +568,7 @@ public class WfOperatorResolver {
      * </ul>
      *
      * <p><b>降级策略</b>：解析/匹配失败一律 warn + 返回空集合，交由上游「MI 空集合守卫」拦截，
-     * 不抛异常阻塞流转主链路（对齐其它操作者分支）。</p>
+     * 不抛异常阻塞流转主链路（按其它操作者分支）。</p>
      */
     private List<Long> byMatrix(WfNodeOperator op, Long starter, Long currentOperator, Map<String, Object> formData) {
         String json = op.getMatrixJson();
@@ -578,7 +578,7 @@ public class WfOperatorResolver {
             try {
                 cfg = JsonUtil.parse(json, MatrixCfg.class);
             } catch (Exception e) {
-                // E9 教训 #10：解析失败必须带原文定位，禁止静默吞掉
+                // 既有规范 教训 #10：解析失败必须带原文定位，禁止静默吞掉
                 log.error("[blade-workflow] 矩阵操作者 matrixJson 解析失败. objId={}, matrixJson={}", op.getObjId(), json, e);
                 return List.of();
             }
@@ -622,7 +622,7 @@ public class WfOperatorResolver {
             }
         }
 
-        // 逐级向上(bhxj=3)：由近及远逐级取最近命中（对齐 E9 MatrixUtil 逐级分支）
+        // 逐级向上(bhxj=3)：由近及远逐级取最近命中（按MatrixUtil 逐级分支）
         if (escalate != null) {
             return matchEscalate(matrixId, cfg.valueField.trim(), escalate, rawValues, condByField, browserTypeOf);
         }
@@ -633,7 +633,7 @@ public class WfOperatorResolver {
             String condField = e.getKey();
             String value = e.getValue();
             if (value == null || value.isBlank()) {
-            	// E9 对齐：空值不跳过，按"匹配空行"处理（避免忽略条件导致多派）
+            	// 既有规范 按：空值不跳过，按"匹配空行"处理（避免忽略条件导致多派）
             	log.warn("[blade-workflow] 矩阵条件取值为空，按匹配空行处理. matrixId={}, condField={}", matrixId, condField);
             	condValues.put(condField, "");
             	continue;
@@ -646,7 +646,7 @@ public class WfOperatorResolver {
         }
 
         MatrixMatchVO match = matrixService.matchUsers(Long.valueOf(matrixId), cfg.valueField.trim(), condValues);
-        // E9 教训 #10：为空/未命中必须带完整上下文（矩阵名+条件+命中行）定位
+        // 既有规范 教训 #10：为空/未命中必须带完整上下文（矩阵名+条件+命中行）定位
         if (match.isEmpty()) {
             log.warn("[blade-workflow] 矩阵解析未命中任何办理人. {}", match.describe());
             return List.of();
@@ -657,7 +657,7 @@ public class WfOperatorResolver {
 
     /**
      * 逐级向上(bhxj=3)：非逐级条件先按各自范围展开为固定值；逐级条件沿祖先链**由近及远**，
-     * 每级单独匹配，取**最近一级命中**的办理人（对齐 E9 {@code MatrixUtil} 逐级分支；E9 约定逐级仅支持单条件）。
+     * 每级单独匹配，取**最近一级命中**的办理人（按{@code MatrixUtil} 逐级分支；既有规范 约定逐级仅支持单条件）。
      */
     private List<Long> matchEscalate(String matrixId, String valueField, MatrixCfg.Cond escalate,
                                      Map<String, String> rawValues, Map<String, MatrixCfg.Cond> condByField,
@@ -670,7 +670,7 @@ public class WfOperatorResolver {
             }
             String value = e.getValue();
             if (value == null || value.isBlank()) {
-            	base.put(condField, ""); // E9 对齐：空值匹配空行
+            	base.put(condField, ""); // 既有规范 按：空值匹配空行
             	continue;
             }
             MatrixCfg.Cond c = condByField.get(condField);

@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 门户插件管理服务实现（对标泛微 pluginmanage §14.2 G，hppluginsetting）
+ * 门户插件管理服务实现（对标既有规范 pluginmanage §14.2 G，hppluginsetting）
  */
 @Slf4j
 @Service

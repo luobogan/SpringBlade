@@ -13,11 +13,11 @@ import java.util.List;
 
 /**
  * 字段选项配置控制器
- * 对标泛微E9 selectItem 表
+ * 对标既有规范 selectItem 表
  */
 @RestController
 @RequestMapping("/field-option")
-@Tag(name = "字段选项配置管理", description = "字段选项配置管理（对标泛微E9）")
+@Tag(name = "字段选项配置管理", description = "字段选项配置管理（对标既有规范）")
 @RequiredArgsConstructor
 public class FieldOptionController {
 

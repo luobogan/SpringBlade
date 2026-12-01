@@ -18,7 +18,7 @@
 -- 背景
 --   字段类型编码曾存在两套解释。唯一权威为前端
 --   src/components/FormMode/fieldTypes.ts（自称「字段类型编码的唯一权威」，
---   且与后端 EcologyFormImportServiceImpl 的 HTML_* 常量一致）：
+--   且与后端 LegacyFormImportServiceImpl 的 HTML_* 常量一致）：
 --       1文本 2多行文本 3浏览按钮 4选择框 5附件 6复选框 7特殊字段 8布局组件 9正文
 --   「字段管理」页历史版本用了另一套错位编码（2=浏览按钮、3=选择框、4=附件上传…），
 --   导致经该页面创建的字段把「浏览按钮」错存为 fieldhtmltype=2。
@@ -29,7 +29,7 @@
 --   本脚本只订正该组合的 fieldhtmltype，不改写 fieldtype、browtype 或任何其他历史数据。
 --   1. 权威编码下 htmlType=2（多行文本）的 fieldtype 只有 1，
 --      故 (2,2) 必然非法 → 一定是脏数据；
---   2. 导入器 EcologyFormImportServiceImpl.mapType() 对 FIELDHTMLTYPE=2 恒返回 1，
+--   2. 导入器 LegacyFormImportServiceImpl.mapType() 对 FIELDHTMLTYPE=2 恒返回 1，
 --      导入数据永远不可能产生 (2,2) → 只可能是旧「字段管理」页建的；
 --   3. 旧编码语义 =「浏览按钮(htmlType=2) + 部门(fieldtype=2)」，
 --      正确编码应为「浏览按钮(3) + 部门(2)」；且 2 在「10 类编号」与

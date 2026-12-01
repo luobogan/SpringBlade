@@ -7,8 +7,8 @@
 -- 变更类型  : DDL
 -- 是否幂等  : 是（information_schema 守卫，列存在则跳过）
 -- 是否丢数据: 否（纯新增可空列，默认 0）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §18.2 / §23
---              泛微 UserAddElementInfo（终端用户"我的门户"新增元素，仅本人可见）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §18.2 / §23
+--              既有规范 UserAddElementInfo（终端用户"我的门户"新增元素，仅本人可见）
 -- 说明      : owner_user_id=0 页面级共享元素（管理员/设计器维护，全员可见页内可见）；
 --              owner_user_id>0 终端用户私有元素（/my-portal/element/add 新增，仅本人 /my-portal 可见）。
 --              运行时会话过滤：owner_user_id IN (0, 当前用户ID)。

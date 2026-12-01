@@ -13,7 +13,7 @@ import java.util.List;
  * 节点权限服务
  *
  * <p>节点级字段权限矩阵（0隐藏 1只读 2可编辑 3必填）与明细表权限的读写；
- * 是对齐 ecology {@code workflow_nodeform} / {@code workflow_nodeformgroup} 的核心能力，
+ * 是按{@code workflow_nodeform} / {@code workflow_nodeformgroup} 的核心能力，
  * 直接决定审批态 {@code ExcelPreview} 的渲染表现。</p>
  */
 public interface IWfPermService {

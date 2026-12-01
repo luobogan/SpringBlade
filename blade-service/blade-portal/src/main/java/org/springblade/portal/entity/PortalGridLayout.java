@@ -13,15 +13,15 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 特色门户-门户网格布局实体（对标泛微 hp_grid_layout §16.2）
+ * 特色门户-门户网格布局实体（对标既有规范 hp_grid_layout §16.2）
  * <p>按 layout_type 分「登录前门户(login) / 登录后门户(theme)」；
  * layout_use=启用、layout_default_entrance=默认入口（同类型内唯一）。
- * 泛微元素级子表 hp_grid_layout_element 本地化合并为 layout_config JSON 列。</p>
+ * 既有规范元素级子表 hp_grid_layout_element 本地化合并为 layout_config JSON 列。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_grid_layout")
-@Schema(name = "特色门户布局", description = "门户网格布局（对标泛微 hp_grid_layout）")
+@Schema(name = "特色门户布局", description = "门户网格布局（对标既有规范 hp_grid_layout）")
 public class PortalGridLayout extends Model<PortalGridLayout> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

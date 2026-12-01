@@ -6,13 +6,13 @@
 -- 影响表    : 新建 blade_portal_element_register；blade_menu（元素注册页菜单 1 +
 --             权限按钮 2）、blade_role_menu（授权）
 -- 变更类型  : DDL + DML
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §15.3 B5/B6
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §15.3 B5/B6
 --             （elementregister 元素注册 + developguide 开发指南）
---             泛微：上传 .zip 元素开发包注册自定义元素（扩展名/唯一名/范围校验），
+--             既有规范：上传 .zip 元素开发包注册自定义元素（扩展名/唯一名/范围校验），
 --             注册后元素定义进 hpBaseElement(elementtype=3 自定义)，运行时经
 --             hpBaseElementCustom 的 viewcompname/settingcompname 交 SPA 渲染。
 -- 本地化说明（编译型前端的现实约束）:
---             1) SpringBlade 前端为编译期 React，无法像泛微 JSP/SPA 那样运行时注入
+--             1) SpringBlade 前端为编译期 React，无法像既有规范 JSP/SPA 那样运行时注入
 --                组件，故本模块定位为「元素开发包注册中心」：上传 zip → 解压读取
 --                manifest.json → 校验（命名规范/租户唯一/不与内置 6 类冲突）→ 登记；
 --             2) /element-types 聚合返回「内置 provider 类型 ∪ 已注册(启用)自定义类型」，
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_element_register` (
   UNIQUE KEY `uk_tenant_type` (`tenant_id`, `element_type`),
   KEY `idx_is_deleted` (`is_deleted`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='元素注册（对标泛微 elementregister §15.3 B5）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='元素注册（对标既有规范 elementregister §15.3 B5）';
 
 -- 2) 管理页菜单（普通子菜单，两段连写路径 → ./pages/Portal/ElementRegister/index.tsx）--
 INSERT INTO `blade_menu`

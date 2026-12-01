@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 表单模块管理服务接口
  *
- * 对应 ecology 的 ModeInfoService + FormInfoService
+ * 对应 既有规范 的 ModeInfoService + FormInfoService
  */
 public interface IFormModeService extends IService<ModeInfo> {
 

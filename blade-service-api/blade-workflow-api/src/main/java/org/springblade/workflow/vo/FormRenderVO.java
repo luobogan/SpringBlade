@@ -64,9 +64,9 @@ public class FormRenderVO implements Serializable {
     /**
      * 本次渲染<b>实际使用</b>的布局类型（自有值：0编辑(默认) 1显示 3监控 4打印）。
      *
-     * <p>⚠️ 与泛微 E9 layouttype（0显示/1新建/2编辑/3监控/4打印）<b>不是同一套编码</b>：
-     * 同为「0」时本项目是「编辑」、E9 是「显示」，语义相反；互转见 formmode 侧
-     * {@code E9LayoutTypeMapper}，禁止按数字直接等同。</p>
+     * <p>⚠️ 与既有规范 layouttype（0显示/1新建/2编辑/3监控/4打印）<b>不是同一套编码</b>：
+     * 同为「0」时本项目是「编辑」、既有规范 是「显示」，语义相反；互转见 formmode 侧
+     * {@code LegacyLayoutTypeMapper}，禁止按数字直接等同。</p>
      *
      * <p>用途：只读态（不可办 / 预览 / 已办查看）优先取「显示布局(1)」，取不到回退「编辑布局(0)」；
      * 本字段回显实际命中值，便于前端适配与问题排查（<b>不改变</b>既有取布局的回退语义）。</p>
@@ -85,7 +85,7 @@ public class FormRenderVO implements Serializable {
 
     /**
      * 节点明细表「显示时」字段筛选规则（来自 {@code wf_node_detail_filter} modeType=1）。
-     * 审批态渲染据此隐藏不满足规则的明细行（对齐 ecology「明细表数据根据操作者筛选显示」）。
+     * 审批态渲染据此隐藏不满足规则的明细行（按「明细表数据根据操作者筛选显示」）。
      */
     @Schema(description = "节点明细表显示时字段筛选规则（运行期据此过滤明细行）")
     private List<DetailFilterVO> detailFilters;

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 独立菜单：「流程测试 / 调试」
 --
--- 机制（与前端 app.tsx 菜单驱动路由对齐）：
+-- 机制（与前端 app.tsx 菜单驱动路由按）：
 --   * 列表页（category=1）：组件路径 = ./pages/{Module}/{Page}/{Page}.tsx
 --       -> /formmode/test  ->  FormMode/Test/Test.tsx
 --     注：app.tsx 的 toPascalCase 会对末段做「常见单词回替」，

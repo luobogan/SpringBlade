@@ -19,13 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 门户配置项控制器（对标泛微 portalconfig §16.6）
+ * 门户配置项控制器（对标既有规范 portalconfig §16.6）
  * <p>管理端列出配置项（ccode/vvalue/name/note）并编辑单条取值；
  * 读值接口 /config/value 供运行时消费点查询（如 isOpenMenuCache）。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "门户配置项", description = "门户级键值配置维护（对标泛微 portalconfig）")
+@Tag(name = "门户配置项", description = "门户级键值配置维护（对标既有规范 portalconfig）")
 public class PortalConfigController {
 
 	private final IPortalConfigService configService;

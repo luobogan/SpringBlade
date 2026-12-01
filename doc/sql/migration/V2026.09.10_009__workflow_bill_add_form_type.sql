@@ -11,7 +11,7 @@
 --   ALTER TABLE `workflow_bill` DROP COLUMN `form_type`;
 --
 -- 背景
---   「流程设计 → 添加路径 → 对应表单」需按 ecology isBill 联动两种表单：
+--   「流程设计 → 添加路径 → 对应表单」需按 既有规范 isBill 联动两种表单：
 --     formType = 0  自定义表单：用户在「表设计」(formmode/tabledesign) 中设计生成的表
 --     formType = 1  系统表单  ：平台预置的标准表
 --   两者的 formId 都必须来自 workflow_bill —— 流程画布渲染表单时调用

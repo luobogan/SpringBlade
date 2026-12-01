@@ -13,7 +13,7 @@
 --     DROP COLUMN condition_value, DROP COLUMN condition_enabled;
 --
 -- 背景
---   E9 的 modedatasharerule 通过 conditionsql 做条件化授权（可见金额>1万的单据等），
+--   既有规范 的 modedatasharerule 通过 conditionsql 做条件化授权（可见金额>1万的单据等），
 --   SB 此前仅支持「命中共享规则=全量，否则仅本人」二分。
 --   本脚本采用「结构化条件」而非裸 SQL 片段：字段名走白名单、操作符枚举、值参数化，
 --   从根源杜绝 SQL 注入。命中条件的行才可见（与主体授权 AND 叠加）。

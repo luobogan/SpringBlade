@@ -15,13 +15,13 @@ import java.time.LocalDateTime;
 /**
  * 门户素材库元数据实体
  * 对应表：blade_portal_material
- * 对标泛微 E-cology：materiallib（§15.4 C2；泛微纯文件系统无关系表，SpringBlade 落地为
+ * 对标既有规范：materiallib（§15.4 C2；既有规范纯文件系统无关系表，SpringBlade 落地为
  * 「文件走资源服务 + 元数据落表」，本地化偏差见设计说明）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_material")
-@Schema(name = "门户素材", description = "素材库元数据（文件走资源服务，对标泛微 materiallib）")
+@Schema(name = "门户素材", description = "素材库元数据（文件走资源服务，对标既有规范 materiallib）")
 public class PortalMaterial extends Model<PortalMaterial> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

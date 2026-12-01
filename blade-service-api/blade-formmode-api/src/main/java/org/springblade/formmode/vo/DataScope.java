@@ -34,7 +34,7 @@ public class DataScope {
     private RowCondition rowCondition;
 
     /**
-     * 单条共享给我的数据行 ID 集合（E9 modeDataShare 语义）。
+     * 单条共享给我的数据行 ID 集合（既有规范 modeDataShare 语义）。
      *
      * <p>行级过滤时与「本人创建」OR 叠加：creator=我 OR id IN (sharedDataIds)。
      * 空/null 表示无单条共享。</p>

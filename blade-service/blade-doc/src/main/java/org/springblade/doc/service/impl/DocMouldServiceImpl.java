@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * 显示模板服务实现。
  *
- * <p><b>DOC-P0-5 修复</b>：E9 模板删除用 {@code '(' + id + ') and id in(...)} 字符串拼接（括号闭合注入）。
+ * <p><b>DOC-P0-5 修复</b>：既有规范 模板删除用 {@code '(' + id + ') and id in(...)} 字符串拼接（括号闭合注入）。
  * 本实现批量删一律走 QueryWrapper {@code .in(id, ids)} 参数化，从根上消除注入面。</p>
  */
 @Slf4j

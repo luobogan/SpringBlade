@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 下载日志（对应 E9 DownloadLog）。
+ * 下载日志（对应 既有规范 DownloadLog）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

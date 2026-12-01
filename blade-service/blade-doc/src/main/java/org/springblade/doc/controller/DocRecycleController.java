@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * 内容引擎 - 回收站。
  *
- * <p><b>DET-P0-1 修复</b>：E9 回收站列表权限被整段注释致任意登录用户可拉取。
+ * <p><b>DET-P0-1 修复</b>：既有规范 回收站列表权限被整段注释致任意登录用户可拉取。
  * 本控制器列表/恢复/彻底删除一律 {@code @PreAuth(HAS_ROLE_DOC)}（内容管理员），宁缺勿滥。</p>
  */
 @RestController

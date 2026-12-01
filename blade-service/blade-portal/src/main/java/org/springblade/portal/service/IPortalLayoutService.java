@@ -7,7 +7,7 @@ import org.springblade.portal.entity.PortalLayout;
 import java.util.List;
 
 /**
- * 门户布局模板服务（对标泛微 portallayout §12.5 P2）
+ * 门户布局模板服务（对标既有规范 portallayout §12.5 P2）
  */
 public interface IPortalLayoutService {
 

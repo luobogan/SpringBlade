@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 门户元素用户个性化实体
  * 对应表：blade_portal_element_setting
- * 对标泛微 E-cology：hpElementSettingDetail（元素按用户的配置）
+ * 对标既有规范：hpElementSettingDetail（元素按用户的配置）
  * <p>
  * 以 {@link PortalElement} 为基准，本表按 user_id 覆盖 perPage / showTitle / styleJson。
  */

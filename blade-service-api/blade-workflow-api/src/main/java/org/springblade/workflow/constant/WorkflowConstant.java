@@ -23,7 +23,7 @@ public interface WorkflowConstant {
     String DEFAULT_TENANT_ID = "000000";
 
     /**
-     * 审批流程业务角色别名（对齐 {@code blade_role.role_alias}）。
+     * 审批流程业务角色别名（按 {@code blade_role.role_alias}）。
      *
      * <p>workflow 与 formmode 两侧控制器的 {@code @PreAuth} 必须统一使用该角色，
      * 否则会出现「一侧放行、一侧拦截」的鉴权不一致。</p>

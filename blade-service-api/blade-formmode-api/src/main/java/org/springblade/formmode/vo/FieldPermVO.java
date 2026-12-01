@@ -15,7 +15,7 @@ import java.io.Serializable;
  * 而依赖方向是 {@code blade-workflow → blade-formmode-api}，
  * formmode <b>不能反向依赖</b> workflow-api（否则循环依赖）。</p>
  *
- * <p>两个 VO 的字段名与语义<b>完全对齐</b>（scope/fieldName/visible/editable/required/perm），
+ * <p>两个 VO 的字段名与语义<b>完全按</b>（scope/fieldName/visible/editable/required/perm），
  * 因此前端 {@code NodePermissionResolver}（签名 {@code (fieldName, scope?) => {readonly, hidden, required}}）
  * 可<b>无差别消费</b>两侧数据，无需为流程/非流程写两套解析逻辑。</p>
  *
@@ -51,7 +51,7 @@ public class FieldPermVO implements Serializable {
     @Schema(description = "作用域：main | dt{idx}（明细表索引，1 起算）")
     private String scope;
 
-    /** 字段名（与 data-excelp-field / formData 的 key 对齐，前端据此定位控件） */
+    /** 字段名（与 data-excelp-field / formData 的 key 按，前端据此定位控件） */
     @Schema(description = "字段名（workflow_billfield.field_name）")
     private String fieldName;
 

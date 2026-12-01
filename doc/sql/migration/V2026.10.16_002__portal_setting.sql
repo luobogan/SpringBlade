@@ -8,7 +8,7 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子/菜单按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §16.3（portalsetting 门户应用设置）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §16.3（portalsetting 门户应用设置）
 --             §14.2 I（accountmore 个人通用设置：默认字体/布局类型/个人更多菜单显隐）
 --             §13.5（全局单例：首页自动刷新/RSS/记住上次访问/显示无权限元素/隐藏我的门户/
 --                    菜单频率自动排序/默认展开左侧菜单/顶部菜单全称/常用菜单 + 同步到所有人）
@@ -26,7 +26,7 @@
 USE `blade`;
 
 -- -----------------------------------------------------------------------------
--- 1) 门户应用设置表（租户单例；对标泛微 portalsetting §16.3）
+-- 1) 门户应用设置表（租户单例；对标既有规范 portalsetting §16.3）
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `blade_portal_setting` (
   `id`                    bigint       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -54,10 +54,10 @@ CREATE TABLE IF NOT EXISTS `blade_portal_setting` (
   `update_time`           datetime              DEFAULT NULL   COMMENT '修改时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_tenant` (`tenant_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户应用设置（租户单例，对标泛微 portalsetting §16.3）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户应用设置（租户单例，对标既有规范 portalsetting §16.3）';
 
 -- -----------------------------------------------------------------------------
--- 2) 个人通用设置表（用户单例；对标泛微 accountmore §14.2 I）
+-- 2) 个人通用设置表（用户单例；对标既有规范 accountmore §14.2 I）
 --    font_size/layout_type 为空=沿用全局默认（对标 HrmUserSetting 缺省回退）
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `blade_portal_account_setting` (
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_account_setting` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user` (`user_id`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户个人通用设置（对标泛微 accountmore §14.2）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户个人通用设置（对标既有规范 accountmore §14.2）';
 
 -- -----------------------------------------------------------------------------
 -- 3) 种子：默认租户全局设置（不设种也行——服务端读不到时按字段默认值兜底；

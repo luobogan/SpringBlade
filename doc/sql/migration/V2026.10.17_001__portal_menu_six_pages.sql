@@ -4,10 +4,10 @@
 -- 版本      : V2026.10.17_001
 -- 目标库    : blade
 -- 影响表    : blade_menu（新增 6 条门户子菜单）、blade_role_menu（授权 administrator）
--- 设计蓝本  : D:\Weaver2020\ecology\src4js\pc4backstage\portal4engine\index.js:104-113
---             portalmenu 下 6 条同级路由（对标泛微门户引擎左侧菜单）
+-- 设计蓝本  : D:\Weaver2020\既有规范\src4js\pc4backstage\portal4engine\index.js:104-113
+--             portalmenu 下 6 条同级路由（对标既有规范门户引擎左侧菜单）
 -- 说明      : 原先这 6 类门户菜单被合并在「门户菜单管理」(/portal/menumanage) 一页里
---             用 menuType 下拉切换，用户在左侧菜单点不到。本次按泛微口径拆成 6 个
+--             用 menuType 下拉切换，用户在左侧菜单点不到。本次按既有规范口径拆成 6 个
 --             独立菜单页，各自锁定一个 menu_type：
 --               前端菜单      leftmenu      → menu_type=front   /portal/frontmenu
 --               后端菜单      topmenu       → menu_type=top     /portal/topmenu
@@ -47,18 +47,18 @@ SELECT UUID_SHORT(), p.`id`,
 FROM `blade_menu` p
 JOIN (
         SELECT 'portal_left_menu'     AS `code`, '前端菜单'         AS `name`, '/portal/frontmenu'    AS `path`, 20 AS `sort`,
-               '门户前端（左侧）导航菜单，对标泛微 leftmenu；menu_type=front' AS `remark`
-  UNION ALL SELECT 'portal_top_menu',     '后端菜单',     '/portal/topmenu',     21, '门户顶部导航菜单，对标泛微 topmenu；menu_type=top'
-  UNION ALL SELECT 'portal_custom_menu',  '自定义菜单',   '/portal/custommenu',  22, '自建门户菜单（跨类型查看），对标泛微 custommenu'
-  UNION ALL SELECT 'portal_menu_style_lib','菜单样式库',  '/portal/menustylelib',23, '门户菜单样式库（menuh/menuv），对标泛微 menustylelib'
-  UNION ALL SELECT 'portal_toolbar_menu', '工具栏菜单',   '/portal/toolbar',     24, '门户工具栏「更多」下拉菜单，对标泛微 toolbarmore；menu_type=toolbar'
-  UNION ALL SELECT 'portal_account_more', '个人通用设置菜单', '/portal/accountmore', 25, '个人通用设置（字体/布局/更多菜单显隐），对标泛微 accountmore'
+               '门户前端（左侧）导航菜单，对标既有规范 leftmenu；menu_type=front' AS `remark`
+  UNION ALL SELECT 'portal_top_menu',     '后端菜单',     '/portal/topmenu',     21, '门户顶部导航菜单，对标既有规范 topmenu；menu_type=top'
+  UNION ALL SELECT 'portal_custom_menu',  '自定义菜单',   '/portal/custommenu',  22, '自建门户菜单（跨类型查看），对标既有规范 custommenu'
+  UNION ALL SELECT 'portal_menu_style_lib','菜单样式库',  '/portal/menustylelib',23, '门户菜单样式库（menuh/menuv），对标既有规范 menustylelib'
+  UNION ALL SELECT 'portal_toolbar_menu', '工具栏菜单',   '/portal/toolbar',     24, '门户工具栏「更多」下拉菜单，对标既有规范 toolbarmore；menu_type=toolbar'
+  UNION ALL SELECT 'portal_account_more', '个人通用设置菜单', '/portal/accountmore', 25, '个人通用设置（字体/布局/更多菜单显隐），对标既有规范 accountmore'
 ) v
 WHERE p.`code` = 'portal' AND p.`is_deleted` = 0
   AND NOT EXISTS (SELECT 1 FROM `blade_menu` m WHERE m.`code` = v.`code` AND m.`is_deleted` = 0);
 
 -- -----------------------------------------------------------------------------
--- 2) 菜单纠偏：早期若以错误大小写/路径建过行，这里对齐为上表的 path
+-- 2) 菜单纠偏：早期若以错误大小写/路径建过行，这里按为上表的 path
 -- -----------------------------------------------------------------------------
 UPDATE `blade_menu` SET `path` = '/portal/frontmenu'    WHERE `code` = 'portal_left_menu'      AND `is_deleted` = 0;
 UPDATE `blade_menu` SET `path` = '/portal/topmenu'      WHERE `code` = 'portal_top_menu'       AND `is_deleted` = 0;

@@ -65,7 +65,7 @@ public class InnerFilter implements GlobalFilter, Ordered {
 	private static final String[] FEIGN_SEGMENTS = {"feign", "client"};
 
 	/**
-	 * 路径分隔符，反斜杠一并纳入以对齐容器归一化
+	 * 路径分隔符，反斜杠一并纳入以按容器归一化
 	 */
 	private static final String PATH_SEPARATORS = "/\\";
 

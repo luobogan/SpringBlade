@@ -36,7 +36,7 @@ FROM wf_instance w
 WHERE w.engine_inst_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM ACT_HI_PROCINST t WHERE t.PROC_INST_ID_ = w.engine_inst_id);
 
-SELECT '=== G. 已对齐(35) 的状态分布（这些是可平滑切读源的） ===' AS step;
+SELECT '=== G. 已按(35) 的状态分布（这些是可平滑切读源的） ===' AS step;
 SELECT w.status, COUNT(*) AS aligned_cnt
 FROM wf_instance w
 WHERE EXISTS (SELECT 1 FROM ACT_HI_PROCINST t WHERE t.PROC_INST_ID_ = w.engine_inst_id)

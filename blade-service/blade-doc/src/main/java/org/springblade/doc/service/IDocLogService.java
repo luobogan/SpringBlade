@@ -1,7 +1,7 @@
 package org.springblade.doc.service;
 
 /**
- * 内容操作日志服务（C-12）：对齐 E9 DocDetailLog / DownloadLog。
+ * 内容操作日志服务（C-12）：按DocDetailLog / DownloadLog。
  */
 public interface IDocLogService {
 

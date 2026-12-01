@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户业务审计日志实体
  * 对应表：blade_portal_log
- * 对标泛微 E-cology：PortalLogInfo（见 ecology-portal-config-analysis.md §13.4）
+ * 对标既有规范：PortalLogInfo（见 legacy-portal-config-analysis.md §13.4）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_log")
-@Schema(name = "门户业务审计日志", description = "门户写操作审计（对标泛微 PortalLogInfo）")
+@Schema(name = "门户业务审计日志", description = "门户写操作审计（对标既有规范 PortalLogInfo）")
 public class PortalLog extends Model<PortalLog> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

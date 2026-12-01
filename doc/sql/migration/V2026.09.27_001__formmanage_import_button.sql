@@ -13,8 +13,8 @@
 --
 -- 背景
 --   前端 FormManage（/formmode/formmanage）新增「导入」按钮（formmanage_import），
---   用于从同机的泛微 ecology 库勾选表单并导入为 blade 表单。
---   按钮权限读取自 blade_menu，需先建菜单项并对齐 formmanage_aae 的授权角色。
+--   用于从同机的既有规范 库勾选表单并导入为 blade 表单。
+--   按钮权限读取自 blade_menu，需先建菜单项并按 formmanage_aae 的授权角色。
 -- =============================================================================
 
 USE `blade`;

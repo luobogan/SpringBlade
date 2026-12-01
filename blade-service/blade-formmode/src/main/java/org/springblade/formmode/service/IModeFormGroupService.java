@@ -6,7 +6,7 @@ import org.springblade.formmode.entity.ModeFormGroup;
 /**
  * 布局组（明细表组属性）服务
  *
- * <p>承载泛微 E9 {@code modeformgroup} 的对齐能力：明细表在设计期的
+ * <p>承载既有规范 {@code modeformgroup} 的按能力：明细表在设计期的
  * 「是否允许新增 / 编辑 / 删除 / 复制行、打印是否显示序号、是否允许横向滚动」。</p>
  *
  * <p><b>定位维度</b>：设计器只有 formId（布局按表单归属），故按

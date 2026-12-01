@@ -12,7 +12,7 @@
 --   DROP TABLE IF EXISTS `wf_odoc_supervise_setting`;
 --
 -- 背景
---   公文督办（对应 E9 odoc_supervisesetting / odoc_superviseinfo）。设置按流程定义（谁督办/超期天数/
+--   公文督办（对应 既有规范 odoc_supervisesetting / odoc_superviseinfo）。设置按流程定义（谁督办/超期天数/
 --   提醒方式）；记录按实例（督办人督促发起人尽快办理）。统计/监控复用 wf_instance + wf_odoc_request，不新建表。
 
 CREATE TABLE IF NOT EXISTS `wf_odoc_supervise_setting` (

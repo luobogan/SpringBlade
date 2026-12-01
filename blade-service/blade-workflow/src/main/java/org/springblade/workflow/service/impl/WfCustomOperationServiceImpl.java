@@ -35,7 +35,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 节点「自定义操作」服务实现（对齐泛微节点信息「自定义操作」）。
+ * 节点「自定义操作」服务实现（按节点信息「自定义操作」）。
  *
  * <p>按钮 + 动作明细（URL / 流程操作 / 接口，支持 {@code $field$} 占位符）+ 权限矩阵
  * （角色 / 部门 / 人员）。运行时 {@link #execute} 做字段占位符替换、权限校验与执行留痕。</p>

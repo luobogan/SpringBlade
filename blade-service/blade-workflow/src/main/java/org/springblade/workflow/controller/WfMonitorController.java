@@ -158,7 +158,7 @@ public class WfMonitorController {
     @GetMapping("/instances/{id}/rejectable-nodes")
     @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
     @Operation(summary = "监控-可回退节点",
-        description = "当前节点可回退的目标：已办理过的节点 + 创建节点（按 ecology 退回口径，不允许退到尚未到达的节点）")
+        description = "当前节点可回退的目标：已办理过的节点 + 创建节点（按 既有规范 退回口径，不允许退到尚未到达的节点）")
     public R<RejectCandidatesVO> rejectableNodes(@PathVariable Long id) {
         return R.data(instanceService.monitorRejectableNodes(id));
     }

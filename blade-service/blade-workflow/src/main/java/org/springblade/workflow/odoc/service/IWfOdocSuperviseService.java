@@ -8,7 +8,7 @@ import org.springblade.workflow.odoc.entity.WfOdocSuperviseSetting;
 import org.springblade.workflow.odoc.vo.OdocSuperviseVO;
 
 /**
- * 公文督办服务（对应 E9 OdocSuperviceAction + SuperviseUtil）。
+ * 公文督办服务（对应 既有规范 OdocSuperviceAction + SuperviseUtil）。
  */
 public interface IWfOdocSuperviseService {
 

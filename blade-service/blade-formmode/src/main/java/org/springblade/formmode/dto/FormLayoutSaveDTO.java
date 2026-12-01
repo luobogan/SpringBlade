@@ -20,7 +20,7 @@ public class FormLayoutSaveDTO {
     @Schema(name = "布局名称")
     private String layoutName;
 
-    @Schema(name = "布局JSON（兼容泛微E9格式）")
+    @Schema(name = "布局JSON（兼容既有规范格式）")
     private String layoutJson;
 
     @Schema(name = "布局配置JSON")

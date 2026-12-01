@@ -24,7 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 门户个人通用设置服务实现（对标泛微 accountmore §14.2 I）
+ * 门户个人通用设置服务实现（对标既有规范 accountmore §14.2 I）
  * <p>生效值优先级：个人值 &gt; 全局默认（对标 GetMyThemeCmd「个人 > 组织 > 全局」）。</p>
  */
 @Slf4j

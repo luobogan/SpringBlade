@@ -6,7 +6,7 @@
 -- 是否幂等: 是（CREATE TABLE IF NOT EXISTS + 列存在性守卫）
 -- 是否丢数据: 否
 -- 回滚脚本: DROP TABLE IF EXISTS `wf_subflow_request`;
--- 决策依据: 泛微 workflow_subwfrequest；SpringBlade 子流程已触发但未登记关系，无法做「全部归档阻塞/汇总/提醒/自动流转」
+-- 决策依据: 既有规范 workflow_subwfrequest；SpringBlade 子流程已触发但未登记关系，无法做「全部归档阻塞/汇总/提醒/自动流转」
 -- ============================================================================
 
 USE `blade_workflow`;

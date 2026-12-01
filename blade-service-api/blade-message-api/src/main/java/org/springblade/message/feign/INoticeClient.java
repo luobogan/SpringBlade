@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  *
  * <p>路径使用 {@code /feign/client} 前缀：网关 InnerFilter 会拒绝一切经网关的
  * {@code /feign/client/**} 外部请求，仅允许服务间直连（Nacos 服务发现）访问，
- * 对齐 {@code IWorkflowClient}（blade-workflow）既有约定。</p>
+ * 按 {@code IWorkflowClient}（blade-workflow）既有约定。</p>
  *
  * <p>与 {@link IMessageClient}（资源路径 {@code /message/**}，需登录态）的区别：
  * 本接口专为「无登录态的内部通知」设计——按 userId 自动建/复用系统通知会话，
@@ -57,7 +57,7 @@ public interface INoticeClient {
 	R<Boolean> sendToUsers(@RequestBody NoticeSendDTO dto);
 
 	/**
-	 * 回写通知业务状态（对齐 ecology updateBizState）：把同业务引用的历史通知
+	 * 回写通知业务状态（按updateBizState）：把同业务引用的历史通知
 	 * 批量标记目标状态，幂等可重复调用
 	 *
 	 * @param dto 回写参数（tenantId/bizRefType/bizRefId/bizState 必传）

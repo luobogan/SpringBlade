@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 公文字典服务（秘密等级/紧急程度/种类/主题分类/机构代字）。
  *
- * <p>对齐泛微 E9 公文规范基础数据；把原先硬编码于 {@code Gbt9704DocType} 的 15 文种、
+ * <p>按公文规范基础数据；把原先硬编码于 {@code Gbt9704DocType} 的 15 文种、
  * 以及仅靠表单字段自由录入的秘密等级/紧急程度/主题分类，统一为可维护、可seed 的字典。</p>
  */
 public interface IWfOdocDictService {

@@ -21,7 +21,7 @@ import org.springblade.system.entity.UserCompleteStatus;
 import java.util.Map;
 
 /**
- * 用户信息完善度服务类（P3-3，对齐 ecology HrmInfoStatus）
+ * 用户信息完善度服务类（P3-3，按HrmInfoStatus）
  *
  * @author Chill
  */

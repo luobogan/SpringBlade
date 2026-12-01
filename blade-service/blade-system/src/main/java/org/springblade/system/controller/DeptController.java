@@ -86,7 +86,7 @@ public class DeptController extends BladeController {
 	}
 
 	/**
-	 * 带数据权限的部门树（对齐 ecology DepartmentBrowser3 rightLevel）
+	 * 带数据权限的部门树（按DepartmentBrowser3 rightLevel）
 	 * 超管返回全量；非超管仅返回当前用户可见部门子树，供用户创建/编辑表单的部门选择器裁剪。
 	 */
 	@GetMapping("/tree-scope")
@@ -116,7 +116,7 @@ public class DeptController extends BladeController {
 	}
 
 	/**
-	 * 封存组织（对齐 ecology canceled：前置校验「无在职人员、无未封存子组织」，可解封）
+	 * 封存组织（按canceled：前置校验「无在职人员、无未封存子组织」，可解封）
 	 */
 	@PostMapping("/cancel")
 	@Operation(summary = "封存组织", description = "传入ids")

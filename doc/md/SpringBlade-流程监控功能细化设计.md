@@ -1,15 +1,15 @@
 # SpringBlade「流程监控」功能细化设计
 
 > 版本：v1.0（细化版）｜生成日期：2026-10-22
-> 背景：基于「泛微 E9 流程监控实现分析」+「SpringBlade 工作流现状盘点（已核实代码）」落地。
-> 约束：① 使用新版 ant-design-pro 前端；② **不迁移 E9 监控配置数据**（权限模型从零设计）；③ 尽量复用既有能力。
+> 背景：基于「既有规范 流程监控实现分析」+「SpringBlade 工作流现状盘点（已核实代码）」落地。
+> 约束：① 使用新版 ant-design-pro 前端；② **不迁移 既有规范 监控配置数据**（权限模型从零设计）；③ 尽量复用既有能力。
 
 ---
 
 ## 0. 背景与现状（已核实）
 
-### 0.1 参考：E9 流程监控实现
-- 后端：`weaver/workflow/monitor/Monitor.java`（78KB）、`com/engine/workflow/web/RequestMonitorListAction.java`；权限三表 `workflow_monitor_info`(监控对象+数据范围) / `workflow_monitor_detail`(逐流程细粒度权限位) / `WORKFLOW_MONITOR_DT_WFID`(预计算速查表)；管理员须显式配置总部范围才看全部。
+### 0.1 参考：既有规范 流程监控实现
+- 后端：`既有规范/workflow/monitor/Monitor.java`（78KB）、`com/engine/workflow/web/RequestMonitorListAction.java`；权限三表 `workflow_monitor_info`(监控对象+数据范围) / `workflow_monitor_detail`(逐流程细粒度权限位) / `WORKFLOW_MONITOR_DT_WFID`(预计算速查表)；管理员须显式配置总部范围才看全部。
 - 前端：旧 JSP `WorkflowMonitorList.jsp`（SQL 分页）+ 新 SPA `src4js/pc4mobx/workflow/stores/monitor*.js`（统一调 `/api/workflow/monitor/*`）。
 - 动作：删除 / 强制归档 / 暂停 / 启用 / 撤销 / 强制收回 / 流程干预；转发/督办/流转图复用通用请求页。
 
@@ -32,12 +32,12 @@
 4. **批量监管动作**：批量暂停 / 恢复 / 归档 / 删除（二次确认）。
 5. **异常/超时监控**（SB 独有）：超时(`wf_task.dueTime`)、L3 自检异常(`businessRowReady/requestIdBound/engineDeploymentMatched`)、引擎对账差异(`/monitor/ledger-shadow`)。
 
-### 1.2 明确「不做」（区别于 E9）
-- **不迁移** E9 的 `workflow_monitor_info/detail` + 预计算 `DT_WFID` 三表。
-- **不做** E9 式「按分部/部门委托授权给任意经理看本部门流程」的精细化模型（SB 监控定位为**运维级全租户可见**）。
+### 1.2 明确「不做」（区别于 既有规范）
+- **不迁移** 既有规范 的 `workflow_monitor_info/detail` + 预计算 `DT_WFID` 三表。
+- **不做** 既有规范 式「按分部/部门委托授权给任意经理看本部门流程」的精细化模型（SB 监控定位为**运维级全租户可见**）。
 
 ### 1.3 可选增强（未来）
-- 部门级委托监控：新增 `wf_monitor_scope`(def_id + 组织范围) 配置表 + 配置页，届时按 E9 思路做数据范围与预计算表。
+- 部门级委托监控：新增 `wf_monitor_scope`(def_id + 组织范围) 配置表 + 配置页，届时按 既有规范 思路做数据范围与预计算表。
 
 ---
 
@@ -49,7 +49,7 @@
 | 菜单权限码 | 新增 `workflow_monitor`（前端 `usePageButtons('workflow_monitor')` 守门，按钮用 `PermissionButton`）。 |
 | 记录级兜底 | `canVisible()`（发起人/参与人/管理员）+ `requireStarterOrAdmin()` 已存在；监管动作调用前仍走记录级校验，避免越权。 |
 | 数据范围 | 实体继承 `TenantEntity`，`tenant_id` 自动过滤；监控看**全租户**（不按分部/部门切）。 |
-| 独立监控员角色 | **不做**（与流程管理员合并，避免 E9 的过度精细化）。 |
+| 独立监控员角色 | **不做**（与流程管理员合并，避免 既有规范 的过度精细化）。 |
 
 ---
 
@@ -75,7 +75,7 @@
 - 条件：`status = 0(TODO)` 且 `dueTime IS NOT NULL` 且 `dueTime < now()` 且实例仍运行(`wf_instance.status=0`)。
 - 列表 `overdue=true` 过滤时，对 `wf_instance` 做 `EXISTS (SELECT 1 FROM wf_task ...)` 子查。
 
-### 3.3 异常维度（SB 独有，E9 无）
+### 3.3 异常维度（SB 独有，既有规范 无）
 - `businessRowReady = 0`：业务表无对应行（流程能跑但查不到单据）。
 - `requestIdBound = 0`：业务行 `request_id` 未回填（流程↔单据未闭环）。
 - `engineDeploymentMatched = 0`：引擎 latest 部署被测试/手工部署顶替（灰度漂移）。
@@ -121,10 +121,10 @@ GET  /monitor/instances
 
 ### 4.4 监管动作（细化：逐动作语义 + 引擎操作 + 状态流转）
 
-| 动作 | E9 语义 | SB 落地 | 端点 | 实现要点 |
+| 动作 | 既有规范 语义 | SB 落地 | 端点 | 实现要点 |
 |---|---|---|---|---|
 | **强制收回** | 退回发起人重填（保留业务数据） | **新增** `forceRecall` | `POST /monitor/instances/{id}/force-recall` | 与现有 `withdraw`(→CANCELED 撤销) **区分**：收回不删业务数据，把实例重置回 `DRAFT` 态（或退到首节点）让发起人重办；引擎侧 `suspendProcessInstanceById` + 标记；写 `wf_approval_log`(log_type=退回/收回)。 |
-| **强制归档(办结)** | 强制结束为「通过/归档」 | **新增** `forceArchive` | `POST /monitor/instances/{id}/force-archive` | 置 `wf_instance.status=APPROVED(1)`、`endTime=now`；引擎 `runtimeService.deleteProcessInstance(id,"强制归档")`；写 `wf_approval_log`(办结)。注意与 BPMN `archiveEnd` 终态语义对齐。 |
+| **强制归档(办结)** | 强制结束为「通过/归档」 | **新增** `forceArchive` | `POST /monitor/instances/{id}/force-archive` | 置 `wf_instance.status=APPROVED(1)`、`endTime=now`；引擎 `runtimeService.deleteProcessInstance(id,"强制归档")`；写 `wf_approval_log`(办结)。注意与 BPMN `archiveEnd` 终态语义按。 |
 | 暂停 | 挂起 | 复用 `stop` | `POST /instance/{id}/stop` | `runtimeService.suspendProcessInstanceById` → `SUSPENDED(4)`。 |
 | 恢复 | 取消挂起 | 复用 `resume` | `POST /instance/{id}/resume` | `activateProcessInstanceById` → `RUNNING(0)`。 |
 | 终止/撤销 | 作废 | 复用 `cancel` | `POST /instance/{id}/cancel` | `terminate` → `CANCELED(3)`（`requireStarterOrAdmin` 已含 admin）。 |
@@ -204,9 +204,9 @@ batchDeleteInstances: (ids) => request(`${WORKFLOW}/monitor/instances/batch-dele
 
 ---
 
-## 7. 与 E9 实现的关键差异
+## 7. 与 既有规范 实现的关键差异
 
-| 维度 | 泛微 E9 | SpringBlade 方案 |
+| 维度 | 既有规范 | SpringBlade 方案 |
 |---|---|---|
 | 权限粒度 | 任意经理按分部/部门授权看流程（三表 + 预计算速查） | 运维级：流程管理员/超管看全租户；MVP 不引入委托授权 |
 | 列表数据源 | `workflow_requestbase` + 预计算速查表 join | 直查 `wf_instance`（全字段），不碰 `act_*` |
@@ -278,7 +278,7 @@ batchDeleteInstances: (ids) => request(`${WORKFLOW}/monitor/instances/batch-dele
 - **推论**：`forceArchive/forceRecall/forceDelete` 绝不能「手写 status + 调 deleteProcessInstance」，否则与投影器竞态。必须走 `writeHelper.terminate` 通道。
 
 ### 11.2 forceArchive（强制归档/办结）—— 几乎零新代码
-直接调 `writeHelper.terminate(inst, WfInstance.STATUS_APPROVED, opinion, "强制归档")`。intent=1 投影器已支持 → 置 APPROVED(1)+endTime+关待办，与 E9 `WfForceOver.doForceOver` 等价。**修正 §4.4 原「手动 set APPROVED」写法。**
+直接调 `writeHelper.terminate(inst, WfInstance.STATUS_APPROVED, opinion, "强制归档")`。intent=1 投影器已支持 → 置 APPROVED(1)+endTime+关待办，与 既有规范 `WfForceOver.doForceOver` 等价。**修正 §4.4 原「手动 set APPROVED」写法。**
 
 ### 11.3 forceRecall（强制收回）—— 两种语义，必须二选一
 - **方案 A（同实例回退首节点，理想但高风险）**：Flowable `ProcessInstanceModificationBuilder` 取消当前活动并 `startBeforeActivity(firstNode)`，**保留同一实例ID**。风险：全代码库零使用此 API；依赖「首节点是发起人可编辑 userTask」建模约定；并行/网关节点 token 移动复杂。→ 未来增强。
@@ -292,7 +292,7 @@ batchDeleteInstances: (ids) => request(`${WORKFLOW}/monitor/instances/batch-dele
 - 到期时间由 `resolveDueTime(defId, nodeKey, task, inst)` 在**任务创建时**写入 `wf_task.dueTime`（仅节点配了时限才非空）。
 - 过滤：`EXISTS (SELECT 1 FROM wf_task WHERE inst_id=? AND status=0(TODO) AND due_time<NOW())` 且 `wf_instance.status=0`。仅统计 TODO(0)，不含 COADJUTANT(7)/CIRCULATE(8)/READ(11)。
 
-### 11.6 L3 自检异常（SB 独有，E9 无）
+### 11.6 L3 自检异常（SB 独有，既有规范 无）
 三列 `businessRowReady/requestIdBound/engineDeploymentMatched`：`=1` 正常、`=0` 异常、**`NULL`=存量未自检不算异常**（过滤务必用 `=0` 而非 `IS NULL`）。
 
 ### 11.7 ledger-shadow 是系统级健康指标，非逐实例异常
@@ -307,8 +307,8 @@ batchDeleteInstances: (ids) => request(`${WORKFLOW}/monitor/instances/batch-dele
 ### 11.10 前端只读复用
 `InstanceFlow` 传 `mode='monitor'` → 隐藏提交/同意/退回，仅渲染 表单预览 + `FlowDiagram` + 流转记录 `Timeline`；数据用已有 `getLogs/getInstanceProgress/getBpmn`，详情零新增接口。监管动作按钮放抽屉底部调 monitor 端点。
 
-### 11.11 与 E9 差异补充
-E9 强制收回含**资产解冻**(`CptWfUtil`)；SB 无资产模块 → 无需。E9 管理员监控权须显式配"总部范围"；SB 的 `workflow` 角色天然看全租户（但缺"部门经理只看本部门"细粒度，要则回到 §1.3 `wf_monitor_scope`）。E9 force archive 用 `WfForceOver`；SB 用 `terminate(intent=APPROVED)` 语义等价、实现更轻。
+### 11.11 与 既有规范 差异补充
+既有规范 强制收回含**资产解冻**(`CptWfUtil`)；SB 无资产模块 → 无需。既有规范 管理员监控权须显式配"总部范围"；SB 的 `workflow` 角色天然看全租户（但缺"部门经理只看本部门"细粒度，要则回到 §1.3 `wf_monitor_scope`）。既有规范 force archive 用 `WfForceOver`；SB 用 `terminate(intent=APPROVED)` 语义等价、实现更轻。
 
 ---
 
@@ -338,7 +338,7 @@ E9 强制收回含**资产解冻**(`CptWfUtil`)；SB 无资产模块 → 无需�
 ## 13. 引擎可行性：Flowable 能否支撑监控（已核实）
 
 ### 13.1 直接结论
-**能。** Flowable（及任何 BPM 引擎）天然是流程监控的底座；E9 也是在自己的引擎上盖 `workflow_requestbase` 镜像，SpringBlade 的 `wf_instance`/`wf_task` 镜像同理。问题不在引擎能否，而在 SpringBlade 这层是否暴露——而镜像表、`stop/resume/forward/urge`、方案C 事件反写已就位，只缺 monitor 列表端点与 `forceArchive/forceDelete/batch`。
+**能。** Flowable（及任何 BPM 引擎）天然是流程监控的底座；既有规范 也是在自己的引擎上盖 `workflow_requestbase` 镜像，SpringBlade 的 `wf_instance`/`wf_task` 镜像同理。问题不在引擎能否，而在 SpringBlade 这层是否暴露——而镜像表、`stop/resume/forward/urge`、方案C 事件反写已就位，只缺 monitor 列表端点与 `forceArchive/forceDelete/batch`。
 
 ### 13.2 关键前提已核实通过：历史级别 = audit
 `FlowableConfig:129-132` 显式 `configuration.setHistory("audit")`（注释强调手动装配必须代码声明、yml 不生效）。→ `ACT_HI_PROCINST`/`ACT_HI_TASKINST`/`ACT_HI_COMMENT` 都会落库，**已结束/已归档实例可查**。注意非 `full`（变量级历史关），但表单快照 SB 自己存（`snapshot/{nodeKey}`），不依赖 `ACT_HI_VARINST`，无缺口。若历史级别是 `none` 则监控看不到历史实例——本项目已排除此风险。

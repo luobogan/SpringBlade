@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 自定义字段值（对应 E9 cus_fielddata）：加密字段存密文（isEncrypted=1）。
+ * 自定义字段值（对应 既有规范 cus_fielddata）：加密字段存密文（isEncrypted=1）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

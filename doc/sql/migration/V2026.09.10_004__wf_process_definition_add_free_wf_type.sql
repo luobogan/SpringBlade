@@ -11,7 +11,7 @@
 --   ALTER TABLE `wf_process_definition` DROP COLUMN `free_wf_type`;
 --
 -- 背景
---   对齐 ecology「添加路径」基本设置：启用自由流程（is_free=1）后，需选择
+--   按「添加路径」基本设置：启用自由流程（is_free=1）后，需选择
 --   「自由流程类型（简易/高级）」newFreeWfType。本列对应此字段。
 --   实体 WfProcessDefinition 已同步增加 freeWfType（前端 condition 驱动表单按
 --   visibleWhen(isFree==true) 条件显示该下拉）。
@@ -34,7 +34,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `wf_process_definition`
          ADD COLUMN `free_wf_type` TINYINT NULL DEFAULT 1
-         COMMENT ''自由流程类型：1简易 2高级（对齐 ecology newFreeWfType）''
+         COMMENT ''自由流程类型：1简易 2高级（按newFreeWfType）''
          AFTER `is_free`',
     'SELECT ''SKIP: wf_process_definition.free_wf_type already exists'' AS migration_info'
 );

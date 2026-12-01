@@ -6,7 +6,7 @@ import org.springblade.portal.entity.PortalMenuStyle;
 import java.util.List;
 
 /**
- * 菜单样式库服务（对标泛微 menustylelib §14.2 E，hpMenuStyle menuh/menuv）
+ * 菜单样式库服务（对标既有规范 menustylelib §14.2 E，hpMenuStyle menuh/menuv）
  */
 public interface IPortalMenuStyleService {
 

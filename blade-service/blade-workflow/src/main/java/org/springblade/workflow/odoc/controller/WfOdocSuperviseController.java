@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 公文督办控制器（对应 E9 {@code OdocSuperviceAction}）。
+ * 公文督办控制器（对应 既有规范 {@code OdocSuperviceAction}）。
  *
  * <p>路径与 {@link WfOdocController} 同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。</p>
  */

@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
 /**
  * 表单权限服务实现
  *
- * <p>对应 ecology 的 ModeRightService（79KB核心权限服务）。</p>
+ * <p>对应 既有规范 的 ModeRightService（79KB核心权限服务）。</p>
  *
  * <p><b>字段权限源优先级链</b>（渲染端必须遵守，详见
  * {@code springBlade/doc/md/字段权限优先级链.md}）：</p>
@@ -92,7 +92,7 @@ public class FormRightServiceImpl implements IFormRightService {
      * 维护档严格模式（默认 false，保持兼容）。
      *
      * <p>false：查看全量即可编辑全量（既有语义）；
-     * true：查看全量后还需命中「维护」档(type=2)规则才可编辑他人数据（E9 语义）。</p>
+     * true：查看全量后还需命中「维护」档(type=2)规则才可编辑他人数据（既有规范 语义）。</p>
      */
     @Value("${blade.formmode.maintain-scope.strict:false}")
     private boolean maintainScopeStrict;
@@ -702,7 +702,7 @@ public class FormRightServiceImpl implements IFormRightService {
     /**
      * 按物理表名反查模块ID（跨 ID 体系兜底）。
      *
-     * <p>场景：{@code modeinfo.billid} 存的是 ecology 迁移的小 billid（如 {@code 5}），
+     * <p>场景：{@code modeinfo.billid} 存的是 既有规范 迁移的小 billid（如 {@code 5}），
      * 而表单列表中的 {@code workflow_bill.id} 是雪花ID（如 {@code 2064530495200337922}），
      * 二者指向<b>同一张物理表</b>（如 {@code formtable_main_5}）。直连反查因此失败，
      * 需经「表单 → 表名 → 同表其它 bill 记录 → 模块」兜底。仍查不到则返回 null，
@@ -844,7 +844,7 @@ public class FormRightServiceImpl implements IFormRightService {
             Integer rv = fieldRight.get(fid);
             boolean visible = rv != null && rv >= 1;
             boolean editable = rv != null && rv >= 2;
-            // 按字段归属派生作用域：主表 main / 明细表 dt{idx}，与审批态 scope 回退链对齐
+            // 按字段归属派生作用域：主表 main / 明细表 dt{idx}，与审批态 scope 回退链按
             result.add(new FieldPermVO(scopeOfField(def), def.getFieldname(), visible, editable, null));
         });
         return result;
@@ -1194,7 +1194,7 @@ public class FormRightServiceImpl implements IFormRightService {
             return true;
         }
         // 严格模式：查看全量 ≠ 可维护全量，还需命中「维护」档(type=2)规则，
-        // 对齐 E9「查看全量但只能维护本人」语义；未配维护档时只能改本人数据。
+        // 按「查看全量但只能维护本人」语义；未配维护档时只能改本人数据。
         BladeUser user = AuthUtil.getUser();
         if (subjectResolver.isAdmin(user)) {
             return true;
@@ -1306,7 +1306,7 @@ public class FormRightServiceImpl implements IFormRightService {
      * 批量查询字段ID → 字段定义；异常时返回空 Map（调用方跳过该字段）。
      *
      * <p>返回实体而非仅字段名，供调用方按 ismain/detailtable 派生字段权限 scope
-     * （main / dt{idx}），与 workflow 侧 FieldPermVO 的作用域语义对齐。</p>
+     * （main / dt{idx}），与 workflow 侧 FieldPermVO 的作用域语义按。</p>
      */
     /**
      * 加载某模块对应表单的全部字段 ID（用于「已配置字段授权但未命中」时补全 hidden VO）。

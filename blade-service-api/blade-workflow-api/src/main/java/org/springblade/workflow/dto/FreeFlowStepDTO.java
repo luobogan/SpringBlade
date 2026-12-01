@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 自由流程「流转设定」中的单个步骤行。
  *
- * <p>对齐 ecology {@code FreeWorkflowSet.jsp} 的四列：顺序 / 节点名 / 会签类型 / 操作者。
+ * <p>按{@code 外部系统同类自由流程设置界面} 的四列：顺序 / 节点名 / 会签类型 / 操作者。
  * {@code boundNodeKey} 由服务端绑定到预置池静态 activityId，前端不传（防伪造）。</p>
  */
 @Data

@@ -1,6 +1,6 @@
 package org.springblade.formmode.constant;
 
-import org.springblade.formmode.utils.E9FieldTypeMapper;
+import org.springblade.formmode.utils.LegacyFieldTypeMapper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -143,18 +143,18 @@ public final class FieldTypeMeta {
 		m.put("type", type);
 		m.put("name", name);
 		m.put("dbType", getDbType(htmlType, type, null));
-		E9FieldTypeMapper.E9Type nativeType = E9FieldTypeMapper.toE9(
-			htmlType, type, htmlType == E9FieldTypeMapper.HTML_BROWSER ? type : null);
-		m.put("e9HtmlType", nativeType.e9HtmlType);
-		m.put("e9FieldType", nativeType.e9FieldType);
+		LegacyFieldTypeMapper.LegacyType nativeType = LegacyFieldTypeMapper.toLegacy(
+			htmlType, type, htmlType == LegacyFieldTypeMapper.HTML_BROWSER ? type : null);
+		m.put("legacyHtmlType", nativeType.legacyHtmlType);
+		m.put("legacyFieldType", nativeType.legacyFieldType);
 		return m;
 	}
 
 	/** 根据字段类型与子类型推导数据库类型名称。 */
 	public static String getDbType(Integer htmlType, Integer type, Integer browType) {
-		int ht = htmlType == null ? E9FieldTypeMapper.HTML_TEXT : htmlType;
+		int ht = htmlType == null ? LegacyFieldTypeMapper.HTML_TEXT : htmlType;
 		int t = type == null ? 1 : type;
-		if (ht == E9FieldTypeMapper.HTML_BROWSER && browType != null && browType > 0) {
+		if (ht == LegacyFieldTypeMapper.HTML_BROWSER && browType != null && browType > 0) {
 			t = browType;
 		}
 		return dbType(ht, t);

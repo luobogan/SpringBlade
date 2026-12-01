@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 门户协同区服务（对标泛微 synergy §15.7 C2；知识型延后，本期实现 workflow/form/node）。
+ * 门户协同区服务（对标既有规范 synergy §15.7 C2；知识型延后，本期实现 workflow/form/node）。
  * <p>深度对接 blade-workflow：绑定流程定义/节点/表单字段经其 Feign 端点拉取真实选项。</p>
  */
 public interface IPortalSynergyAreaService {

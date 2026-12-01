@@ -78,6 +78,6 @@ public class ScopeField extends BaseEntity {
 	@Schema(description = "列宽")
 	private Integer width;
 
-	@Schema(description = "对齐方式")
+	@Schema(description = "按方式")
 	private String align;
 }

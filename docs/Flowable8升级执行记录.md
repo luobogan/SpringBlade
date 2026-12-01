@@ -160,10 +160,10 @@ mvn -pl blade-service/blade-workflow -am test -B "-Dmaven.repo.local=E:\project\
 > 即：8.1.0-SNAPSHOT 把 `FlowableVersions.CURRENT_VERSION` 提到 **8.1.0.1** 属**前瞻性标记**，
 > 当前尚未伴随 BPMN 引擎的结构变更。
 
-### 5.2.4 已执行：把版本标记对齐到 8.1.0.1
+### 5.2.4 已执行：把版本标记按到 8.1.0.1
 
 虽然 `databaseSchemaUpdate=none` 会**跳过版本校验**（见下），但为防后续有人改成 `false`（会走 `schemaCheckVersion()`），
-已把版本标记对齐：
+已把版本标记按：
 
 ```sql
 UPDATE ACT_GE_PROPERTY SET VALUE_='8.1.0.1' WHERE NAME_ LIKE '%schema.version';

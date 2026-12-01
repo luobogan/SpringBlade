@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 快捷搜索使用限制实体
  * 对应表：blade_portal_quick_search_share
- * 对标泛微 E-cology：commonshareinfo（module='qs'，§14.2 H/§14.3）
+ * 对标既有规范：commonshareinfo（module='qs'，§14.2 H/§14.3）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

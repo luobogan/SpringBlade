@@ -16,7 +16,7 @@ import java.time.Duration;
 /**
  * 缓存配置
  *
- * 替换 ecology 的 ModeCacheManager 本地缓存
+ * 替换 既有规范 的 ModeCacheManager 本地缓存
  */
 @Configuration
 @EnableCaching

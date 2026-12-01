@@ -6,7 +6,7 @@
 --   但下列「指向模块/表单」的外键列是 int，导致：
 --     1) 自建模块：modeinfo.id 是 19 位雪花 → 存不进 moderightinfo.modeid /
 --        modefieldauthorize.modeid → 模块权限 / 字段权限对自建模块完全失效；
---     2) ecology 迁移表单：workflow_bill.id 是 19 位雪花 → 存不进 modeinfo.billid
+--     2) 既有规范 迁移表单：workflow_bill.id 是 19 位雪花 → 存不进 modeinfo.billid
 --        → 「按表单反查模块」（resolveModeIdByFormId）对迁移表单永远查不到；
 --     3) 代码侧只能「超 int 范围即跳过校验并告警」（降级），权限/唯一性形同虚设。
 --

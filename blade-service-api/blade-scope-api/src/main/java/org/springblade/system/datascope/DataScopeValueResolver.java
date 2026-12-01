@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  * 自定义值域解析失败即 fail-open（越权）、部门子孙匹配漏掉直属子部门。
  * 本类把语义收敛到<b>唯一一处</b>，供所有动态 SQL 链路复用。</p>
  *
- * <p><b>与上游逐条对齐</b>（依据 blade-starter-datascope 5.0.2 反编译结果）：</p>
+ * <p><b>与上游逐条按</b>（依据 blade-starter-datascope 5.0.2 反编译结果）：</p>
  * <ul>
  *   <li>1 全部 / 管理员角色 → 不过滤（上游直接 return null）</li>
  *   <li>2 本人 → 当前用户 id</li>

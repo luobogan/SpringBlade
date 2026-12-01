@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 节点「自定义操作」控制器（对齐泛微节点信息「自定义操作」）。
+ * 节点「自定义操作」控制器（按节点信息「自定义操作」）。
  *
  * <p>按钮 + 动作明细（URL / 流程操作 / 接口）+ 权限矩阵；以及「按操作类型默认签字意见」。</p>
  */

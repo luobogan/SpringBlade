@@ -9,7 +9,7 @@
 -- 回滚      : DROP TABLE wf_odoc_setting;
 --
 -- 背景
---   对齐 E9 应用设置-通用设置里 odoc 专属开关（避免与 blade 菜单/权限重复）：
+--   按应用设置-通用设置里 odoc 专属开关（避免与 blade 菜单/权限重复）：
 --   is_open_ofd 是否开放 OFD 版式（前端据此显隐 OFD 选项）；default_* 为新建流程
 --   建文设置的默认值（版式格式/强制套红/必须签章）。后端 /odoc/setting 读写，前端消费。
 

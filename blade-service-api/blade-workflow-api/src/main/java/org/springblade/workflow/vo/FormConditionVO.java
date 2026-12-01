@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 表单条件（condition）描述。
  *
- * <p>后端下发表单字段清单，前端据此动态渲染；对齐 ecology 的 conditioninfo 结构。</p>
+ * <p>后端下发表单字段清单，前端据此动态渲染；按的 conditioninfo 结构。</p>
  */
 @Data
 @Schema(description = "表单条件描述（condition 驱动）")

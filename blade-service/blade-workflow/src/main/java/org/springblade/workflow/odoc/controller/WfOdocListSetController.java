@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 公文列表列设置控制器（对应 E9 OdocCustomListSet）。
+ * 公文列表列设置控制器（对应 既有规范 OdocCustomListSet）。
  *
  * <p>路径与其它 odoc 控制器同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。</p>
  */

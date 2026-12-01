@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 门户配置项服务实现（对标泛微 portalconfig §16.6 + PortalConfigUtil）
+ * 门户配置项服务实现（对标既有规范 portalconfig §16.6 + PortalConfigUtil）
  * <p>进程内缓存：ConcurrentHashMap + TTL（默认 60s）；set 后立即 refresh。
  * 对标 StaticObj 进程内缓存思路，不引第三方缓存库。</p>
  */

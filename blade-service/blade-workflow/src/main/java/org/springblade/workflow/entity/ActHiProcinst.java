@@ -132,7 +132,7 @@ public class ActHiProcinst implements Serializable {
     @TableField("END_TIME_")
     private Date endTime;
 
-    /** 业务终态字符串 → 状态码（对齐 WfInstance 语义） */
+    /** 业务终态字符串 → 状态码（按 WfInstance 语义） */
     public static Integer statusCode(String businessStatus) {
         if (businessStatus == null) {
             return STATUS_RUNNING;

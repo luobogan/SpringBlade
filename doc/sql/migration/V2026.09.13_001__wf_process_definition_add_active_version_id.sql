@@ -10,7 +10,7 @@
 -- 回滚脚本  : ALTER TABLE `wf_process_definition` DROP COLUMN `active_version_id`;
 --
 -- 背景（流程版本控制）
---   参考 ecology workflow_base.activeVersionID 的版本组模型：
+--   参考 既有规范 workflow_base.activeVersionID 的版本组模型：
 --   同一流程的多个版本（v1/v2/v3…，同 proc_key、version 递增）各自一行记录，
 --   组内每行的 active_version_id 都指向「当前激活版本」的 defId；
 --   版本切换/激活 = 改锚点；新发起实例始终使用激活版本，在途实例由

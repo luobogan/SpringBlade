@@ -52,7 +52,7 @@ WHERE t.is_deleted = 0
         WHEN 6 THEN 'AUTO_SUBMIT' WHEN 7 THEN 'COADJUTANT'
         WHEN 8 THEN 'CIRCULATE' WHEN 11 THEN 'READ' ELSE '?' END;
 
--- ---------- 修正：把 ACT 侧子状态对齐 wf_task.status ----------
+-- ---------- 修正：把 ACT 侧子状态按 wf_task.status ----------
 UPDATE ACT_HI_TASKINST h
 JOIN wf_task t ON h.ID_ = t.engine_task_id
 SET h.BUSINESS_STATUS_ = CASE t.status

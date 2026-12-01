@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 流程实例进度图（四色，纯 ACT_HI）视图。
  *
- * <p>对齐前端「ACT_HI 四色节点落到 BPMN/SIMPLE 双 Viewer」方案：后端只读 Flowable 历史表
+ * <p>按前端「ACT_HI 四色节点落到 BPMN/SIMPLE 双 Viewer」方案：后端只读 Flowable 历史表
  * （{@code ACT_HI_ACTINST} / {@code ACT_HI_TASKINST} / {@code ACT_HI_PROCINST}），一次返回
  * 实例绑定的 BPMN 与四个 activityId 集合 + 实例状态。<b>前端只 addMarker，不自行猜测</b>。</p>
  *

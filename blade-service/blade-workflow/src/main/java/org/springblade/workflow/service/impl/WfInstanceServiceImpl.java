@@ -184,7 +184,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     /**
      * 会签/或签/依次下沉引擎多实例总开关（与 WfTaskServiceImpl / WfDefinitionServiceImpl 同源）。
      * 默认 false。开启后：部署期已注入多实例；本类 advance 须按「每条引擎任务=一人」生成 wf_task，
-     * 并关闭被引擎完成条件取消的兄弟待办（对齐 WfTaskServiceImpl#doApprove 运行时会签门禁）。
+     * 并关闭被引擎完成条件取消的兄弟待办（按 WfTaskServiceImpl#doApprove 运行时会签门禁）。
      */
     @Value("${blade.workflow.engine-multi-instance.enabled:false}")
     private boolean multiInstanceEnabled;
@@ -437,7 +437,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             bizKey = draft.getBizKey();
             inst = draft;
         } else {
-            // 业务数据ID 语义 = 业务表 formtable_main_N 的行 id（对齐 ecology：流程与单据可互相反查）。
+            // 业务数据ID 语义 = 业务表 formtable_main_N 的行 id（按：流程与单据可互相反查）。
             // 由「单据」发起的调用方会显式传入；「表单直发」（发起流程页）则现场建一条业务数据行。
             // 注意 wf_instance.data_id 为 NOT NULL 且无默认值、uk_biz_key(formId:dataId) 唯一，
             // 故必须有真实行或唯一占位，否则 insert 直接失败/第二次发起撞唯一键。
@@ -1002,7 +1002,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 instId, formId, dataId, e);
         }
 
-        // ③ 按资源类型收集 ID（E9 数据格式：id 逗号串；多选字段本身也是逗号串）
+        // ③ 按资源类型收集 ID（既有规范 数据格式：id 逗号串；多选字段本身也是逗号串）
         Map<Integer, LinkedHashSet<String>> byType = new LinkedHashMap<>();
         for (FieldDefinitionDTO f : fields) {
             Integer rt = resourceTypeOf(f);
@@ -1048,7 +1048,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     /**
      * 判定字段是否为「资源类字段」：1=相关流程 2=相关文档 3=相关附件；非资源字段返回 null。
      *
-     * <p>浏览按钮类型（{@code browtype}，ecology 35+ 编号空间）优先；其次按
+     * <p>浏览按钮类型（{@code browtype}，既有规范 35+ 编号空间）优先；其次按
      * {@code fieldhtmltype=3 且 fieldtype} 判定；附件上传字段为 {@code fieldhtmltype=5}。</p>
      */
     private Integer resourceTypeOf(FieldDefinitionDTO f) {
@@ -1304,7 +1304,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             Set<Long> handlerIds = new LinkedHashSet<>();
             List<String> archiveNames = new ArrayList<>();
 
-            // ① 会签/依次节点：接收人＝本节点「还没签的人」（对齐 ecology：会签逐人审批时，
+            // ① 会签/依次节点：接收人＝本节点「还没签的人」（按：会签逐人审批时，
             //    每条通过记录的接收人是本节点其余待签人，而非下一个节点的人）；
             //    本节点全部签完（无可签人）才回落到 ② 的「下一个节点办理人」。
             boolean selfPending = false;
@@ -2269,7 +2269,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     /**
      * 强制归档(强制办结)：复用 {@code terminate}(intent=APPROVED)，由引擎事件反写终态并关闭残留待办，保留历史。
      *
-     * <p><b>归档管理策略（流程级，对标 E9 {@code workflow_base.isoverrb/isoveriv}）</b>：
+     * <p><b>归档管理策略（流程级，对标 既有规范 {@code workflow_base.isoverrb/isoveriv}）</b>：
      * 仅当该流程<b>显式配置</b>了归档策略时才按配置裁决（未配置 = 保持既有行为，避免误伤存量流程）：
      * 「允许强制归档」关闭 → 拒绝；当前节点不在「可归档节点范围」内 → 拒绝。</p>
      */
@@ -2418,7 +2418,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             && inst.getStatus() != WfInstance.STATUS_SUSPENDED) {
             throw new ServiceException("仅运行中或暂停中的实例可强制收回");
         }
-        // 撤回管理策略强校验（对标 E9 workflow_base.isoverrb）
+        // 撤回管理策略强校验（对标 既有规范 workflow_base.isoverrb）
         WfArchiveRecallPolicy policy = archivePolicy(inst.getDefId());
         if (archived) {
             // 新能力：必须显式开启「归档后允许强制收回」，否则拒绝
@@ -2503,7 +2503,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             processService.moveActivity(inst.getEngineInstId(), currentNodeKey, target, vars);
         }
         // ④ 按引擎当前活动任务同步 wf_task / 当前节点，为目标节点生成待办
-        //    REJECT 语义：收回链路的「流程异常处理」兜底不生效（对齐 ecology「退回忽略异常处理」）
+        //    REJECT 语义：收回链路的「流程异常处理」兜底不生效（按「退回忽略异常处理」）
         advance(instId, inst.getStarter() != null ? inst.getStarter() : admin, null, null, AdvanceSrc.REJECT);
         return true;
     }
@@ -2517,7 +2517,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * 已结束的流程实例无法 resume。故归档回退的唯一可行路径 =「新建运行态 + token 停在目标节点 +
      * 重定向 {@code engineInstId}」。</p>
      *
-     * <p><b>语义</b>：对齐 E9「解除归档后重新流转」——{@code wf_instance.id} 与 {@code bizKey} 保持不变
+     * <p><b>语义</b>：按「解除归档后重新流转」——{@code wf_instance.id} 与 {@code bizKey} 保持不变
      * （同一请求重新打开，审计链连续），仅引擎实例 ID 变化；旧运行态的 ACT_HI 行（APPROVED）保留作审计。
      * {@code WfInstanceActWriter} 按 engineInstId 写 {@code ACT_HI_PROCINST}，新旧行天然隔离、互不覆盖。</p>
      *
@@ -2939,7 +2939,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         WfArchiveRecallPolicy policy = archivePolicy(inst.getDefId());
         String currentNodeKey;
         if (archived) {
-            // 新能力：必须显式开启「归档后允许流程干预」（对标 E9 workflow_base.isoveriv），否则拒绝
+            // 新能力：必须显式开启「归档后允许流程干预」（对标 既有规范 workflow_base.isoveriv），否则拒绝
             if (!policy.isInterveneFromArchiveEnabled()) {
                 throw new ServiceException("该流程未开启「归档后允许流程干预」，无法回退已归档实例");
             }
@@ -3270,7 +3270,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             // 归档补一条流转意见：否则「流转意见」里只有各办理节点，看不到最终归档这一步。
             appendArchiveLog(inst, lastNodeKey);
             // 节点信息 → 运行时消费：归档后子流程触发（settings.subflow.trigger=afterArchive）
-            // 测试态：跳过附加操作/子流程副作用，避免污染真实业务数据（对齐 ecology istest）
+            // 测试态：跳过附加操作/子流程副作用，避免污染真实业务数据（按istest）
             if (inst.getIsTest() == null || inst.getIsTest() != 1) {
                 if (lastNodeKey != null && !lastNodeKey.isEmpty()) {
                     nodeActionExecutor.triggerSubflow(inst, loadNode(inst.getDefId(), lastNodeKey),
@@ -3297,7 +3297,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             // 离开旧节点 → 关闭其上残留的协办/征询待办（非阻塞，随节点推进一并清掉）
             if (oldNodeKey != null && !oldNodeKey.isEmpty()) {
                 closeCoadjutantTasks(instId, oldNodeKey);
-                // 出口级附加操作：离开 oldNode → 进入 nodeKey 时执行（对齐 E9 连线附加操作）
+                // 出口级附加操作：离开 oldNode → 进入 nodeKey 时执行（按连线附加操作）
                 nodeActionExecutor.executeLink(inst, inst.getDefId(), oldNodeKey, nodeKey, inst.getStarter());
             }
             // 新节点激活 → 执行「节点前附加操作」（受「流程异常处理」策略保护）
@@ -3583,7 +3583,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     /**
      * 「流程异常处理」兜底：当前节点解析不到操作者（且引擎也未给办理人）时，按节点配置把流程自动推进到别处。
      *
-     * <p>对齐 ecology {@code useExceptionHandle / exceptionHandleWay}：</p>
+     * <p>按{@code useExceptionHandle / exceptionHandleWay}：</p>
      * <ul>
      *   <li>way=1 自动流转至下一节点：按 {@code wf_node_link} 的首个下游节点跳转；</li>
      *   <li>way=2 提交至指定节点：跳到配置的 {@code exceptionHandle.targetNodeKey}；</li>
@@ -3598,7 +3598,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      */
     private boolean applyExceptionFallback(WfInstance inst, String nodeKey, AdvanceSrc src, Set<String> visited, Long currentOperator) {
         if (src.isReject()) {
-            // 退回链路：目标节点由退回逻辑决定，异常兜底不参与（对齐 ecology）
+            // 退回链路：目标节点由退回逻辑决定，异常兜底不参与（按）
             return false;
         }
         WfProcessNode node = loadNode(inst.getDefId(), nodeKey);
@@ -4213,7 +4213,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         view.setInstanceStatus(status);
 
         // BPMN：用实例实际使用的流程定义（defId → wf_definition.bpmn_xml，原始 XML），
-        // 即发起时的那一版，非 procKey 取最新（老单不串图，对齐文章）。
+        // 即发起时的那一版，非 procKey 取最新（老单不串图，按文章）。
         WfProcessDefinition def = (inst.getDefId() != null) ? defMapper.selectById(inst.getDefId()) : null;
         String bpmn = (def != null) ? def.getBpmnXml() : null;
         view.setBpmnXml(bpmn);

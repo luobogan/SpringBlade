@@ -24,7 +24,7 @@ import org.springblade.system.entity.PersonStatusFlowRecord;
 import java.util.List;
 
 /**
- * 人员状态流转服务类（P3，对齐 ecology hrm_state_proc_set + HrmResourceTryAction/FireAction）
+ * 人员状态流转服务类（P3，按hrm_state_proc_set + HrmResourceTryAction/FireAction）
  *
  * @author Chill
  */

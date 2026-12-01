@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 门户元素个性化设置入参
  *
- * <p>对标泛微 hpElementSettingDetail：元素定义（blade_portal_element）是全局的，
+ * <p>对标既有规范 hpElementSettingDetail：元素定义（blade_portal_element）是全局的，
  * 每个用户可覆盖显示条数 / 是否显示标题等。userId 取当前登录人，不接受入参传入
  * （防止越权改他人设置）。</p>
  */

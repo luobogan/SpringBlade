@@ -51,6 +51,6 @@ public interface WpsFileProvider {
 
 	void rename(String bizId, String name);
 
-	/** 文档级权限；key 对齐 WPS 协议 read/update/download/rename/history/copy/print/saveas/comment/user_id */
+	/** 文档级权限；key 按 WPS 协议 read/update/download/rename/history/copy/print/saveas/comment/user_id */
 	Map<String, Object> permission(String bizId, Map<String, String> userQuery);
 }

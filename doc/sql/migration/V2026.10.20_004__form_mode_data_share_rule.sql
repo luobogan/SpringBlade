@@ -5,10 +5,10 @@
 --   pageFormData / getFormDataById 对所有用户返回该模块的<b>全部数据</b>，
 --   存在越权读（看到他人/其他部门数据）。
 --
--- 本表对标 ecology 的 modedatasharerule，但做<b>精简够用子集</b>：
+-- 本表对标 既有规范 的 modedatasharerule，但做<b>精简够用子集</b>：
 --   把模块的「查看/维护」权限共享给 角色 / 部门 / 人员 / 岗位；
 --   命中共享规则的用户可见该模块<b>全部数据</b>；
---   未命中的用户默认<b>仅可见自己创建的</b>（creator 自阅，E9 默认行为）。
+--   未命中的用户默认<b>仅可见自己创建的</b>（creator 自阅，既有规范 默认行为）。
 --   矩阵 / 复杂条件表达式为后续增强（暂按「共享=看全部」处理）。
 --
 -- 解析引擎与读取路径接入见后端 ModeDataShareRuleServiceImpl / FormDataServiceImpl。

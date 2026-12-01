@@ -44,7 +44,7 @@ public interface IFormmodeClient {
      * （不依赖 modeinfo 模块），故对迁移过来的表单同样可用。</p>
      *
      * <p><b>路径约定</b>：Feign 经服务发现直连、不经网关，故使用资源路径，不带
-     * {@code /api/blade-formmode} 前缀（对齐 {@link #getFormLayout}）。</p>
+     * {@code /api/blade-formmode} 前缀（按 {@link #getFormLayout}）。</p>
      */
     @PostMapping("/form-data/save-by-form")
     R<Long> saveBusinessData(@RequestBody FormDataSaveDTO dto);
@@ -68,7 +68,7 @@ public interface IFormmodeClient {
      * 对应后端 {@code FormLayoutController#getByFormId}（资源路径 /form-layout/{formId}）。</p>
      *
      * <p><b>路径约定</b>：Feign 经服务发现直连服务、不经网关，故使用资源路径，
-     * <b>不带</b> {@code /api/blade-formmode} 前缀（对齐 IWorkflowClient）。</p>
+     * <b>不带</b> {@code /api/blade-formmode} 前缀（按 IWorkflowClient）。</p>
      *
      * @param formId     表单ID
      * @param layoutType 布局类型（0编辑/1显示/3监控/4打印；空=默认0）
@@ -127,7 +127,7 @@ public interface IFormmodeClient {
      * <p>与 {@link #getDetailData} 同口径：按模块维度（modeinfo.id）查询，
      * 返回空列表表示未配置字段授权（调用方按字段定义默认渲染，fail-open）。</p>
      *
-     * <p>VO 与 blade-workflow 侧的 {@code FieldPermVO} 字段完全对齐，
+     * <p>VO 与 blade-workflow 侧的 {@code FieldPermVO} 字段完全按，
      * 前端 {@code NodePermissionResolver} 可无差别消费两侧数据。</p>
      */
     @GetMapping("/right/field-perm/{modeId}")

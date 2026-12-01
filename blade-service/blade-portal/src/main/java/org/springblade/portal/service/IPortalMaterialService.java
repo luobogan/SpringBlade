@@ -6,7 +6,7 @@ import org.springblade.portal.entity.PortalMaterial;
 import java.util.List;
 
 /**
- * 素材库服务（对标泛微 materiallib §15.4 C2；文件走资源服务，本表记元数据）
+ * 素材库服务（对标既有规范 materiallib §15.4 C2；文件走资源服务，本表记元数据）
  */
 public interface IPortalMaterialService {
 

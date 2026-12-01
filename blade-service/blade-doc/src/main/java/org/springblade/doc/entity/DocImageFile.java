@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档 ↔ 文件关联（对应 E9 DocImageFile）：附件/正文文件及版本。
+ * 文档 ↔ 文件关联（对应 既有规范 DocImageFile）：附件/正文文件及版本。
  *
  * <p>docFileType：1正文图片 2附件 3Word 4Excel 5PPT 6WPS 7docx 8xlsx 9pptx 10et 11html视频。</p>
  */

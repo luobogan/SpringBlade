@@ -6,7 +6,7 @@ import org.springblade.portal.entity.PortalPlugin;
 import java.util.List;
 
 /**
- * 门户插件管理服务（对标泛微 pluginmanage §14.2 G）
+ * 门户插件管理服务（对标既有规范 pluginmanage §14.2 G）
  */
 public interface IPortalPluginService {
 

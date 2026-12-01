@@ -112,7 +112,7 @@ public interface IProcessService {
     void setProcessVariable(String engineInstId, String name, Object value);
 
     /**
-     * 引擎原生审批/流转意见（下沉迁移方案 §1.1 A 档 + E9 对比 §4.1）。
+     * 引擎原生审批/流转意见（下沉迁移方案 §1.1 A 档 + 既有规范 对比 §4.1）。
      *
      * <p>替代 / 并行补充 {@code wf_approval_log} 的重复存储：Flowable 落 {@code ACT_HI_COMMENT}。
      * 需 history level ≥ activity（本工程已在 FlowableConfig 显式设为 audit）。</p>
@@ -125,7 +125,7 @@ public interface IProcessService {
     void addComment(String taskId, String procInstId, String type, String message);
 
     /**
-     * 引擎原生身份关联（下沉迁移方案 §1.1 A 档 + E9 对比 §4.1）。
+     * 引擎原生身份关联（下沉迁移方案 §1.1 A 档 + 既有规范 对比 §4.1）。
      *
      * <p>用于抄送(cc)/传阅(circulate)：复用同一 engineTaskId 添加身份关联，
      * <b>不会产生新的可办任务行</b>（区别于 insertTask）。需 history level ≥ activity。
@@ -320,7 +320,7 @@ public interface IProcessService {
      * 挂起（暂停）指定<b>运行态</b>引擎流程实例：实例及其任务一并暂停，不能再流转。
      *
      * <p>用于「终止（暂停流程）」动作的引擎收尾，使引擎与 {@code wf_instance.status=已暂停}
-     * 对齐。尽力而为：实例缺失或已挂起时捕获 {@code FlowableException} 忽略。</p>
+     * 按。尽力而为：实例缺失或已挂起时捕获 {@code FlowableException} 忽略。</p>
      *
      * @param engineInstId 引擎实例ID；为空则跳过
      */
@@ -328,7 +328,7 @@ public interface IProcessService {
 
     /**
      * 激活（恢复）指定引擎流程实例：与 {@link #suspendProcessInstance} 配对，
-     * 用于「恢复流程」动作的引擎收尾，使引擎与 {@code wf_instance.status=运行中} 对齐。
+     * 用于「恢复流程」动作的引擎收尾，使引擎与 {@code wf_instance.status=运行中} 按。
      *
      * @param engineInstId 引擎实例ID；为空则跳过
      */

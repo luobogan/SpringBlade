@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * 表单权限控制器
  *
- * 对应 ecology 的 FormmodeRightController
+ * 对应 既有规范 的 FormmodeRightController
  */
 @RestController
 @RequestMapping({"/api/blade-formmode/right", "/right"})
@@ -189,7 +189,7 @@ public class FormRightController extends BladeController {
     @PreAuth(WorkflowConstant.HAS_AUTH)
     public R<List<FieldPermVO>> fieldPermByForm(@PathVariable Long formId) {
         Long modeId = formRightService.resolveModeIdByFormId(formId);
-        // 口径对齐：表单未建正式模块时，前端 FormRightDrawer 会以 formId 本身作为 modeId 保存
+        // 口径按：表单未建正式模块时，前端 FormRightDrawer 会以 formId 本身作为 modeId 保存
         // （resolve-mode 返回 null 的兜底）；读取侧必须同样回退，否则写进去的权限读不出来。
         if (modeId == null) {
             modeId = formId;
@@ -272,7 +272,7 @@ public class FormRightController extends BladeController {
         return R.data(formRightService.getRightVersion(modeId));
     }
 
-    /** 把某条业务数据行共享给主体（对标 E9 单条分享） */
+    /** 把某条业务数据行共享给主体（对标 既有规范 单条分享） */
     @PostMapping("/share/{modeId}/{dataId}")
     @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
     public R<Boolean> shareDataRow(@PathVariable Long modeId, @PathVariable Long dataId,

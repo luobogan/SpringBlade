@@ -10,7 +10,7 @@ import java.util.List;
  * 节点「打印内容设置」。
  *
  * <p>来源：节点信息 → 表单内容 → 打印模板 → 打印内容设置。
- * 对齐 ecology {@code workflow_flownode} 的打印相关列：{@code printflowcomment} /
+ * 按{@code workflow_flownode} 的打印相关列：{@code printflowcomment} /
  * {@code printviewtype} / {@code printremarkcolumn} / {@code printstnull} / {@code printshowtype}。</p>
  *
  * <p>承载位置：{@code wf_process_node.ext_json.settings.printSet}。

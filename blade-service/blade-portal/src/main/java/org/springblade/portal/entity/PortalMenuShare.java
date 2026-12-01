@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 门户菜单授权实体
  * 对应表：blade_portal_menu_share
- * 对标泛微 commonshareinfo / elementshareinfo（§14.3）：菜单使用限制（1全员/2部门/3个人）。
+ * 对标既有规范 commonshareinfo / elementshareinfo（§14.3）：菜单使用限制（1全员/2部门/3个人）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

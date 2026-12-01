@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 自定义函数服务接口
- * 对标泛微E9 workflow_formula 表
+ * 对标既有规范 workflow_formula 表
  */
 public interface IWorkflowFormulaService extends IService<WorkflowFormula> {
 

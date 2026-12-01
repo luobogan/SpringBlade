@@ -7,7 +7,7 @@ import org.springframework.context.annotation.ComponentScan;
 
 /**
  * 配置驱动门户服务启动类
- * 对标泛微 E-cology 门户引擎（homepage/hpelement 配置体系）
+ * 对标既有规范 门户引擎（homepage/hpelement 配置体系）
  */
 @BladeCloudApplication
 @ComponentScan(basePackages = "org.springblade")

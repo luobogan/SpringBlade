@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 特色门户（门户网格布局）服务实现（对标泛微 tsportal §16.2，hp_grid_layout）
+ * 特色门户（门户网格布局）服务实现（对标既有规范 tsportal §16.2，hp_grid_layout）
  * <p>layout_type：login=登录前门户 / theme=登录后门户；
  * layout_use=启用；layout_default_entrance=默认入口（同类型内唯一）。</p>
  */

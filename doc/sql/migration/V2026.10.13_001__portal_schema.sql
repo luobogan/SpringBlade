@@ -8,8 +8,8 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子数据按 page_code 判重）
 -- 是否丢数据: 否（纯新增表）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md
---              泛微 E-cology：homepage（页面容器）→ 本表 blade_portal_page
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md
+--              既有规范：homepage（页面容器）→ 本表 blade_portal_page
 --                        hpelement（元素定义）  → 本表 blade_portal_element
 --                        元素共享（sharelevel）  → 本表 blade_portal_page_share
 --                        hpElementSettingDetail（用户级个性化）
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_page` (
   KEY `idx_is_default` (`is_default`),
   KEY `idx_is_deleted` (`is_deleted`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户页面配置表（对标泛微 homepage）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户页面配置表（对标既有规范 homepage）';
 
 -- -----------------------------------------------------------------------------
 -- 2) 门户元素表（对标 hpelement —— 元素定义，全局一份）
@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_element` (
   KEY `idx_type` (`element_type`),
   KEY `idx_is_deleted` (`is_deleted`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素配置表（对标泛微 hpelement）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素配置表（对标既有规范 hpelement）';
 
 -- -----------------------------------------------------------------------------
 -- 3) 门户页面授权表（对标元素共享范围 sharelevel）
@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_element_setting` (
   UNIQUE KEY `uk_element_user` (`element_id`, `user_id`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素用户个性化表（对标泛微 hpElementSettingDetail）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素用户个性化表（对标既有规范 hpElementSettingDetail）';
 
 -- -----------------------------------------------------------------------------
 -- 5) 种子数据：默认门户 + 4 个示例元素 + 全员可见

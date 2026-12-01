@@ -7,10 +7,10 @@
 -- 变更类型  : DDL
 -- 说明      : 门户首页「前端菜单(左)/后端菜单(顶)」的导航源可配置：
 --              1 = 系统菜单（blade_menu，默认，保持现有行为）
---              2 = 门户私有菜单（blade_portal_menu.menu_type=front/top，对标泛微
+--              2 = 门户私有菜单（blade_portal_menu.menu_type=front/top，对标既有规范
 --                  portalmenu leftmenu/topmenu 的“门户自有导航”语义）
---              设计蓝本：doc/md/ecology-portal-config-analysis.md §14.1
---              （泛微 LEFTMenuInfo/MAINMenuInfo 两表分型 vs 本项目同表分型的
+--              设计蓝本：doc/md/legacy-portal-config-analysis.md §14.1
+--              （既有规范 LEFTMenuInfo/MAINMenuInfo 两表分型 vs 本项目同表分型的
 --              本地化偏差处置：不拆物理表，以配置项声明导航源，见 §14 门户菜单）。
 -- 是否幂等  : 是（ADD COLUMN 前判重）
 -- 是否丢数据: 否（仅加列，存量行默认 1）

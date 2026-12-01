@@ -22,7 +22,7 @@
 | `blade.workflow.definition-from-bpmn.enabled` | `/definition/{id}/nodes`、`/definition/{id}/links`、退回可达性（`WfRejectManager`：`/task/{id}/reject-nodes` + reject 动作）+ 运行期 `loadNode()`（doApprove/转办/抄送/列表节点名） | ✅ 已完成（默认关） | 一个开关管定义期+运行期。定义期：`loadNodes` 读 BPMN `wf:node`（全部 UserTask→`WfProcessNode`，含 nodeType=0 开始节点）、`loadLinks` 读 `wf:link`+`wf:foldedLink`（折叠连线）；退回可达性：`WfRejectManager` 出口/节点改读 BPMN（算法抽为纯函数核心，BPMN 与 DB 读源同口径经 `WfRejectManagerBpmnTest` 证明）；**锚定 def 自己的部署 `proc_def_id`**，草稿/未部署自动回退 `wf_process_node`/`wf_node_link`。deploy 条件注入/saveBpmn 合并/另存版本复制/simulate/diff 等**内部写路径固定仍读 `wf_*` 表**（BPMN 读源拿不到草稿数据，不可依赖） |
 
 > 历史 BPMN 元素 `detailPerm`（dt 作用域**字段级**权限）与表 `wf_node_detail_perm`（整表权限）是**两个不同概念**，前者已被 `getFieldPerm` 接线，后者走新建的 `detailTablePerm` 元素，命名已区分避免混淆。
-> BPMN `detailFilter` 元素原仅作回填死表示（`rowFilter` JSON，无接口读取），现**重定义为逐字段比较规则**（dtIndex/modeType/fieldName/compareType/compareValue/isRequired），与 `wf_node_detail_filter` 表语义对齐。
+> BPMN `detailFilter` 元素原仅作回填死表示（`rowFilter` JSON，无接口读取），现**重定义为逐字段比较规则**（dtIndex/modeType/fieldName/compareType/compareValue/isRequired），与 `wf_node_detail_filter` 表语义按。
 
 ## 3. timeout 开关的运行时影响（重要）
 
@@ -32,7 +32,7 @@
 - 定义期接口：`WfTimeoutController.list`（前端超时规则列表）；
 - **运行期**：`resolveDueTime`（计算待办 `due_time`）、`firstOverdue`（超时扫描命中规则）。
 
-因此开启该开关后，**运行期超时计算也会改读 BPMN**。由于 BPMN `timeout` schema 已与 `wf_node_timeout` 字段对齐
+因此开启该开关后，**运行期超时计算也会改读 BPMN**。由于 BPMN `timeout` schema 已与 `wf_node_timeout` 字段按
 （回填已结构化写入全部字段），语义等价，可放心切换；但切换前须确保：
 
 1. 目标流程定义的 BPMN 已携带完整超时规则——经 `WfDefinitionBackfillJob` 回填，或前端 `saveBpmn` 收敛写回。

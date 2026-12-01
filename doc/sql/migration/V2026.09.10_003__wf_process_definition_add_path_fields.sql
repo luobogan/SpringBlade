@@ -14,7 +14,7 @@
 --   ALTER TABLE `wf_process_definition` DROP COLUMN `sort_order`;
 --
 -- 背景
---   「流程设计（路径设置）」的新增/编辑弹窗需对齐 ecology「添加路径」界面，新增以下字段：
+--   「流程设计（路径设置）」的新增/编辑弹窗需按「添加路径」界面，新增以下字段：
 --     路径类型、对应表单类型、路径描述、显示顺序。
 --   实体 WfProcessDefinition 已同步增加 type / formType / description / sortOrder，
 --   但线上库若未执行本 ALTER，MyBatis-Plus 生成的 SELECT 会命中未知列，
@@ -26,7 +26,7 @@
 --    来"同步结构"——该脚本会 DROP TABLE 后重建，清空全部业务数据，仅适用于全新库初始化。
 --
 -- 字段说明（列序与建表脚本保持一致：is_free 之后）
---   type        VARCHAR(64)  NULL  路径类型（对齐 ecology path_type 字典 code）
+--   type        VARCHAR(64)  NULL  路径类型（按path_type 字典 code）
 --   form_type   TINYINT      NULL  对应表单类型：0自定义表单 1系统表单
 --   description VARCHAR(500) NULL  路径描述
 --   sort_order  INT          NOT NULL DEFAULT 0  显示顺序
@@ -47,7 +47,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `wf_process_definition`
          ADD COLUMN `type` VARCHAR(64) NULL
-         COMMENT ''路径类型（对齐 ecology path_type 字典 code）''
+         COMMENT ''路径类型（按path_type 字典 code）''
          AFTER `is_free`',
     'SELECT ''SKIP: wf_process_definition.type already exists'' AS migration_info'
 );

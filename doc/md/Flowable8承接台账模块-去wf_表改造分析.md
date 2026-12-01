@@ -89,7 +89,7 @@
 ### 2.3 迁移与测试辅助
 | 表 | 作用 |
 |---|---|
-| `wf_migration_map` | ecology 存量迁移映射（一次性，迁移后可弃） |
+| `wf_migration_map` | 既有规范 存量迁移映射（一次性，迁移后可弃） |
 | `wf_test_log` | 流程测试日志 |
 
 ---
@@ -533,7 +533,7 @@ Execution addMultiInstanceExecution(String activityId, String parentExecutionId,
    `WfRejectManager` 注释原文已记录该坑：*"归档(3)/等待(5)/自动处理(6)/网关(7) 在 BPMN 里不是等待态，token 移过去不会停住 —— 会立刻沿出口继续流出，表现为「退回了但没动」"*。
    **Flowable 跳转有完全相同的坑** ⇒ **节点类型过滤必须保留**，不能删。
 2. **不提供"可退回到哪些节点"的计算**（反向 BFS + `is_reject` 封锁 + 白名单裁剪）——这是**业务规则**，引擎没有。
-3. **不提供 ecology 式"驳回后原路返回"语义**，仍需业务表达。
+3. **不提供 既有规范 式"驳回后原路返回"语义**，仍需业务表达。
 
 ### 9.5 与 `WfRejectManager` 对照分析
 
@@ -599,7 +599,7 @@ P5 加签换为 addMultiInstanceExecution
 
 ### 10.1 任务读源（待办/已办）翻源上线检查（精华回填）
 
-> 精华回填自《去 wf_表-任务读源翻源上线检查》。核心结论：**代码就绪 ≠ 可以翻源**——把 `task-read-source` 由 `wf` 翻到 `act`（待办读 `ACT_RU_TASK`、已办读 `ACT_HI_TASKINST`）取决于**数据对齐度**，存量会签 N:1 与孤儿任务在 ACT 侧无法表达，翻了会丢单。
+> 精华回填自《去 wf_表-任务读源翻源上线检查》。核心结论：**代码就绪 ≠ 可以翻源**——把 `task-read-source` 由 `wf` 翻到 `act`（待办读 `ACT_RU_TASK`、已办读 `ACT_HI_TASKINST`）取决于**数据按度**，存量会签 N:1 与孤儿任务在 ACT 侧无法表达，翻了会丢单。
 > - **前置依赖（缺一不可）**：①任务业务列已加 ACT（每表 8 列：`BUSINESS_STATUS_`/`IS_TEST_`/`ORIGINAL_USER_`/`SIGN_ORDER_`/`VIEW_TIME_`/`TIMEOUT_HANDLED_`/`BIZ_TASK_ID_`/`BIZ_ASSIGNEE_`）；②双写已开；③会签已下沉多实例(1:1) + **重新部署全部定义**；④存量业务列已回填；⑤业务 ID/办理人已回填。
 > - **达标阈值**：N:1 残留 = 0；双写未覆盖(1:1) = 0；双写漂移 = 0；孤儿 = 0 或全 `is_test=1`；MI 注入 > 0；**ACT 可读行 ≥ wf_task 列表行 99%**（dev 当前仅 ~30%，不可翻）。
 > - **关键前提**：引擎任务生命周期必须 == blade 任务状态（会签/或签/依次 100% 由引擎多实例驱动 + 存量 N:1 清零），否则读源=act 会「多算」（实测曾多算 7 条）。
@@ -981,7 +981,7 @@ UPDATE ACT_HI_PROCINST h
 
 1. **`ACT_GE_BYTEARRAY` 成为语义唯一载体**：BPMN 扩展下沉后，节点 / 出口语义只存在于该表的 XML 中。若该表被清理 ⇒ 语义全丢，**历史实例将无法还原节点语义**。
 2. **流程定义版本不可随意清理**：历史实例引用旧版本 `ACT_RE_PROCDEF` / `ACT_GE_BYTEARRAY`；删除旧版本 ⇒ 历史实例的节点 / 出口语义无法还原。
-3. **`wf_migration_map` 删除后失去存量对账凭据**：ecology 存量迁移的 ID 映射若随 `wf_` 一起删除，存量数据将无法对账与回滚。
+3. **`wf_migration_map` 删除后失去存量对账凭据**：既有规范 存量迁移的 ID 映射若随 `wf_` 一起删除，存量数据将无法对账与回滚。
 
 ### 12.4 改源码 vs 扩展点 / 监听器 / 自定义行为类
 
@@ -1553,7 +1553,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 | **H1** 🔴 | **存量会签任务无法 1:1 迁移** | 现状是"单 userTask + `wf_task` 多条待办"自研会签；`ACT_RU_TASK` / `ACT_HI_TASKINST` 中**只有一条任务** ⇒ 存量会签明细**无法还原**。建议：**存量仅迁移实例级**，任务明细保留归档（非 `wf_` 命名只读归档表） |
 | **H2** 🔴 | **`wf_approval_log` → `ACT_HI_COMMENT` 无法冗余租户** | `act_hi_comment` **无 `TENANT_ID_` 列**（§13.8 实测）⇒ 迁移时租户只能靠 `PROC_INST_ID_` 关联实例继承，**无法在 comment 上落租户列**（除非再加列，需决策） |
 | **H3** | 迁移顺序与幂等 | 建议顺序：定义期语义回填 → 实例级回填 → 审批日志 → 任务（仅实例级）/归档。每步须可重跑、可校验计数 |
-| **H4** | `wf_migration_map` 不可随 `wf_*` 一起删 | ecology 存量对账凭据（§12.3 已列） |
+| **H4** | `wf_migration_map` 不可随 `wf_*` 一起删 | 既有规范 存量对账凭据（§12.3 已列） |
 
 ### 15.4 事务与并发 —— 遗漏项
 
@@ -1611,7 +1611,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 | **前端设计器（bpmn-js）** 🔴 | 属性面板须改为编辑 BPMN 扩展 ⇒ **必须新增 `wf:` 的 moddle 扩展定义文件**，否则设计器无法解析/保存扩展 | **明确为交付物**（详见 §十六） |
 | **`blade-mall` / `order` / `pay`** | 共用引擎，经 workflow API 接入 | 遵守 §13（`ACT_*` workflow 专用、`TENANT_ID_` 隔离） |
 | **`blade-workflow-api`** | 22 个 `wf_*` 实体可能被引用 | 依赖扫描（I2） |
-| **`ecology-to-blade-migrator`** | 存量迁移工具可能依赖 `wf_*` | 确认并同步改造 |
+| **`既有规范-to-blade-migrator`** | 存量迁移工具可能依赖 `wf_*` | 确认并同步改造 |
 
 ### 15.10 开发前必补的待确认事项
 
@@ -1725,7 +1725,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 | **F4** | `ConditionBuilder` 输出改为 BPMN 条件表达式 | 与 F3 联动 |
 | **F5** | 操作者 / 超时 / 操作菜单 / 附加操作面板改为写扩展 | `NodeOperatorModal`、`NodeTimeoutModal`、`NodeOperateMenuModal`、`NodeExtraOperateModal` |
 | **F6** | 保存链路收敛到 `saveBpmn` | 废弃 `updateNode`/`createLink`/`updateLink`/`configOperator`/`saveFieldPerm`/`saveDetailPerm` 等细粒度写接口（或保留为只读兼容） |
-| **F7** | 字典与配置与 `wf:` schema 对齐 | `wfDict.ts`、`nodeSettings.ts`、`bpmnZh.ts` |
+| **F7** | 字典与配置与 `wf:` schema 按 | `wfDict.ts`、`nodeSettings.ts`、`bpmnZh.ts` |
 | **F8** | `VersionDiffModal` 支持**对比 BPMN 扩展差异** | 新增能力 |
 | **F9** | 列表 / 办理页 | 若后端保持返回契约（I1），`Todo`/`Done`/`Request`/`InstanceFlow`/`ApprovalPage`/`ApprovalFormRender` 改动小；否则同步改 |
 | **F10** | 雪花 ID 仍按**字符串**透传 | 既有约定（`rowKey` 用 `String(r.id)`、绝不做 `Number()`），新接口须沿用 |
@@ -1760,7 +1760,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 | **F-T3** | 节点 / 出口面板改造（F2/F3/F4） | F-T1 | 面板代码 |
 | **F-T4** | 操作者 / 超时 / 菜单 / 附加操作面板改造（F5） | F-T1 | 面板代码 |
 | **F-T5** | 保存链路收敛 + 废弃细粒度写接口（F6） | F-T3/F-T4 | API 层改造 |
-| **F-T6** | 字典 / 版本对比 / 测试态对齐（F7/F8/D13） | F-T1 | 配置与组件 |
+| **F-T6** | 字典 / 版本对比 / 测试态按（F7/F8/D13） | F-T1 | 配置与组件 |
 | **F-T7** | 列表 / 办理页契约核对（F9/F10/F11） | I1 决策 | 页面核对报告 |
 
 ---
@@ -1865,7 +1865,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 | **F-T3** | 节点 / 出口面板改造（F2/F3/F4） | F-T1 | 面板代码 | ✅ 已完成 |
 | **F-T4** | 操作者/超时/菜单/附加操作面板改造（F5） | F-T1 | 面板代码 | ✅ 已完成 |
 | **F-T5** | 保存链路收敛 + 废弃细粒度写接口（F6） | F-T3 / F-T4 | API 层改造 | ✅ 已完成（saveBpmn 收敛） |
-| **F-T6** | 字典 / 版本对比 / 测试态对齐（F7/F8/D13） | F-T1 | 配置与组件 | ✅ 已完成 |
+| **F-T6** | 字典 / 版本对比 / 测试态按（F7/F8/D13） | F-T1 | 配置与组件 | ✅ 已完成 |
 | **F-T7** | 列表 / 办理页契约核对（F9/F10/F11） | I1 决策 | 页面核对报告 | ✅ 已完成 |
 
 **关键路径**：`T-3 → T-4/F-T1 → F-T2~F-T5`（前端） 与 `T-2 → T-6 → T-7 → T-10`（后端主链）并行；`T-12/T-13` 收口验证；`T-14` 最后退役。
@@ -1953,7 +1953,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 3. **收权**：`WfInstanceServiceImpl` 改按 (procKey, tenant) 从引擎解析版本与挂起态，明确报错 ⇒ 消解 R-A / R-E。
 4. **守卫与可观测**：`assertNoPendingTestData` 收窄至 key 兜底路径（R-B）；灰度加 `applyToBillInitiated` 开关默认关（R-C）；统一结构化启动日志（R-D）。
 5. **测试与 dev 回归**：租户隔离、挂起拒绝、悬空 key、灰度豁免、日志字段。
-6. **文档对齐**：决策文档 I1 改名消歧、登记本次决策、两份清单加失效声明。
+6. **文档按**：决策文档 I1 改名消歧、登记本次决策、两份清单加失效声明。
 
 ### 18.6 剩余风险点（**非"零风险"**，务必按项管控）
 
@@ -2023,7 +2023,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 | 表 | 实体 | 文件:行 | 目标源 | 改造动作 | 归属任务 | 风险 |
 |---|---|---|---|---|---|---|
 | wf_form_snapshot | WfFormSnapshot | `WfFormSnapshot.java:20` | **保留独立快照表 或 迁引擎历史变量** | 历史打印/回溯（含 `layout_id` 布局重现）依赖；删除会丢 | 待决策(单独任务) | P2 |
-| wf_migration_map | WfMigrationMap | `WfMigrationMap.java:22` | **迁移验收后退役** | ecology 存量在途实例接管唯一凭据；保留作对账凭据(H4) | T-14(迁移后) | P2 |
+| wf_migration_map | WfMigrationMap | `WfMigrationMap.java:22` | **迁移验收后退役** | 既有规范 存量在途实例接管唯一凭据；保留作对账凭据(H4) | T-14(迁移后) | P2 |
 | wf_test_log | WfTestLog | `WfTestLog.java:33` | **保留**（D13 节点测试态维持存 `wf_*`） | `WfTestServiceImpl` 独占；随测试体系保留/退役 | 单独决策 | P2 |
 
 #### 19.1.4 跨模块引用（唯一跨模块风险在 blade-formmode）
@@ -2107,7 +2107,7 @@ Flowable 8 的 `flowable-job-service/.../asyncexecutor/multitenant/` 已原生�
 3. **`WfInstanceServiceImpl` 反向读定义期表**（def/node/gray/link/operator）渲染/校验；`WfDefinitionServiceImpl` 注入 `WfInstanceMapper` 做表单绑定校验 → T-5/T-10 清理跨期引用。
 4. **`wf_approval_log` 读侧 28+ 处**：切 `ACT_HI_COMMENT` 前须全量回归读路径 → T-9/T-10。
 5. **`wf_form_snapshot` 边界表**：历史打印/回溯（含 `layout_id`）依赖，随 wf_instance 删除会丢 → 单独决策。
-6. **`wf_migration_map` 迁移桥接表**：ecology 存量在途实例接管唯一凭据，迁移验收后退役 → T-14。
+6. **`wf_migration_map` 迁移桥接表**：既有规范 存量在途实例接管唯一凭据，迁移验收后退役 → T-14。
 7. **序列化/雪花 ID 契约**：`IWorkflowClient.startProcess` 与前端 `startInstance` 强制返回**字符串**实例ID；迁 Flowable 后透传复核 → T-10。
 8. **`WfDefinition` 命名陷阱**：实体实为 `WfProcessDefinition`（`WfDefinitionController`/`WfDefinitionServiceImpl` 无对应实体）；别漏 `WfDefinitionGray`（灰度孪生） → T-5/T-14。
 9. **测试体系强耦合**：`WfTestServiceImpl`(126KB) 独占 `wf_test_log`；`WorkflowTestModal`+`WfMultiInstanceGateTest` 断言 `wf_task` 行为 → 连带评估 → D13 维持。
@@ -2221,7 +2221,7 @@ Flowable 按 `localName` 分发子元素解析（`BpmnXMLUtil#genericChildParser
 
 ### 20.6 与原技能模板的差异（迁移须知）
 
-技能 `assets/template.bpmn20.xml` 与 `springblade-mapping.md` 当前用 `wf:operators`/`wf:customOperations`/`wf:fieldPerms` 分容器写法，且 `wf:` 仅文档性。本定稿改为 `wf:node` 包装 + 全量语义 + 强制解析。后续更新技能模板与映射文档以对齐本契约。
+技能 `assets/template.bpmn20.xml` 与 `springblade-mapping.md` 当前用 `wf:operators`/`wf:customOperations`/`wf:fieldPerms` 分容器写法，且 `wf:` 仅文档性。本定稿改为 `wf:node` 包装 + 全量语义 + 强制解析。后续更新技能模板与映射文档以按本契约。
 
 ## 二十一、剩余硬骨头设计方案（阶段2：2026-10-04 复核后）
 
@@ -2254,14 +2254,14 @@ Flowable 按 `localName` 分发子元素解析（`BpmnXMLUtil#genericChildParser
 
 - **现状（已实测）**：所有面板写均经 `setWfNodeExt/setWfLinkExt`→`saveBpmn`，无直写 wf_*；F-T2~F-T5 实际已基本完成。仅余 2 处**只读回退**分支：`nodeOperatorIO.ts#readNodeOperators`/`readOperatorsBatch`（BPMN 无数据时回退 REST `getNodeOperators` 并就地迁源）、`NodeDetail.tsx#getFieldPerm`（回退 `wf_node_field_perm`）。
 - **清理方案**：`WfBpmnExtensionReader` 回填作业已把存量迁进 BPMN，故删除这两处 REST 回退、缺数据即返回空（不再读 wf_*）。`getNodeOperators`/`getFieldPerm` REST 端点随后端 P6 停写后可废弃。
-- **`saveCustomAction` 注册库界定**：`CustomActionRegisterModal.saveCustomAction` 写的是「全局自定义动作注册库」（Java 实现类登记，E9 接口动作类），非节点级配置、属独立表；节点级「自定义操作」(`CustomOperationModal`) 已走 BPMN。结论：**该注册库作为独立保留表，不纳入本次去 wf_ 节点面板范围**，主文档 §16 标注其独立保留身份。
+- **`saveCustomAction` 注册库界定**：`CustomActionRegisterModal.saveCustomAction` 写的是「全局自定义动作注册库」（Java 实现类登记，既有规范 接口动作类），非节点级配置、属独立表；节点级「自定义操作」(`CustomOperationModal`) 已走 BPMN。结论：**该注册库作为独立保留表，不纳入本次去 wf_ 节点面板范围**，主文档 §16 标注其独立保留身份。
 - **验收标准**：前端不再有任何 wf_* 读回退分支；`saveCustomAction` 去留结论已落档。
 
 ### 21.3 T-12 并发与性能压测方案（V23–V26）
 
 - 工具：JMeter / Gatling 或 SpringBlade 自带压测脚本；目标环境 dev（数据达标后）。
 - 场景：① `ACT_RU_TASK` 待办列表（按 assignee+status 索引）吞吐/延迟/P99；② 超时扫描 `WfTimeoutJob`（扫 `DUE_DATE_` + GET_LOCK 多副本）；③ `WfDefinitionBackfillJob` 回填吞吐。
-- **前置铁律**：翻源前必跑 `doc/sql/migration/_verify_task_1to1.sql`，要求 ①N:1→0 且 ⑦孤儿→0（或确认全 is_test=1）、⑤(1:1)→0、⑥→0、**ACT 可读行 ≥ wf_task 列表行 99%**，全达标才置 `task-read-source=act`。dev 库数据不对齐属环境问题，不判定代码有误。
+- **前置铁律**：翻源前必跑 `doc/sql/migration/_verify_task_1to1.sql`，要求 ①N:1→0 且 ⑦孤儿→0（或确认全 is_test=1）、⑤(1:1)→0、⑥→0、**ACT 可读行 ≥ wf_task 列表行 99%**，全达标才置 `task-read-source=act`。dev 库数据不按属环境问题，不判定代码有误。
 - **验收标准**：产出真实压测报告；V23–V26 覆盖并有基线/峰值对比。
 
 ### 21.4 T-13 多租户隔离验证方案（V20 执行器隔离）

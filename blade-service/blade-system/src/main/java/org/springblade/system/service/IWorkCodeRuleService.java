@@ -19,7 +19,7 @@ import org.springblade.core.mp.base.BaseService;
 import org.springblade.system.entity.WorkCodeRule;
 
 /**
- * 组织编码规则服务类（对齐 ecology CodeRuleManager）
+ * 组织编码规则服务类（按CodeRuleManager）
  *
  * @author Chill
  */

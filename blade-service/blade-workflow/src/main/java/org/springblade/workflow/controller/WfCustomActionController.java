@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 自定义接口动作控制器（对齐 ecology「注册自定义接口」）。
+ * 自定义接口动作控制器（按「注册自定义接口」）。
  *
  * <p>节点前后附加操作的「外部接口 → 自定义接口动作」即选用这里注册的动作：
  * 接口动作名称 / 接口动作标识 / 接口动作类文件（类全名）+ 参数设置。</p>

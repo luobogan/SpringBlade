@@ -152,7 +152,7 @@ public interface IWfDefinitionService {
      *
      * <p>版本组定位：取该定义的版本组锚点（active_version_id，NULL 视为自身），
      * 返回 {@code active_version_id = 锚点 OR id = 锚点} 的全部版本，
-     * 与 ecology WorkflowVersion.getAllVersionList 的组查询语义一致。</p>
+     * 与 既有规范 WorkflowVersion.getAllVersionList 的组查询语义一致。</p>
      */
     List<WfProcessDefinition> versions(Long defId);
 
@@ -246,7 +246,7 @@ public interface IWfDefinitionService {
     FormConditionVO getFormCondition(String method, Long id);
 
     /**
-     * 浏览框选项列表（对齐 ecology BrowserBean）。
+     * 浏览框选项列表（按BrowserBean）。
      *
      * <p>按浏览框类型（如 wftype）查询可选列表，支持关键字搜索。</p>
      *
@@ -264,7 +264,7 @@ public interface IWfDefinitionService {
     BrowserOptionVO getBrowserOption(String type, Long id);
 
     /**
-     * 新增浏览框选项（对齐 ecology 浏览框「+」新增，如 wftype 路径类型）。
+     * 新增浏览框选项（按浏览框「+」新增，如 wftype 路径类型）。
      *
      * <p>插入对应数据源表并返回新选项（含自增主键），供前端直接回写并选中。</p>
      *

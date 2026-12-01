@@ -15,14 +15,14 @@ import java.time.LocalDateTime;
 /**
  * 门户布局模板实体
  * 对应表：blade_portal_layout
- * 对标泛微 E-cology：portallayout（布局库 design/sys/cus，§12.3.5 / §12.5 P2）
+ * 对标既有规范：portallayout（布局库 design/sys/cus，§12.3.5 / §12.5 P2）
  * <p>elements_json 存页面级(owner=0)元素排列（类型/行/栅格/排序/配置），
  * 可从模板一键实例化新门户页（复用导入链路）。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_layout")
-@Schema(name = "门户布局模板", description = "可复用的门户布局模板（对标泛微 portallayout）")
+@Schema(name = "门户布局模板", description = "可复用的门户布局模板（对标既有规范 portallayout）")
 public class PortalLayout extends Model<PortalLayout> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

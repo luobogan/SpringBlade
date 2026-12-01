@@ -37,7 +37,7 @@ public class ApprovalLogVO implements Serializable {
     @Schema(description = "操作人部门/角色（展示用）")
     private String operatorDesc;
 
-    @Schema(description = "流转动作（对齐 RequestLogType）")
+    @Schema(description = "流转动作（按 RequestLogType）")
     private String logType;
 
     @Schema(description = "流转动作名称")

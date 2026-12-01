@@ -115,7 +115,7 @@ public class WfInstanceController {
 
     @GetMapping("/{id}/resources")
     @Operation(summary = "实例相关资源",
-        description = "对齐 ecology 请求页「相关资源」页签：**不建关联表**，运行时按「资源类表单字段」"
+        description = "按请求页「相关资源」页签：**不建关联表**，运行时按「资源类表单字段」"
             + "（相关流程 30/31/32、相关文档 24/26、附件上传 5）从业务数据抽取汇总，只读。"
             + "type=0 全部 1 相关流程 2 相关文档 3 相关附件")
     public R<List<WfInstanceResourceVO>> resources(

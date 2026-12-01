@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户新闻模板实体
  * 对应表：blade_portal_news_template
- * 对标泛微 E-cology：PAGENEWSTEMPLATE（§15.4 C1 newstemplate 新闻模板库，inner/outer 两类）
+ * 对标既有规范：PAGENEWSTEMPLATE（§15.4 C1 newstemplate 新闻模板库，inner/outer 两类）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_news_template")
-@Schema(name = "门户新闻模板", description = "内部/外部新闻排版模板（对标泛微 PAGENEWSTEMPLATE）")
+@Schema(name = "门户新闻模板", description = "内部/外部新闻排版模板（对标既有规范 PAGENEWSTEMPLATE）")
 public class PortalNewsTemplate extends Model<PortalNewsTemplate> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

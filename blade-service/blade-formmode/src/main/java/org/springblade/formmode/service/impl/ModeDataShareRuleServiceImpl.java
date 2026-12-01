@@ -24,7 +24,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 行级数据范围解析实现（对标 ecology modedatasharerule，精简子集）。
+ * 行级数据范围解析实现（对标 既有规范 modedatasharerule，精简子集）。
  *
  * <p>2026-11-17 补齐：① 管理员全量豁免；② 部门 includeSub 子部门展开；
  * ③ 岗位 objtype=3 解析（此前 jobIds 虽传入但仅在精确匹配分支使用，现完整支持）；
@@ -55,7 +55,7 @@ public class ModeDataShareRuleServiceImpl implements IDataScopeService {
     private static final int OBJ_DEPT = 2;
     private static final int OBJ_JOB = 3;
     private static final int OBJ_PERSON = 4;
-    /** 分部主体（对标 E9 rolelevel=1；SB 扩展值，非 E9 原生编码） */
+    /** 分部主体（对标 既有规范 rolelevel=1；SB 扩展值，非 既有规范 原生编码） */
     private static final int OBJ_SUBCOMPANY = 5;
     /** 矩阵主体（SB 扩展值；数据范围层按「当前用户部门」为条件值解析，非行字段） */
     private static final int OBJ_MATRIX = 7;
@@ -98,7 +98,7 @@ public class ModeDataShareRuleServiceImpl implements IDataScopeService {
         // 入参 deptId 仅作为兜底（Feign/单测无登录态时）。
         Set<Long> deptIdSet = currentDeptIds(deptId);
         Set<Long> jobIdSet = jobIds == null ? Set.of() : Set.copyOf(jobIds);
-        // 规则按 id 升序加载（见 listRules），命中多条时取第一条：与 E9「allow 并集」方向一致
+        // 规则按 id 升序加载（见 listRules），命中多条时取第一条：与 既有规范「allow 并集」方向一致
         // （任一规则命中即可见），但条件化授权只采用首条命中的条件——配置时应避免多条带条件的规则并存，
         // 否则后续规则的条件不生效。这是刻意简化：多条件 OR/AND 组合语义需业务确认后再扩展。
         for (ModeDataShareRule r : rules) {

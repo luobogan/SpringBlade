@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * 字段加解密回归测试：守住 E9 §18.4「加密静默失效」不再复现。
+ * 字段加解密回归测试：守住 既有规范 §18.4「加密静默失效」不再复现。
  *
  * <p>两条断言：① 密文 ≠ 明文（加密确实生效，未被静默跳过）；
  * ② decrypt(encrypt(x)) == x（读与写口径一致，可还原）。</p>

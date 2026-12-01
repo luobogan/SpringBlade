@@ -11,7 +11,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 门户协同区配置实体（对标泛微 synergy §15.7 C2；知识型延后，本期实现 workflow/form/node）。
+ * 门户协同区配置实体（对标既有规范 synergy §15.7 C2；知识型延后，本期实现 workflow/form/node）。
  * <p>协同区=把「门户上一块绑定流程域数据的面板」做成可治理配置：绑定流程定义/节点/字段，
  * 经 blade-workflow 内部 Feign 拉取真实选项；运行时由首页按 area_type 拉取流程数据渲染。</p>
  */

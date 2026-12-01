@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
- * 公文待办 / 已办 / 我的请求 列表行（对应 E9 OdocReqListCmd 的公文列表）。
+ * 公文待办 / 已办 / 我的请求 列表行（对应 既有规范 OdocReqListCmd 的公文列表）。
  *
  * <p>task 维度（待办/已办有 taskId/接收或处理时间）与实例维度（我的请求只有 instanceId）共用；
  * 公文属性来自 {@code wf_odoc_request} 镜像，标题/当前节点/发起人来自 {@code wf_instance}。</p>

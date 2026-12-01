@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文种转换配置（源流程 → 目标流程/文种，对应 E9 OdocTypeChangeWorkflow）。
+ * 文种转换配置（源流程 → 目标流程/文种，对应 既有规范 OdocTypeChangeWorkflow）。
  *
  * <p>一条源流程定义可配置多个可变更的目标；isDefault 标记默认目标。
  * fieldMaps 承载「赋值设置」（源表单字段 → 目标表单字段的取值映射，JSON）。</p>

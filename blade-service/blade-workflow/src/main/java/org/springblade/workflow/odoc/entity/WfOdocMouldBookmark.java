@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 模板书签定义（对应 E9 MouldBookMark）
+ * 模板书签定义（对应 既有规范 MouldBookMark）
  *
  * <p>name 为书签名/占位符（如 fld_Mark / Content）；isContent=1 表示正文占位书签，
  * 套红时不作字段替换、而是插入正文内容。</p>

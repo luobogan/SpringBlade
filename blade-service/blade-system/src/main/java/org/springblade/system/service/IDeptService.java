@@ -51,7 +51,7 @@ public interface IDeptService extends IService<Dept> {
 	List<DeptVO> tree(String tenantId);
 
 	/**
-	 * 带数据权限的部门树（对齐 ecology DepartmentBrowser3 的 rightLevel SQL）
+	 * 带数据权限的部门树（按DepartmentBrowser3 的 rightLevel SQL）
 	 * <p>超管返回全量；非超管仅返回「当前用户所在部门 + 其下属部门 + 祖先链」子树，
 	 * 供用户创建/编辑表单的部门选择器按可见范围裁剪。</p>
 	 *
@@ -69,7 +69,7 @@ public interface IDeptService extends IService<Dept> {
 	List<DeptVO> selectList(Map<String, Object> dept);
 
 	/**
-	 * 获取组织子树 ID 集合（含自身与全部子孙，对齐 ecology ancestors 链推导）
+	 * 获取组织子树 ID 集合（含自身与全部子孙，按ancestors 链推导）
 	 * <p>供用户列表按组织树节点（公司/分部/部门）过滤：用户 dept_id 为 CSV，
 	 * 命中子树内任一 ID 即返回。</p>
 	 *
@@ -112,7 +112,7 @@ public interface IDeptService extends IService<Dept> {
 	boolean remove(List<Long> ids);
 
 	/**
-	 * 封存组织（对齐 ecology CancelDepartmentCmd/CancelSubCompanyCmd）
+	 * 封存组织（按CancelDepartmentCmd/CancelSubCompanyCmd）
 	 * <p>前置校验：子组织必须已全部封存；组织下无在职人员。封存≠删除，可解封。</p>
 	 *
 	 * @param ids 组织主键集合
@@ -121,7 +121,7 @@ public interface IDeptService extends IService<Dept> {
 	boolean cancel(List<Long> ids);
 
 	/**
-	 * 解封组织（对齐 ecology ISCanceledDepartmentCmd/ISCanceledSubCompanyCmd）
+	 * 解封组织（按ISCanceledDepartmentCmd/ISCanceledSubCompanyCmd）
 	 *
 	 * @param ids 组织主键集合
 	 * @return 是否成功

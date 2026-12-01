@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 批量审批请求（E9 functionSet.multiSubmit）。
+ * 批量审批请求（既有规范 functionSet.multiSubmit）。
  */
 @Data
 @Schema(description = "批量审批请求")

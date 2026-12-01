@@ -7,10 +7,10 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 收发文公共组（对应泛微 E9 {@code receiveunit_group}，receiveunitType='0'）。
+ * 收发文公共组（对应既有规范 {@code receiveunit_group}，receiveunitType='0'）。
  *
  * <p>把多个收发文单位打包为一个公共组，供主送/抄送批量选择；成员单位以 CSV 存于
- * {@code unitIds}。密级组限制（E9 {@code CommReceiveGroup}）暂不建模。</p>
+ * {@code unitIds}。密级组限制（既有规范 {@code CommReceiveGroup}）暂不建模。</p>
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

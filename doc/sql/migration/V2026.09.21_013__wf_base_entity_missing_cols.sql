@@ -30,7 +30,7 @@
 --
 --   与 V2026.09.21_011（wf_node_detail_filter 补列）属同一类问题、同一处理口径。
 --
--- 列定义口径：对齐本库多数表（如 wf_process_node / wf_custom_action）的实际定义，
+-- 列定义口径：按本库多数表（如 wf_process_node / wf_custom_action）的实际定义，
 --   其中 is_deleted 用 INT（本库 14 张表为 INT，仅 011 补的那张为 TINYINT）。
 -- =============================================================================
 

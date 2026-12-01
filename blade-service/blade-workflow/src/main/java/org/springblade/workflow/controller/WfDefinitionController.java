@@ -400,7 +400,7 @@ public class WfDefinitionController {
 
     @GetMapping("/browser/{type}")
     @PreAuth(WorkflowConstant.HAS_AUTH)
-    @Operation(summary = "浏览框选项列表", description = "按类型返回可选列表并支持关键字搜索（对齐 ecology BrowserBean，如 wftype=路径类型）；发起页按「路径类型」分组展示，登录即可")
+    @Operation(summary = "浏览框选项列表", description = "按类型返回可选列表并支持关键字搜索（按BrowserBean，如 wftype=路径类型）；发起页按「路径类型」分组展示，登录即可")
     public R<List<BrowserOptionVO>> browserOptions(
         @Parameter(description = "浏览框类型，如 wftype") @PathVariable("type") String type,
         @Parameter(description = "搜索关键字") @RequestParam(value = "keyword", required = false) String keyword) {

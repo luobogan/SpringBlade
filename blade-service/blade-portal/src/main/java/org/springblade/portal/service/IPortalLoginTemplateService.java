@@ -7,7 +7,7 @@ import org.springblade.portal.vo.PortalLoginTemplateVO;
 import java.util.List;
 
 /**
- * 登录前门户皮肤服务（对标泛微 SystemLoginTemplate §16.1）
+ * 登录前门户皮肤服务（对标既有规范 SystemLoginTemplate §16.1）
  */
 public interface IPortalLoginTemplateService {
 

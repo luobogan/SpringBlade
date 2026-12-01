@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Excel 布局公式求值器（服务端）。
  *
- * <p>对齐泛微 E9 的公式体系：E9 前端计算（{@code formulaNew_wev8.js} / {@code formcalculate_wev8.js}
+ * <p>按的公式体系：既有规范 前端计算（{@code 外部系统同类公式实现} / {@code 外部系统同类公式实现}
  * 用 eval）、后端只做配置持久化与结果入库；本项目服务端增加一次<b>权威重算</b>，
  * 保证「快照 / 业务表 / 引擎变量」三处一致，防止前端算错或被篡改后写入脏数据。</p>
  *
@@ -490,7 +490,7 @@ public class FormulaEvaluator {
 		}
 	}
 
-	/** 数值 → 人民币大写（对齐 E9 numberChangeToChinese） */
+	/** 数值 → 人民币大写（按numberChangeToChinese） */
 	public static String numberToChineseCapital(Object value) {
 		double n = toNum(value);
 		if (Double.isNaN(n)) {

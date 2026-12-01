@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 门户页面导出 VO（对标泛微 portalimport 导出能力，见分析 §13.4）
+ * 门户页面导出 VO（对标既有规范 portalimport 导出能力，见分析 §13.4）
  * <p>包含页面 + 元素 + 授权的完整配置，可直接序列化后经导入接口落地为新页面。</p>
  */
 @Data

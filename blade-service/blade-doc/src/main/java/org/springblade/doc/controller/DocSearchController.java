@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 内容引擎 - 文档检索（C-10）。
  *
- * <p>记录级权限可见性（{@link IDocSearchService}，等价 E9 DocShareUtil.getOnlyHasRight）：
+ * <p>记录级权限可见性（{@link IDocSearchService}，等价 既有规范 DocShareUtil.getOnlyHasRight）：
  * 仅返回「我创建的 + 共享给我 + 我管理的目录」文档；超管/内容管理员返回租户内全部。</p>
  */
 @RestController

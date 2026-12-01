@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文正文版本（对应 E9 docimagefile）
+ * 公文正文版本（对应 既有规范 docimagefile）
  *
  * <p>每次在线编辑保存、套红、取消套红回滚都在此产生新版本；{@code hasUsedTemplet}
  * 标记本版本是否已套红，取消套红回滚依赖版本历史。</p>

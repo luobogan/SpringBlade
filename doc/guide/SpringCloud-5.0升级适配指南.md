@@ -300,7 +300,7 @@ nacos-client 由 blade-tool §11.1 **主动**锁定为 3.2.2(⚠️ 注:Spring C
 ```yaml
 # 改前
 image: nacos/nacos-server:v3.1.0
-# 改后(与 nacos-client 3.2.2 对齐)
+# 改后(与 nacos-client 3.2.2 按)
 image: nacos/nacos-server:v3.2.2
 ```
 
@@ -462,16 +462,16 @@ cd SpringBlade && mvn clean install -DskipTests -Dmaven.test.skip=true -Ddocker.
 | 安全 | blade-gateway AuthProvider | 新增放行 /swagger-ui/**、/swagger-ui.html(/v3/api-docs/** 原已放行,仅移位) |
 | 数据 | doc/sql blade_menu 接口文档菜单 | http://localhost/doc.html → http://localhost/swagger-ui.html |
 | 环境 | 根 pom `java.version` + README | 17 → 21(**构建需 JDK 21**) |
-| 部署 | 9 个 `Dockerfile` 基础镜像(blade-auth、blade-gateway、blade-ops×4、blade-service×3) | `bladex/alpine-java:openjdk17_cn_slim` → `openjdk21_cn_slim`(与 JDK 21 对齐;blade-auth 另含注释的阿里云备用镜像行 `openjdk17_cn_slim` 同步改 21) |
+| 部署 | 9 个 `Dockerfile` 基础镜像(blade-auth、blade-gateway、blade-ops×4、blade-service×3) | `bladex/alpine-java:openjdk17_cn_slim` → `openjdk21_cn_slim`(与 JDK 21 按;blade-auth 另含注释的阿里云备用镜像行 `openjdk17_cn_slim` 同步改 21) |
 | 文档 | CLAUDE.md 开发规范 | 同步刷新:文档栈 Knife4j→springdoc、Controller 约定去 @ApiOperationSupport、去 OkHttp 提法、JDK/Java 17→21 |
 | 插件 | 根 pom maven-compiler / flatten | 3.11.0→3.15.0 / 1.3.0→1.7.3 |
-| 部署 | `script/docker/docker-compose.yml` nacos-server 镜像 | `v3.1.0` → `v3.2.2`(与 nacos-client 3.2.2 对齐,详见 §5.5) |
+| 部署 | `script/docker/docker-compose.yml` nacos-server 镜像 | `v3.1.0` → `v3.2.2`(与 nacos-client 3.2.2 按,详见 §5.5) |
 | 配置 | `script/docker/nacos/conf/application.properties` | 2.x 精简模板 → 3.2.2 官方默认 + AI 关闭配置(§5.5②③) |
 | 配置 | 同上 AI 开关 | 新增 `nacos.plugin.ai-pipeline.enabled` / `skill-scanner.enabled` / `nacos.extension.ai.enabled` = false,消除数千条内置 AI 配置(§5.5③) |
 | 部署 | `script/docker/docker-compose.yml` nacos.volumes | 新增 `/docker/nacos/data` 持久化 + `application.properties` 挂载改 `:ro`(§5.5⑤) |
 | 部署 | `script/docker/deploy.sh` `mount()` | 新增创建 `/docker/nacos/data` 目录(§5.5⑤) |
 | 业务 | 全部 Feign 接口 `IXxxClient`(7 个,`IApiScopeClient` 已合规免改)+ seata `StorageController` | `API_PREFIX` 统一为 `/feign/client/<模块>`,Provider 映射随常量同步(§5.6①) |
-| 新增 | blade-gateway `provider/RequestProvider.java` + `filter/InnerFilter.java` | 网关对外拦截含 `feign` 保留段的请求、返回 403;判定只认首段 `feign`,采用「解码 + 逐段精确比对」对齐容器归一化,杜绝 `//`、`/./`、`;params`、`%编码` 变形绕过(§5.6②) |
+| 新增 | blade-gateway `provider/RequestProvider.java` + `filter/InnerFilter.java` | 网关对外拦截含 `feign` 保留段的请求、返回 403;判定只认首段 `feign`,采用「解码 + 逐段精确比对」按容器归一化,杜绝 `//`、`/./`、`;params`、`%编码` 变形绕过(§5.6②) |
 
 ---
 

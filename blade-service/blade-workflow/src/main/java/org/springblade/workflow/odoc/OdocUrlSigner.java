@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  * 读取（与 blade-doc 同一张 {@code doc_engine_setting} 表），保证跨服务签发/验签同源，
  * 且前端保存设置后立即生效，无需重启。</p>
  *
- * <p>端点校验：签名有效 或 已登录会话 任一通过；签名防未授权枚举下载（E9 DOC-P0-4 同款）。</p>
+ * <p>端点校验：签名有效 或 已登录会话 任一通过；签名防未授权枚举下载（既有规范 DOC-P0-4 同款）。</p>
  */
 @Component
 public class OdocUrlSigner {

@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
  * 公文段落模型（PDF / OFD 渲染器共用）。
  *
  * <p>由 {@link OdocDocxParser} 从套红 docx 解析得到：文本、是否加粗、是否红字、字号(pt)、
- * 水平对齐、是否为空行、是否首段。含公文常见判定（文号 / 标题层级），供两种渲染器复用，
+ * 水平按、是否为空行、是否首段。含公文常见判定（文号 / 标题层级），供两种渲染器复用，
  * 避免 PDF 与 OFD 两套实现各写一遍解析与规则。</p>
  */
 public class OdocPara {

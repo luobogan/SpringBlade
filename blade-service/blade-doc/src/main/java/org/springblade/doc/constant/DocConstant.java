@@ -5,7 +5,7 @@ import org.springblade.core.tool.constant.RoleConstant;
 /**
  * 内容引擎（DocEngine）模块常量。
  *
- * <p>对齐《泛微E9-内容引擎-SpringBlade落地规范》§3/§4 的权限点命名
+ * <p>按《既有规范-内容引擎-SpringBlade落地规范》§3/§4 的权限点命名
  * （doc:view / doc:edit / doc:publish / doc:download / doc:delete / doc:manage）。</p>
  */
 public interface DocConstant {
@@ -16,7 +16,7 @@ public interface DocConstant {
     /** 默认租户ID */
     String DEFAULT_TENANT_ID = "000000";
 
-    /** 内容管理角色别名（对齐 blade_role.role_alias） */
+    /** 内容管理角色别名（按 blade_role.role_alias） */
     String ROLE_DOC = "document";
 
     /**

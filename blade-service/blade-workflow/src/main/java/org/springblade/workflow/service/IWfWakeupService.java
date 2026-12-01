@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * S4 通用等待唤醒（2026-11-18）：统一收口 ReceiveTask.trigger 与 messageEventReceived 两种引擎唤醒。
  *
- * <p>对齐文档《全量BPMN元素启用与原有流程语义兼容架构分析》§4.2「ReceiveTask/消息」：
+ * <p>按文档《全量BPMN元素启用与原有流程语义兼容架构分析》§4.2「ReceiveTask/消息」：
  * 外部系统通过该服务把等待态流程唤醒，token 继续往下流。</p>
  */
 public interface IWfWakeupService {

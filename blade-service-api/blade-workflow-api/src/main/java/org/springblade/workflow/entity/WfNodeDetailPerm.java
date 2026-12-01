@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 节点级明细表权限
  *
- * <p>对齐 ecology {@code workflow_nodeformgroup}（其前端以 10 位定长权限串
+ * <p>按{@code workflow_nodeformgroup}（其前端以 10 位定长权限串
  * {@code detailgroupattr} 传递：新增/编辑/删除/隐藏空行/默认新增/必须新增/
  * SAP多行/打印序号/允许滚动/开启分页）。本项目按语义拆为独立列。</p>
  */
@@ -48,7 +48,7 @@ public class WfNodeDetailPerm extends TenantEntity {
     @Schema(description = "必须至少一条")
     private Integer required;
 
-    // ---------------- 明细表打印设置（对齐 ecology detailgroupattr 后三位：打印序号 / 允许滚动 / 开启分页）----------------
+    // ---------------- 明细表打印设置（按detailgroupattr 后三位：打印序号 / 允许滚动 / 开启分页）----------------
     @Schema(description = "打印序号（打印时是否编行号）1=打印 0=不打印；NULL=未配置（运行期按 0）")
     private Integer printSerial;
 

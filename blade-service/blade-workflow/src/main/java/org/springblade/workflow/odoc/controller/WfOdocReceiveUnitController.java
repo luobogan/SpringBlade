@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 收发文单位控制器（对应 E9 DOCRECEIVEUNIT）。
+ * 收发文单位控制器（对应 既有规范 DOCRECEIVEUNIT）。
  *
  * <p>路径与其它 odoc 控制器同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。</p>
  */

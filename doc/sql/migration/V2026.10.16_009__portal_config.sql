@@ -6,11 +6,11 @@
 -- 影响表    : 新建 blade_portal_config；blade_menu（配置项管理页菜单 1 + 权限按钮 2）、
 --             blade_role_menu（授权）
 -- 变更类型  : DDL + DML
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §16.6（portalconfig 配置项）
---              泛微 portalconfig 表（ccode/vvalue/name/note）+ PortalConfigUtil
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §16.6（portalconfig 配置项）
+--              既有规范 portalconfig 表（ccode/vvalue/name/note）+ PortalConfigUtil
 --              （get/set/refresh + StaticObj 进程内缓存）；管理端列出配置项并可编辑取值。
 -- 本地化说明:
---              1) 租户维度（tenant_id + ccode 唯一），对标泛微全局单例；
+--              1) 租户维度（tenant_id + ccode 唯一），对标既有规范全局单例；
 --              2) 进程内缓存用 ConcurrentHashMap + TTL（不引第三方缓存库），
 --                 set 后 refresh 即时失效；
 --              3) 种子配置项均有真实代码消费点（非死配置）：
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_config` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_tenant_ccode` (`tenant_id`, `ccode`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户配置项（对标泛微 portalconfig §16.6）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户配置项（对标既有规范 portalconfig §16.6）';
 
 -- 2) 种子配置项（均有真实消费点）--------------------------------------------------
 INSERT INTO `blade_portal_config`

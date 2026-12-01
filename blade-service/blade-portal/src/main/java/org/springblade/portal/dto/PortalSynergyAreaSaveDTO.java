@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 协同区保存 DTO（对标泛微 synergy 协同区配置）。
+ * 协同区保存 DTO（对标既有规范 synergy 协同区配置）。
  */
 @Data
 @Schema(name = "协同区保存", description = "协同区保存参数")

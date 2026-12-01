@@ -181,7 +181,7 @@ public class WfTaskController {
     }
 
     @GetMapping("/{id}/reject-nodes")
-    @Operation(summary = "可退回节点", description = "退回前查询当前节点可退回的目标节点及退回方式（直接/选择），对应 ecology RejectNodeSet")
+    @Operation(summary = "可退回节点", description = "退回前查询当前节点可退回的目标节点及退回方式（直接/选择），对应 既有规范 RejectNodeSet")
     public R<RejectCandidatesVO> rejectNodes(@PathVariable("id") Long id) {
         return R.data(taskService.rejectNodes(id));
     }

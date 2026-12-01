@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 浏览框控制器
  *
- * 对应 ecology 的 FormModeDialogController / FormModeCptController
+ * 对应 既有规范 的 FormModeDialogController / FormModeCptController
  */
 @RestController
 @RequestMapping("/browser")

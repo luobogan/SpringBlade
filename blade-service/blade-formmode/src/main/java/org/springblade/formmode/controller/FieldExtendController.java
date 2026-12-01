@@ -11,11 +11,11 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * 字段扩展属性控制器
- * 对标泛微E9 ModeFormFieldExtend 表
+ * 对标既有规范 ModeFormFieldExtend 表
  */
 @RestController
 @RequestMapping("/field-extend")
-@Tag(name = "字段扩展属性管理", description = "字段扩展属性管理（对标泛微E9）")
+@Tag(name = "字段扩展属性管理", description = "字段扩展属性管理（对标既有规范）")
 @RequiredArgsConstructor
 public class FieldExtendController {
 

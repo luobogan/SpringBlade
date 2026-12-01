@@ -23,14 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 门户应用设置 + 个人通用设置控制器
- * <p>对标泛微 portalsetting（§16.3，全局单例 + 同步到所有人）与 accountmore（§14.2 I，
+ * <p>对标既有规范 portalsetting（§16.3，全局单例 + 同步到所有人）与 accountmore（§14.2 I，
  * 个人字体/布局/更多菜单显隐）。</p>
  * <p>写接口双层门禁：HAS_AUTH + PortalRightUtil.check(PERM_SETTING_MAINT)；
  * 个人设置接口仅需登录（userId 取登录人，防越权）。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "门户应用设置", description = "全局应用设置 + 个人通用设置（对标泛微 portalsetting/accountmore）")
+@Tag(name = "门户应用设置", description = "全局应用设置 + 个人通用设置（对标既有规范 portalsetting/accountmore）")
 public class PortalSettingController {
 
 	private final IPortalSettingService settingService;

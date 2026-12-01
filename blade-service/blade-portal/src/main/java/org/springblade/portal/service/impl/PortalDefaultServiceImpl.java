@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * 门户默认首页（按机构）服务实现
- * <p>对标泛微 defaultportal（§13.8）。写操作经 {@link IPortalLogService} 埋点审计。</p>
+ * <p>对标既有规范 defaultportal（§13.8）。写操作经 {@link IPortalLogService} 埋点审计。</p>
  */
 @Service
 @RequiredArgsConstructor

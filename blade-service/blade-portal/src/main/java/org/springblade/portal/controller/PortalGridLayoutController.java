@@ -22,14 +22,14 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 特色门户（门户网格布局）控制器（对标泛微 tsportal §16.2）
+ * 特色门户（门户网格布局）控制器（对标既有规范 tsportal §16.2）
  * <p>前端标签为「特色门户」，后端管理门户网格布局：按 layout_type 分
  * 登录前门户(login)/登录后门户(theme)，支持启用(layout_use)、默认入口
  * (layout_default_entrance，同类型唯一)、使用限制共享。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "特色门户", description = "门户网格布局维护（对标泛微 hp_grid_layout）")
+@Tag(name = "特色门户", description = "门户网格布局维护（对标既有规范 hp_grid_layout）")
 public class PortalGridLayoutController {
 
 	private final IPortalGridLayoutService gridLayoutService;

@@ -67,12 +67,12 @@ public class User extends TenantEntity {
 	 */
 	private String password;
 	/**
-	 * 工号（对齐 ecology workcode；租户内唯一，可由编码规则自动生成）
+	 * 工号（按workcode；租户内唯一，可由编码规则自动生成）
 	 */
 	@Schema(description = "工号")
 	private String workCode;
 	/**
-	 * 人员状态（对齐 ecology hrmresource.status 经典枚举：0 试用 / 1 正式 / 2 临时 / 3 延期 / 4 解聘 / 5 退休；新建默认正式）
+	 * 人员状态（按hrmresource.status 经典枚举：0 试用 / 1 正式 / 2 临时 / 3 延期 / 4 解聘 / 5 退休；新建默认正式）
 	 */
 	@Schema(description = "人员状态:0试用 1正式 2临时 3延期 4解聘 5退休")
 	private Integer personStatus;
@@ -132,7 +132,7 @@ public class User extends TenantEntity {
 	private String postId;
 
 	/**
-	 * 主管用户ID（上级 / 直线经理，贴近 E9 ManagerID）。为空表示该用户无直属主管。
+	 * 主管用户ID（上级 / 直线经理，贴近 既有规范 ManagerID）。为空表示该用户无直属主管。
 	 */
 	@Schema(description = "主管用户ID")
 	@TableField("manager_id")
@@ -241,7 +241,7 @@ public class User extends TenantEntity {
 	private String themeSetting;
 
 	/**
-	 * 自定义字段值：fieldId -> value（P2，对齐 ecology cus_fielddata）
+	 * 自定义字段值：fieldId -> value（P2，按cus_fielddata）
 	 * 非持久化列：保存时由 UserServiceImpl 写入 blade_user_ext_data，读取走 /user/ext-data。
 	 */
 	@Schema(description = "自定义字段值(fieldId->value,非持久化列)")

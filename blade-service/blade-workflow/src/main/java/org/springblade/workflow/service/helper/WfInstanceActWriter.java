@@ -23,7 +23,7 @@ import java.util.Date;
  *
  * <p><b>事务</b>：本类无 {@code @Transactional}；调用方（{@code WfInstanceServiceImpl.start}、
  * {@code WfWriteHelper} 生命周期动作）已处于事务中，且 ACT_* 与 wf_* 共用同一 DataSource，
- * 故 {@link JdbcTemplate} 的 UPDATE 自动加入同一事务，与引擎插入同提交/回滚（对齐 V9 回滚验证）。</p>
+ * 故 {@link JdbcTemplate} 的 UPDATE 自动加入同一事务，与引擎插入同提交/回滚（按 V9 回滚验证）。</p>
  *
  * <p><b>开关</b>：{@code blade.workflow.instance-act-write.enabled} 默认 false —— 关闭时所有方法
  * 空操作，完全不改变现有写入行为（H2 单测与现网默认零影响）。开启后写回 ACT_*。</p>

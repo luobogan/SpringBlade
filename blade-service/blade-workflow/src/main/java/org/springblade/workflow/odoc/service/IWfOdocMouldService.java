@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 红头模板/书签/字段映射管理。
  *
- * <p>对应 E9 docmould / MouldBookMark / DocMouldBookMark。套红模板是含红头与书签的
+ * <p>对应 既有规范 docmould / MouldBookMark / DocMouldBookMark。套红模板是含红头与书签的
  * .docx；上传后扫描书签，建立「书签 → 表单字段」映射，供套红合成取值。</p>
  */
 public interface IWfOdocMouldService {

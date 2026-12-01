@@ -26,7 +26,7 @@ import java.util.Optional;
 /**
  * 内容引擎 - 外发分享（N-5）。
  *
- * <p><b>修复 E9「外发无 token、无有效期、链接永久有效」</b>：外发链接必须持<b>带时效的签名 token</b>
+ * <p><b>修复 既有规范「外发无 token、无有效期、链接永久有效」</b>：外发链接必须持<b>带时效的签名 token</b>
  * （复用 {@link DocUrlSigner}，默认 5 分钟），过期即拒；从根上杜绝永久有效的外发漏洞。</p>
  */
 @RestController

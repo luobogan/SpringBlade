@@ -13,7 +13,7 @@
 --             ALTER TABLE modedatashare_single DROP COLUMN showlevel, DROP COLUMN showlevel2;
 --
 -- 背景
---   E9 存在独立于 righttype/sharelevel 的「第三权限轴」：showlevel ≤ 用户seclevel ≤ showlevel2。
+--   既有规范 存在独立于 righttype/sharelevel 的「第三权限轴」：showlevel ≤ 用户seclevel ≤ showlevel2。
 --   SB 此前完全没有该维度。本脚本搭建能力框架，但：
 --     ① 全局开关 blade.formmode.seclevel.enforce 默认 false —— 未配置密级时零影响；
 --     ② blade_user.security_level 默认 0（= 最低密级），不自动给存量用户赋值；
@@ -24,19 +24,19 @@
 USE `blade`;
 
 ALTER TABLE blade_user
-  ADD COLUMN security_level int NOT NULL DEFAULT 0 COMMENT '数据密级（0~100，E9 seclevel 语义；默认0=最低，不自动赋值）';
+  ADD COLUMN security_level int NOT NULL DEFAULT 0 COMMENT '数据密级（0~100，既有规范 seclevel 语义；默认0=最低，不自动赋值）';
 
 ALTER TABLE moderightinfo
-  ADD COLUMN showlevel int NULL COMMENT '密级下限（E9 showlevel，0~100）' AFTER includesub,
-  ADD COLUMN showlevel2 int NULL COMMENT '密级上限（E9 showlevel2，NULL=9999不封顶）' AFTER showlevel;
+  ADD COLUMN showlevel int NULL COMMENT '密级下限（既有规范 showlevel，0~100）' AFTER includesub,
+  ADD COLUMN showlevel2 int NULL COMMENT '密级上限（既有规范 showlevel2，NULL=9999不封顶）' AFTER showlevel;
 
 ALTER TABLE modedatasharerule
-  ADD COLUMN showlevel int NULL COMMENT '密级下限（E9 showlevel，0~100）' AFTER condition_enabled,
-  ADD COLUMN showlevel2 int NULL COMMENT '密级上限（E9 showlevel2，NULL=9999不封顶）' AFTER showlevel;
+  ADD COLUMN showlevel int NULL COMMENT '密级下限（既有规范 showlevel，0~100）' AFTER condition_enabled,
+  ADD COLUMN showlevel2 int NULL COMMENT '密级上限（既有规范 showlevel2，NULL=9999不封顶）' AFTER showlevel;
 
 ALTER TABLE modedatashare_single
-  ADD COLUMN showlevel int NULL COMMENT '密级下限（E9 showlevel，0~100）' AFTER matrix_value_field,
-  ADD COLUMN showlevel2 int NULL COMMENT '密级上限（E9 showlevel2，NULL=9999不封顶）' AFTER showlevel;
+  ADD COLUMN showlevel int NULL COMMENT '密级下限（既有规范 showlevel，0~100）' AFTER matrix_value_field,
+  ADD COLUMN showlevel2 int NULL COMMENT '密级上限（既有规范 showlevel2，NULL=9999不封顶）' AFTER showlevel;
 
 -- 校验输出
 SHOW COLUMNS FROM blade_user LIKE 'security_level';

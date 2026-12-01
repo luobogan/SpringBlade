@@ -7,7 +7,7 @@
 -- 是否幂等: 是（CREATE TABLE IF NOT EXISTS）
 -- 是否丢数据: 否
 -- 回滚脚本: 见各表 DROP TABLE IF EXISTS
--- 决策依据: 泛微节点信息「自定义操作」（自定义按钮 + 动作明细 + 权限 + $field$ 占位符）与「按操作类型默认签字意见」。
+-- 决策依据: 既有规范节点信息「自定义操作」（自定义按钮 + 动作明细 + 权限 + $field$ 占位符）与「按操作类型默认签字意见」。
 -- ============================================================================
 
 USE `blade_workflow`;
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `wf_custom_operation_action` (
     `op_id`          BIGINT       NOT NULL                COMMENT '关联 wf_custom_operation.id',
     `url`            VARCHAR(512) NULL                    COMMENT '动作类型=URL 时的地址（支持 $field$ 占位符）',
     `http_method`    VARCHAR(8)   NULL DEFAULT 'POST'     COMMENT 'URL 请求方法',
-    `flow_operation` VARCHAR(64)  NULL                    COMMENT '动作类型=流程操作时的动作标识（对齐 WfCustomAction 注册 key）',
+    `flow_operation` VARCHAR(64)  NULL                    COMMENT '动作类型=流程操作时的动作标识（按 WfCustomAction 注册 key）',
     `interface_name` VARCHAR(128) NULL                    COMMENT '动作类型=接口时的接口名（扩展位）',
     `param_expr`     TEXT         NULL                    COMMENT '参数表达式（支持 $field$ 占位符，JSON 或表单串）',
     `opinion`        VARCHAR(255) NULL                    COMMENT '执行后写入的签字意见',

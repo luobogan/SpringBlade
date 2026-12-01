@@ -31,7 +31,7 @@ public interface DocDetailMapper extends BaseMapper<DocDetail> {
     int updateStatusByApproveInstId(@Param("instId") Long instId, @Param("status") int status);
 
     /**
-     * 记录级可见性检索（等价 E9 DocShareUtil.getOnlyHasRight）：
+     * 记录级可见性检索（等价 既有规范 DocShareUtil.getOnlyHasRight）：
      * 仅返回「我创建的 + 共享给我(人员/部门/角色/分部/所有人) + 我管理的目录下的文档」；
      * allVisible=true（超管/内容管理员）时跳过权限裁剪，返回租户内全部。
      *

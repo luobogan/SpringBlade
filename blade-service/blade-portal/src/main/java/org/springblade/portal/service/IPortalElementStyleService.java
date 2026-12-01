@@ -6,7 +6,7 @@ import org.springblade.portal.entity.PortalElementStyle;
 import java.util.List;
 
 /**
- * 元素样式库/头条样式库服务（对标泛微 §15.3 B3 elementstylelib / B4 headlinestyle）
+ * 元素样式库/头条样式库服务（对标既有规范 §15.3 B3 elementstylelib / B4 headlinestyle）
  */
 public interface IPortalElementStyleService {
 

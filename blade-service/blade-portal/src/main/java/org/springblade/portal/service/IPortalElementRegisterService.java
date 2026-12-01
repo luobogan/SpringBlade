@@ -6,7 +6,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * 元素注册服务（对标泛微 elementregister §15.3 B5 + developguide §15.3 B6）
+ * 元素注册服务（对标既有规范 elementregister §15.3 B5 + developguide §15.3 B6）
  */
 public interface IPortalElementRegisterService {
 

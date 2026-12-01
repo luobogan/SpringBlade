@@ -410,9 +410,9 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             ? instanceMapper.selectById(dto.getInstanceId()) : null;
         boolean testInst = saveInst != null && saveInst.getIsTest() != null && saveInst.getIsTest() == 1;
 
-        // ★ 服务端按布局公式重算（对齐 E9「公式结果入库」）：
+        // ★ 服务端按布局公式重算（按「公式结果入库」）：
         //   公式配置挂在布局 cellData[r][c].f + formulaCfg.destField 上，
-        //   保存前按当前节点布局重算一次，把结果写进目标字段（E9 destfield 语义）。
+        //   保存前按当前节点布局重算一次，把结果写进目标字段（既有规范 destfield 语义）。
         //   这样「业务表 / 快照 / 引擎变量」三处用同一份值，前端算错或被篡改都不会写入脏数据。
         Map<String, Object> fieldValues = dto.getFieldValues() == null
             ? new LinkedHashMap<>() : new LinkedHashMap<>(dto.getFieldValues());
@@ -459,7 +459,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
      * 按当前节点布局重算公式，把结果写进目标字段（服务端权威口径）。
      *
      * <p>布局读取失败 / 无公式 / 公式出错时均<b>降级跳过</b>：保留前端提交的值，
-     * 不阻断整表保存（与 E9「公式算错只影响该公式」的行为一致）。</p>
+     * 不阻断整表保存（与 既有规范「公式算错只影响该公式」的行为一致）。</p>
      */
     private void applyLayoutFormulas(Long formId, String nodeKey, Map<String, Object> fieldValues) {
         try {

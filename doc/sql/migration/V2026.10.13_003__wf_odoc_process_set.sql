@@ -14,7 +14,7 @@
 -- 背景
 --   方案 §3.2.3：流程侧扩展。wf_odoc_process_set 承载「流程级开关」（offical_type、正文字段、
 --   套红/签章/清稿/打印节点、layout_format 三层开关等），是 L1/L2 共存与流程级灰度的核心；
---   wf_odoc_request 冗余公文关键信息（对应 E9 odoc_requestdoc），每次流转提交后重建。
+--   wf_odoc_request 冗余公文关键信息（对应 既有规范 odoc_requestdoc），每次流转提交后重建。
 
 CREATE TABLE IF NOT EXISTS `wf_odoc_process_set` (
     `id`                    BIGINT       NOT NULL COMMENT 'ID(雪花)',

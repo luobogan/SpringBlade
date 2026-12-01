@@ -8,7 +8,7 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（information_schema 守卫加列；CREATE TABLE IF NOT EXISTS；菜单/授权按 code/id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §15.2 A1(loginpage) / §16.1(loginportal/SystemLoginTemplate) / §20.4
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §15.2 A1(loginpage) / §16.1(loginportal/SystemLoginTemplate) / §20.4
 --              登录前门户 = 登录页皮肤(背景/Logo/登录框/二维码/版权) + 登录前门户页(page_type=0)
 -- 说明      : page_type 0=登录前门户 1=登录后门户（默认 1，存量页不受影响）；
 --              登录皮肤支持当前启用(is_current) + 定时切换(open_timer+timer_start/end，拉模式)。
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_login_template` (
   UNIQUE KEY `uk_tenant_name` (`tenant_id`, `template_name`),
   KEY `idx_is_current` (`is_current`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='登录前门户皮肤模板（对标泛微 SystemLoginTemplate）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='登录前门户皮肤模板（对标既有规范 SystemLoginTemplate）';
 
 -- 3) 种子：默认登录皮肤（当前启用）---------------------------------------------
 INSERT INTO `blade_portal_login_template`

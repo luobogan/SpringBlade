@@ -1,7 +1,7 @@
 package org.springblade.workflow.action;
 
 /**
- * 自定义接口动作（对齐 ecology E9 {@code weaver.interfaces.workflow.action}）。
+ * 自定义接口动作（按{@code 外部系统自定义动作接口}）。
  *
  * <p>在「注册自定义接口」里登记的 {@code 接口动作类文件} 必须是**类全名**，
  * 且该类必须实现本接口；节点前后附加操作选用该动作后，流转时由

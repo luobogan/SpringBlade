@@ -57,7 +57,7 @@ public interface IMessageService extends BaseService<Message> {
 	/**
 	 * 单条消息已读（二期 T8）：写 read_log（幂等）+ 该会话未读 -1 + 推送最新未读数
 	 *
-	 * <p>供流程通知卡片「点击即单条已读」使用（对齐 ecology 点击消息置已读）。</p>
+	 * <p>供流程通知卡片「点击即单条已读」使用（按点击消息置已读）。</p>
 	 *
 	 * @param messageId 消息ID
 	 * @param user      当前用户
@@ -66,7 +66,7 @@ public interface IMessageService extends BaseService<Message> {
 	Boolean markOneRead(Long messageId, BladeUser user);
 
 	/**
-	 * 回写通知业务状态（二期 T9，对齐 ecology updateBizState）：把同业务引用的
+	 * 回写通知业务状态（二期 T9，按updateBizState）：把同业务引用的
 	 * 流程通知（category=2）批量标记目标状态，幂等
 	 *
 	 * @param dto 回写参数（tenantId/bizRefType/bizRefId/bizState 必传）

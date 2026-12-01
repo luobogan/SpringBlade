@@ -79,7 +79,7 @@ PersonOrgField（表单字段壳）→ PersonOrgPicker（isMobile 分支切手�
 ## 4. 统一 props 契约
 
 **唯一定义处：`fieldTypes.ts` 的 `FieldControlBaseProps`**（`FieldControl.tsx` 与
-`MobileFieldControl.tsx` 都 import 它）。这样新增属性必须两端都实现，从编译期强制对齐，
+`MobileFieldControl.tsx` 都 import 它）。这样新增属性必须两端都实现，从编译期强制按，
 同时避免 `FieldControl ↔ MobileFieldControl` 循环依赖。
 
 | 属性 | 类型 | 默认 | 说明 |
@@ -92,7 +92,7 @@ PersonOrgField（表单字段壳）→ PersonOrgPicker（isMobile 分支切手�
 | `readOnly` | `boolean` | - | 只读（预览/打印态），与 `disabled` 等价 |
 | `placeholder` | `string` | - | 占位符 |
 | `status` | `'' \| 'error'` | - | 校验失败红框 |
-| `browserType` | `number` | - | 仅 `browser`：E9 浏览按钮编号 |
+| `browserType` | `number` | - | 仅 `browser`：既有规范 浏览按钮编号 |
 | `multiple` | `boolean` | - | 仅 `browser`；不传按 `isBrowserTypeMultiple()` 推导 |
 | `maxLength` | `number` | `200` | 文本最大长度 |
 | `rows` | `number` | `3`(PC)/`4`(手机) | textarea 行数 |
@@ -144,13 +144,13 @@ antd 的控件按桌面鼠标交互设计（24px 高、13px 字号、下拉浮�
 antd-mobile 专为 H5 触屏设计：48px 级触控高度、滚轮式底部弹层、`Switch` 开关、
 自带 `:active` 按压反馈与惯性滚动。
 
-### 6.2 主题对齐
+### 6.2 主题按
 
 antd-mobile 通过 CSS 变量定制主题。`MobileFieldControl` 首次渲染时注入一次：
 
 ```css
 :root {
-  --adm-color-primary: #1677ff;   /* 对齐 antd 主色 */
+  --adm-color-primary: #1677ff;   /* 按 antd 主色 */
   --adm-color-text: #333333;
   --adm-color-border: #d9d9d9;
   --adm-font-size-main: 16px;
@@ -287,7 +287,7 @@ import { mapFieldToControlType, resolveBrowserType } from '@/components/FormMode
    必须在容器层显式下发字体/字号/字重（`FieldCell` 已处理）。
 4. **`ExcelPreview` 的 isMobile 仍用自研 `detectMobile()` + Segmented**：这是有意的 ——
    它需要让人在桌面上手动切到手机布局做验证；`variant='auto'` 能力已开放给其他消费方。
-5. **多语言字段值未清洗**：E9 导入的 `~7中文~8英文~9繁体` 标记语法目前按原样显示，
+5. **多语言字段值未清洗**：既有规范 导入的 `~7中文~8英文~9繁体` 标记语法目前按原样显示，
    涉及取值清洗，改动会同时影响两端，需单独评估。
 
 ---
@@ -295,6 +295,6 @@ import { mapFieldToControlType, resolveBrowserType } from '@/components/FormMode
 ## 10. 相关文档
 
 - 组件实现内的详细注释：`ant-design-pro/src/components/FormMode/README.md`
-- 字段属性配置（对标泛微 E9）：`doc/md/泛微E9表单建模字段属性配置详解.md`
+- 字段属性配置（对标既有规范）：`doc/md/既有规范表单建模字段属性配置详解.md`
 - 表单建模整体分析：`doc/md/表单建模功能分析报告.md`
 - 字段权限优先级：`doc/md/字段权限优先级链.md`

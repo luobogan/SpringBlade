@@ -25,7 +25,7 @@ SELECT UUID_SHORT(),
        p.`id`,
        'portal_default_org', '机构默认首页', 'portal_default_org', '/portal/defaultportal', 'api', 6,
        1, 1, 0, 0,
-       '机构默认首页（普通子菜单 → 组件 ./pages/Portal/DefaultPortal/index.tsx；对标泛微 defaultportal）',
+       '机构默认首页（普通子菜单 → 组件 ./pages/Portal/DefaultPortal/index.tsx；对标既有规范 defaultportal）',
        0, '000000', 1
 FROM `blade_menu` p
 WHERE p.`code` = 'portal' AND p.`is_deleted` = 0

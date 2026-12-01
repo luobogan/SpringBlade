@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 流程节点实体
  *
- * <p>对齐 ecology {@code workflow_flownode} / {@code workflow_nodebase}。</p>
+ * <p>按{@code workflow_flownode} / {@code workflow_nodebase}。</p>
  * <ul>
  *   <li>node_type：0创建 1审批 2提交 3归档 5等待 6自动处理（NodeType）</li>
  *   <li>sign_order：0或签 1会签 2依次 3抄送不需提交 4抄送需提交（SignOrder）</li>

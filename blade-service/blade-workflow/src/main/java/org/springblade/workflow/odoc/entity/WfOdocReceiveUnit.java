@@ -7,10 +7,10 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 收发文单位档案（对应泛微 E9 {@code DOCRECEIVEUNIT}）。
+ * 收发文单位档案（对应既有规范 {@code DOCRECEIVEUNIT}）。
  *
  * <p>支撑「主送/抄送/收文单位」从自由文本升级为可选单位档案；支持内部/外部单位与
- * 层级（superiorId）。密级收发限制（E9 {@code SENDREUNITRESTRICTIONS}）为路由规则，
+ * 层级（superiorId）。密级收发限制（既有规范 {@code SENDREUNITRESTRICTIONS}）为路由规则，
  * 暂不建模，留后续。</p>
  */
 @Data

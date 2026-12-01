@@ -7,7 +7,7 @@ import java.io.Serializable;
 
 /**
  * 新闻模板保存入参（新增/编辑）
- * 对标泛微 PAGENEWSTEMPLATE §15.4 C1
+ * 对标既有规范 PAGENEWSTEMPLATE §15.4 C1
  */
 @Data
 @Schema(name = "门户新闻模板入参", description = "新增/编辑新闻模板（inner/outer）")

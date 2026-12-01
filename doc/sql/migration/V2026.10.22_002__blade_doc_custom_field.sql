@@ -1,6 +1,6 @@
 -- V2026.10.22_002__blade_doc_custom_field.sql
 -- 内容引擎 · 自定义字段体系（C-2）：doc_custom_field(定义) + doc_custom_field_value(值)。
--- 对齐 E9 cus_formdict / cus_fielddata；加密字段值落密文（is_encrypted=1，见 DocFieldCrypto）。
+-- 按cus_formdict / cus_fielddata；加密字段值落密文（is_encrypted=1，见 DocFieldCrypto）。
 -- 幂等：CREATE TABLE IF NOT EXISTS；库无关（作用于当前 DATABASE()）。
 
 CREATE TABLE IF NOT EXISTS `doc_custom_field` (

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 节点超时规则控制器（对齐泛微节点信息「超时设置」）。
+ * 节点超时规则控制器（按节点信息「超时设置」）。
  *
  * <p>多条规则按节点配置：起算方式 / 截止方式（相对时长·固定时刻·表单时间字段）/
  * 超时动作（自动通过·流转·指定操作者·提醒）+ 提醒通道与对象。</p>

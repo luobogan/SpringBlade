@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * 内容引擎 - 目录管理控制器。
  *
- * <p>对齐《泛微E9-内容引擎-SpringBlade落地规范》§3：每个端点 {@code @PreAuth}；
+ * <p>按《既有规范-内容引擎-SpringBlade落地规范》§3：每个端点 {@code @PreAuth}；
  * 内部 QueryWrapper 参数化（守 DOC-P0-2 / G2）；写操作用 POST/DELETE（守 G1）；
  * 分部隔离由 DataScope 追加（守 FNA-N1 / DET-P0-2 / CUBE-N1）。</p>
  */

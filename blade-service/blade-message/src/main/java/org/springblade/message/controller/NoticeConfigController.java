@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 流程通知用户级接收配置（三期 T11.1，对齐 ecology ECOLOGY_MESSAGE_CONFIG）
+ * 流程通知用户级接收配置（三期 T11.1，按LEGACY_MESSAGE_CONFIG）
  *
  * <p>语义："只存偏离默认值的记录"——默认全部接收；屏蔽=写 enabled=0；
  * 恢复接收=删行。flow_key 支持 '*'（全部流程），精确配置优先于通配。</p>

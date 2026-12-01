@@ -11,7 +11,7 @@
 --               已办事宜  → /workflow/done
 --               我的请求  → /workflow/request
 --             顶级「流程中心」只作分组，route_url 留空（点击不跳转，展开子级）。
---             menu_type 默认 front（门户左侧导航，对标泛微 leftmenu）；
+--             menu_type 默认 front（门户左侧导航，对标既有规范 leftmenu）；
 --             若要放到门户顶部导航，把下面 @mt 改成 'top' 即可。
 -- 图标      : 仅限前端 APP_ICON_MAP 已映射的图标名（cluster/edit/profile/solution/table），
 --             未映射的名字会回退成 AppstoreOutlined。

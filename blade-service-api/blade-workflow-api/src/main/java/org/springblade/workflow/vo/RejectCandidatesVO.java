@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 可退回节点集合（退回前查询）。
  *
- * <p>对应 ecology 退回时前端 {@code RejectNodeSet.jsp} 取到的候选节点 + 退回方式。</p>
+ * <p>对应 既有规范 退回时前端 {@code 外部系统同类退回设置界面} 取到的候选节点 + 退回方式。</p>
  */
 @Data
 @Schema(description = "可退回节点集合（退回前查询）")

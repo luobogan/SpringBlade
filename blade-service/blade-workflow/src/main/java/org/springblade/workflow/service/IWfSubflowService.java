@@ -5,7 +5,7 @@ import org.springblade.workflow.entity.WfProcessNode;
 /**
  * 子流程高级设置语义服务。
  *
- * <p>对齐 ecology 子流程「全部归档才能提交 / 数据汇总 / 全部归档后提醒 / 归档后自动流转」：
+ * <p>按子流程「全部归档才能提交 / 数据汇总 / 全部归档后提醒 / 归档后自动流转」：
  * 触发子流程时登记 {@code wf_subflow_request}，子流程归档时回写状态并据此阻塞主流程归档、
  * 汇总数据、发送提醒、自动推进主流程。</p>
  */

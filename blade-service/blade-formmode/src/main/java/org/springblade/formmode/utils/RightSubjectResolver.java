@@ -195,7 +195,7 @@ public class RightSubjectResolver {
     /**
      * 解析当前用户的分部 ID 集合（blade_dept.subcompany_id，按用户所属部门反查）。
      *
-     * <p>对标 E9 rolelevel=1（分部级）授权主体；用户无部门 / 部门无分部时返回空集合。</p>
+     * <p>对标 既有规范 rolelevel=1（分部级）授权主体；用户无部门 / 部门无分部时返回空集合。</p>
      */
     @Cacheable(cacheManager = "formmodeCacheManager", cacheNames = "subject:subcompany", key = "#userId")
     public Set<Long> resolveSubcompanyIds(Long userId) {

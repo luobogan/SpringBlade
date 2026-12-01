@@ -35,7 +35,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 门户菜单服务实现（对标泛微 portalmenu §14）
+ * 门户菜单服务实现（对标既有规范 portalmenu §14）
  */
 @Slf4j
 @Service
@@ -272,7 +272,7 @@ public class PortalMenuServiceImpl implements IPortalMenuService {
 		}
 		String tenantId = (user == null || user.getTenantId() == null || user.getTenantId().isBlank())
 			? "000000" : user.getTenantId();
-		// region 生效（对标泛微 leftmenu/topmenu 分工 §14.1）：
+		// region 生效（对标既有规范 leftmenu/topmenu 分工 §14.1）：
 		//   front = 前端菜单（左侧导航，返回完整树）
 		//   top   = 后端/顶部菜单（仅返回一级节点，顶部导航只呈现一级入口）
 		boolean topOnly = PortalConstant.MENU_TYPE_TOP.equalsIgnoreCase(

@@ -5,8 +5,8 @@
 -- 目标库    : blade
 -- 影响表    : blade_portal_menu（MODIFY 注释 + INSERT report 类型种子）
 -- 变更类型  : DDL(注释) + DML
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §14.2 D（reportMenu 报表菜单）
---              泛微：维护「我的报表」报表类菜单（本质是 menutype=report 的子集，
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §14.2 D（reportMenu 报表菜单）
+--              既有规范：维护「我的报表」报表类菜单（本质是 menutype=report 的子集，
 --              根节点 id=10），无独立报表菜单表，复用 MAINMENUINFO/MAINMENUCONFIG；
 --              数据源 MenuUtil("top","report",...)。
 -- 本地化说明:

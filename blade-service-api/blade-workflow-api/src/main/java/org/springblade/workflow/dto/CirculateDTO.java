@@ -10,7 +10,7 @@ import java.util.List;
  * 抄送 / 传阅请求
  *
  * <p>对应 {@code POST /task/{id}/circulate}。
- * logType 记为 CIRCULATE(t)；抄送人任务状态为 8抄送（对齐 isremark）。</p>
+ * logType 记为 CIRCULATE(t)；抄送人任务状态为 8抄送（按 isremark）。</p>
  */
 @Data
 @Schema(description = "抄送/传阅请求")

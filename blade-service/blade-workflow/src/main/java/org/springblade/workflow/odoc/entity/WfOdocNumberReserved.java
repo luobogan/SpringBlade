@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.time.LocalDateTime;
 
 /**
- * 文号保留号（对应 E9 odoc_numberReserved，可选后期）
+ * 文号保留号（对应 既有规范 odoc_numberReserved，可选后期）
  *
  * <p>支持人工保留/跳过特定流水；唯一索引 (number_id, serial) 防重复保留，
  * expireTime 过期自动释放。</p>

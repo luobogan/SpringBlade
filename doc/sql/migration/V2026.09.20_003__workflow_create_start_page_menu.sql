@@ -3,7 +3,7 @@
 -- -----------------------------------------------------------------------------
 -- 版本      : V2026.09.20_003
 -- 目标库    : blade（blade_menu / blade_role_menu 所在库）
--- 影响表    : blade_menu（新增 1 行「按钮型组件菜单」；已存在则对齐 is_open）、blade_role_menu（授权）
+-- 影响表    : blade_menu（新增 1 行「按钮型组件菜单」；已存在则按 is_open）、blade_role_menu（授权）
 -- 变更类型  : DML
 -- 是否幂等  : 是（按 code 不存在才插入；授权按 menu_id+role_id 不存在才插入；is_open 用 <> 2 才更新）
 -- 是否丢数据: 否
@@ -49,7 +49,7 @@ FROM DUAL
 WHERE @p_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM `blade_menu` WHERE `code` = 'workflow_create_start' AND `is_deleted` = 0);
 
--- 1.1) 已存在的行（早期按 is_open=0 建）对齐为独立页 --------------------------------
+-- 1.1) 已存在的行（早期按 is_open=0 建）按为独立页 --------------------------------
 UPDATE `blade_menu`
    SET `is_open` = 2
  WHERE `code` = 'workflow_create_start' AND `is_deleted` = 0 AND `is_open` <> 2;

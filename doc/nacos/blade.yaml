@@ -141,7 +141,7 @@ mybatis-plus:
 
 #Blade配置
 blade:
-  # 账号默认初始密码（可配置；对齐 ecology ChgPasswdReminder）。重置密码 / Excel 导入用户时使用。
+  # 账号默认初始密码（可配置；按ChgPasswdReminder）。重置密码 / Excel 导入用户时使用。
   default-password: "123456"
   datasource:
     dev:

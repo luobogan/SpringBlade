@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 门户主题服务
- * <p>对标泛微 themestyle（主题库）/ themecenter（主题个性化中心）/ themeappoint（批量指定）
+ * <p>对标既有规范 themestyle（主题库）/ themecenter（主题个性化中心）/ themeappoint（批量指定）
  * / themesearch（使用查询）——四件套（§15.5 A1-A4）。</p>
  */
 public interface IPortalThemeService {
@@ -53,7 +53,7 @@ public interface IPortalThemeService {
 	 * <pre>优先级：用户偏好 &gt; 页面 theme_key &gt; 定时生效主题(openTimer 且在当前时段内)
 	 *       &gt; 租户默认主题 &gt; null</pre>
 	 * <p>定时切换为「拉模式」：请求时按当前时间比对 openTimer/timerStart/timerEnd，
-	 * 无调度器（对标泛微 GetMyThemeCmd.getUserTimerThemeInfo §18.2②）。</p>
+	 * 无调度器（对标既有规范 GetMyThemeCmd.getUserTimerThemeInfo §18.2②）。</p>
 	 */
 	ThemeVO resolveTheme(String pageThemeKey, Long userId, String tenantId);
 

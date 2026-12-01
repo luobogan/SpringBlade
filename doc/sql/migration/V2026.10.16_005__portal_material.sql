@@ -8,11 +8,11 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子/菜单按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §15.4 C1（newstemplate 新闻模板库）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §15.4 C1（newstemplate 新闻模板库）
 --             §15.4 C2（materiallib 图片素材库）
---             泛微 materiallib 纯文件系统无关系表；SpringBlade 落地为「文件存资源服务 +
---             元数据落表」，与 blade-resource/OSS 体系对齐（本地化偏差，见设计说明）。
---             泛微 newstemplate 落 PAGENEWSTEMPLATE(+LAYOUT) 两表；本方案合并为一张
+--             既有规范 materiallib 纯文件系统无关系表；SpringBlade 落地为「文件存资源服务 +
+--             元数据落表」，与 blade-resource/OSS 体系按（本地化偏差，见设计说明）。
+--             既有规范 newstemplate 落 PAGENEWSTEMPLATE(+LAYOUT) 两表；本方案合并为一张
 --             （layout_html 直接存版式 HTML，inner/outer 由 template_type 区分）。
 -- 回滚脚本  :
 --   DELETE rm FROM `blade_role_menu` rm JOIN `blade_menu` m ON m.id=rm.menu_id
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_material` (
   KEY `idx_dir` (`dir_name`),
   KEY `idx_type` (`material_type`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户素材库元数据（对标泛微 materiallib §15.4）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户素材库元数据（对标既有规范 materiallib §15.4）';
 
 -- -----------------------------------------------------------------------------
 -- 2) 新闻模板库（对标 PAGENEWSTEMPLATE §15.4 C1；inner/outer 两类排版模板）
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_news_template` (
   KEY `idx_type` (`template_type`),
   KEY `idx_is_default` (`is_default`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户新闻模板库（对标泛微 PAGENEWSTEMPLATE §15.4）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户新闻模板库（对标既有规范 PAGENEWSTEMPLATE §15.4）';
 
 -- -----------------------------------------------------------------------------
 -- 3) 种子：默认新闻模板（内部/外部各一）

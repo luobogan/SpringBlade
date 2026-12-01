@@ -10,7 +10,7 @@ import java.util.List;
  * 公文待办 / 已办 / 我的请求 查询条件。
  *
  * <p>officalType 经 {@code wf_odoc_request.offical_type} 收敛为公文 + 发文/收文/签报维度
- * （对应 E9 {@code workflow_base.isWorkflowDoc + officalType}）。</p>
+ * （对应 既有规范 {@code workflow_base.isWorkflowDoc + officalType}）。</p>
  */
 @Data
 @Schema(description = "公文列表查询条件")

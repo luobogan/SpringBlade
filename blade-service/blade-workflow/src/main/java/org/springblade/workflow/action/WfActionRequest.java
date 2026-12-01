@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 自定义接口动作的执行上下文（对齐 ecology E9 {@code RequestInfo}）。
+ * 自定义接口动作的执行上下文（按{@code RequestInfo}）。
  *
  * <p>由 {@link WfActionExecutor} 组装后传给 {@link IWfCustomAction#execute(WfActionRequest)}。</p>
  */

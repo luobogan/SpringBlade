@@ -1,7 +1,7 @@
 # Monitor「回退到指定节点」改造方案
 
 > 状态：**已实现并部署（后端实测通过；前端待硬刷新验证）**　｜　口径已定：**候选 = 已办理过的节点 + 创建/填单节点**
-> 关联文档：`泛微流程操作菜单与退回机制分析.md`、`SpringBlade-流程监控功能细化设计.md`
+> 关联文档：`既有规范流程操作菜单与退回机制分析.md`、`SpringBlade-流程监控功能细化设计.md`
 > 代码基线：`springBlade`（后端 `blade-service/blade-workflow` + `blade-service-api/blade-workflow-api`，前端 `ant-design-pro`）
 
 ---
@@ -31,7 +31,7 @@ openReject()
 
 后端 `WfTaskServiceImpl.reject`（:500-580）+ `rejectNodes`（:583-）已完成：候选计算、目标合法性校验、`moveActivity + advance` 回退、留痕 `LOG_REJECT`、MI 集合变量注入、逐级/直达重提交。
 
-节点级配置也齐（`WfNodeSettingsUtil`）：`rejectType`（1=直接退 / 2=弹窗选）、`defaultRejectNodeKey`、`rejectableNodeKeys` 白名单、`rejectChangeNode`、`rejectRemind`（对齐 ecology `RejectNodeSet`）。
+节点级配置也齐（`WfNodeSettingsUtil`）：`rejectType`（1=直接退 / 2=弹窗选）、`defaultRejectNodeKey`、`rejectableNodeKeys` 白名单、`rejectChangeNode`、`rejectRemind`（按`RejectNodeSet`）。
 
 > **限制**：该链路以 **taskId** 为入口（`InstanceFlow` 靠 `listTodo` 找「本人名下该节点待办」）。管理员从监控页打开某实例时通常没有他人节点的待办 → `taskId` 为空 → `canOperate=false` → 退回按钮根本不显示。**这就是监控侧必须另做一套的原因。**
 
@@ -149,7 +149,7 @@ boolean monitorRejectTo(Long instId, String targetNodeKey, String opinion, Integ
 
 **补充语义说明（避免误解）**
 
-- **不做业务数据回滚**：回退只做「移动引擎 token + 关闭原节点待办 + 为目标节点重建待办 + 留痕」，**表单业务数据（金额、附件、明细行等）保持回退前状态**，不做还原（与 ecology 退回一致）。**"回退" ≠ "数据还原"**。
+- **不做业务数据回滚**：回退只做「移动引擎 token + 关闭原节点待办 + 为目标节点重建待办 + 留痕」，**表单业务数据（金额、附件、明细行等）保持回退前状态**，不做还原（与 既有规范 退回一致）。**"回退" ≠ "数据还原"**。
 - **字段权限按目标节点重算**：目标节点的表单布局/字段权限由目标节点配置渲染（前端自动），但**已提交的数据不会被裁剪**——目标节点若配了字段权限，重新进入时表单按新权限渲染，用户看到的是已提交值的子集。
 - **节点后附加操作**：执行 `nodeActionExecutor.PHASE_POST` 中**仅勾选「退回时触发」**的条目（`WfNodeSettingsUtil.preOperateRejectScript` / `postOperateRejectScript` 口径），测试实例跳过。
 - **重复回退**：同一实例连续回退到同一节点 → 第二次被 `target == current` 拦下（报「目标节点与当前节点相同，无需收回」），属预期。
@@ -166,7 +166,7 @@ boolean monitorRejectTo(Long instId, String targetNodeKey, String opinion, Integ
 **② `forceRecallTo` 缺目标合法性校验**
 - 症状：`targetNodeKey` 只校验"非空 + 不等于当前节点"，可被指定到**任意节点**（含网关/归档/自动节点 → "收回了但节点没变"；含尚未到达的后续节点 → 越级回退无约束）。
 - 修法：**分级校验**（新增 `requireRecallTargetNode` / `recallTargetPassed`）：
-  - **硬校验（拦截）**：① 目标节点必须真实存在于流程定义（防脏 key / 节点已删）；② 必须是「引擎能停住」的 UserTask —— `nodeType ∈ {0 创建, 1 审批, 2 提交}`，明确是 `3/5/6/7` 则拒绝（剔除口径对齐 `WfRejectManager`；`nodeType` 为 `null` 的节点保守放行，避免误伤既有流程）。
+  - **硬校验（拦截）**：① 目标节点必须真实存在于流程定义（防脏 key / 节点已删）；② 必须是「引擎能停住」的 UserTask —— `nodeType ∈ {0 创建, 1 审批, 2 提交}`，明确是 `3/5/6/7` 则拒绝（剔除口径按 `WfRejectManager`；`nodeType` 为 `null` 的节点保守放行，避免误伤既有流程）。
   - **软校验（只告警）**：「是否在本实例办理过」用 **`wf_task` 台账的 `node_key` 集合**判定（**不用 `wf_approval_log`**——该表在「去 wf_ 表」改造后已停写、全表 0 行，详见 §三）；不在集合内 → `log.warn` 留痕但放行。
   - **为什么"已走过"不硬拦截**：现有前端「强制收回」候选是**全流程创建/审批节点**（含尚未走到的后续节点），若按"已走过"硬拦截会造成既有功能回归；越级回退是监管动作的既定能力，改为 warn 可追溯。
 - 新「回退」接口（`monitorRejectTo`）按 §三 口径**硬校验**"已走过 + 创建"，因为它的候选由服务端下发，前端不会出现越级选项。

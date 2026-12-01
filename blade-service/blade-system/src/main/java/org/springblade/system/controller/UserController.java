@@ -195,7 +195,7 @@ public class UserController {
 	}
 
 	/**
-	 * 用户字段唯一性预检（对齐 ecology HrmResourceCheck.jsp 的提交前校验）
+	 * 用户字段唯一性预检（按外部系统同类唯一性校验 的提交前校验）
 	 */
 	@PostMapping("/check")
 	@Operation(summary = "字段唯一性预检", description = "传入field(account/workCode/certificateNum)、value、tenantId(仅超管可指定)、excludeId(编辑场景)")
@@ -208,7 +208,7 @@ public class UserController {
 	}
 
 	/**
-	 * 按编码规则生成下一个工号（对齐 ecology CodeRuleManager.generateRuleCode）
+	 * 按编码规则生成下一个工号（按CodeRuleManager.generateRuleCode）
 	 */
 	@GetMapping("/work-code/next")
 	@Operation(summary = "生成下一个工号", description = "传入tenantId(仅超管可指定)、deptId(预留)")
@@ -219,7 +219,7 @@ public class UserController {
 	}
 
 	/**
-	 * 用户新增表单 schema（P2：字段配置驱动，对齐 ecology getHrmResourceAddForm）
+	 * 用户新增表单 schema（P2：字段配置驱动，按getHrmResourceAddForm）
 	 */
 	@GetMapping("/add-form-schema")
 	@Operation(summary = "用户表单schema", description = "传入tenantId(仅超管可指定)")
@@ -229,7 +229,7 @@ public class UserController {
 	}
 
 	/**
-	 * 用户自定义字段值（P2：对齐 ecology cus_fielddata 回显）
+	 * 用户自定义字段值（P2：按cus_fielddata 回显）
 	 */
 	@GetMapping("/ext-data")
 	@Operation(summary = "用户自定义字段值", description = "传入userId")
@@ -239,7 +239,7 @@ public class UserController {
 	}
 
 	/**
-	 * 用户信息完善度（P3-3，对齐 ecology HrmInfoStatus）
+	 * 用户信息完善度（P3-3，按HrmInfoStatus）
 	 */
 	@GetMapping("/complete-status")
 	@Operation(summary = "用户信息完善度", description = "传入userId")
@@ -296,7 +296,7 @@ public class UserController {
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
-		// 逐行失败明细（对齐 P0-8：重复工号/账号/证件号要报错到行）
+		// 逐行失败明细（按 P0-8：重复工号/账号/证件号要报错到行）
 		List<String> errors = importListener.getErrors();
 		if (errors.isEmpty()) {
 			return R.success("操作成功");

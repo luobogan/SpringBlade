@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 表单权限服务接口
  *
- * 对应 ecology 的 ModeRightService
+ * 对应 既有规范 的 ModeRightService
  */
 public interface IFormRightService {
 
@@ -93,7 +93,7 @@ public interface IFormRightService {
      * 而 {@code moderightinfo} / {@code modefieldauthorize} 的 {@code modeid} 指向
      * {@code modeinfo.id}，二者不同源；不转换则模块权限查不到行。</p>
      *
-     * <p><b>类型对齐（2026-10-20）</b>：{@code modeinfo.billid} 已由 V2026.10.20_003
+     * <p><b>类型按（2026-10-20）</b>：{@code modeinfo.billid} 已由 V2026.10.20_003
      * 改 bigint、实体改 Long，雪花 formId 可直接反查（此前因 int 列「超范围即跳过」的
      * 兜底已移除）。</p>
      *
@@ -102,7 +102,7 @@ public interface IFormRightService {
     Long resolveModeIdByFormId(Long formId);
 
     /**
-     * 查询「当前用户」在该模块下的<b>字段级权限</b>（非流程场景，对应 E9 {@code modefieldauthorize}）。
+     * 查询「当前用户」在该模块下的<b>字段级权限</b>（非流程场景，对应 既有规范 {@code modefieldauthorize}）。
      *
      * <p>聚合规则：命中当前用户（objid=0 全部 / 角色 / 部门 / 人员；岗位暂不支持，见
      * {@code FormRightServiceImpl} 已知残缺）的多条授权，按字段取<b>最宽松</b>值

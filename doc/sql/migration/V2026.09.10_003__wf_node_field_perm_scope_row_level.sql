@@ -11,7 +11,7 @@
 --             MODIFY COLUMN `scope` VARCHAR(32) NOT NULL COMMENT 'main 或 dt{idx}';
 --
 -- 决策依据（用户 2026-09-10 拍板）
---   节点字段权限的 scope **要支持行级** dt{idx}_r{row}，对齐《审批流程方案》
+--   节点字段权限的 scope **要支持行级** dt{idx}_r{row}，按《审批流程方案》
 --   §3.2 决策 2 与前端 data-excelp-scope（现已支持到行级）。
 --
 -- 现状核对（无需改结构的原因）

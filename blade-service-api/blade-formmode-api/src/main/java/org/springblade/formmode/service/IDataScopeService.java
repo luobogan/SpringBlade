@@ -10,7 +10,7 @@ import java.util.List;
  *
  * <p><b>模型（精简够用子集）</b>：把模块的「查看」权限共享给 角色/部门/人员/岗位，
  * 命中者可见该模块<b>全部</b>数据；未命中者默认仅可见<b>本人创建</b>的数据
- * （creator 自阅，E9 默认行为）。矩阵/复杂条件表达式为后续增强。</p>
+ * （creator 自阅，既有规范 默认行为）。矩阵/复杂条件表达式为后续增强。</p>
  *
  * <p><b>fail-open</b>：规则加载失败 → 按「仅 creator 自阅」兜底，不阻断读取。</p>
  */
@@ -39,7 +39,7 @@ public interface IDataScopeService {
      * 判断用户是否命中「维护」档（modedatasharerule.type=2）共享规则。
      *
      * <p>未配置 type=2 规则时返回 false（即只能编辑本人数据）；命中则允许编辑他人数据。
-     * 供行级写校验使用，与查看档（type=1）解耦，对齐 E9「查看全量但只能维护本人」语义。</p>
+     * 供行级写校验使用，与查看档（type=1）解耦，按「查看全量但只能维护本人」语义。</p>
      */
     boolean canMaintainAll(Long modeId, Long userId, Long deptId, List<Long> roleIds, List<Long> jobIds);
 

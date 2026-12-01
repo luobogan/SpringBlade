@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
- * 公文统计（按公文类型汇总在途/办结等，对应 E9 OdocReportAction.getCountData 基础维度）。
+ * 公文统计（按公文类型汇总在途/办结等，对应 既有规范 OdocReportAction.getCountData 基础维度）。
  *
  * <p>status 口径同 {@code WfInstance}：0运行中 1通过 2不通过 3撤销 4暂停 5草稿。</p>
  */

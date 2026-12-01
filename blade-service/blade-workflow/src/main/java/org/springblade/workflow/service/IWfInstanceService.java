@@ -86,9 +86,9 @@ public interface IWfInstanceService {
     IPage<InstanceVO> picker(Long current, Long pageSize, String keyword, Long excludeId);
 
     /**
-     * 实例「相关资源」（对齐 ecology 请求页「相关资源」页签）。
+     * 实例「相关资源」（按请求页「相关资源」页签）。
      *
-     * <p><b>不建关联表</b>：与 ecology 同思路，运行时按「资源类表单字段」从业务数据抽取——
+     * <p><b>不建关联表</b>：与 既有规范 同思路，运行时按「资源类表单字段」从业务数据抽取——
      * 表单里填了相关流程(30/31/32)、相关文档(24/26)、附件上传(5)，本页签即汇总可见（只读）。</p>
      *
      * @param instId 流程实例ID
@@ -222,7 +222,7 @@ public interface IWfInstanceService {
      *
      * <p>来源用于让运行时按链路施加不同策略。当前唯一消费方是「流程异常处理」
      * （{@code settings.exceptionHandle}）：该兜底只在<b>提交</b>链路生效，
-     * <b>退回</b>链路不生效（对齐 ecology「退回忽略异常处理设置」）。</p>
+     * <b>退回</b>链路不生效（按「退回忽略异常处理设置」）。</p>
      *
      * <p>其余重载（1/2/4 参）等价于传入 {@link AdvanceSrc#SUBMIT}，行为不变。</p>
      *

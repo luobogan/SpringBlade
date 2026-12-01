@@ -1,5 +1,5 @@
 -- V2026.10.09_002__blade_message_biz_state.sql
--- 流程消息集成二期（消息中心设计文档 §10.8 T9，对齐 ecology updateBizState）：
+-- 流程消息集成二期（消息中心设计文档 §10.8 T9，按updateBizState）：
 --   blade_message 增加 biz_state 列：通知业务状态。
 --     NULL = 待处理/进行中（TASK_CREATED 待办通知的初始态）
 --     1    = 已处理（审批同意后由 blade-workflow 回写，WF_TASK 通知）

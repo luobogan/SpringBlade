@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 门户布局模板服务实现（对标泛微 portallayout §12.5 P2）
+ * 门户布局模板服务实现（对标既有规范 portallayout §12.5 P2）
  */
 @Slf4j
 @Service

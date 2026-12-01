@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 人员状态流转控制器（P3-2，对齐 ecology HrmResourceTryAction/FireAction）
+ * 人员状态流转控制器（P3-2，按HrmResourceTryAction/FireAction）
  *
  * @author Chill
  */

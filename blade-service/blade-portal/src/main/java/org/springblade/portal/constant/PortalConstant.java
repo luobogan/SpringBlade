@@ -184,7 +184,7 @@ public interface PortalConstant {
     /** 门户菜单维护 */
     String PERM_MENU_MAINT = "portal_menu_maint";
 
-    /* ==================== 门户细分权限码（对标泛微 PortalRight 14 码 §17.2） ==================== */
+    /* ==================== 门户细分权限码（对标既有规范 PortalRight 14 码 §17.2） ==================== */
 
     /** 门户主题维护（对标 MAIN_PORTAL→SystemTemplate:Edit） */
     String PERM_THEME_MAINT = "portal_theme_maint";
@@ -242,7 +242,7 @@ public interface PortalConstant {
     /** 布局：紧凑 */
     int LAYOUT_COMPACT = 3;
 
-    /* ---- 导航菜单源（本地化偏差处置：泛微两物理表 vs 本项目同表分型 + 源可配置） ---- */
+    /* ---- 导航菜单源（本地化偏差处置：既有规范两物理表 vs 本项目同表分型 + 源可配置） ---- */
 
     /**
      * 导航菜单源 = 系统菜单（blade_menu）
@@ -252,8 +252,8 @@ public interface PortalConstant {
 
     /**
      * 导航菜单源 = 门户私有菜单（blade_portal_menu.menu_type=front/top）
-     * <p>对标泛微 portalmenu leftmenu/topmenu 的“门户自有导航”语义；首页改走
-     * /menu/tree，按 blade_portal_menu_share 授权过滤。泛微为
+     * <p>对标既有规范 portalmenu leftmenu/topmenu 的“门户自有导航”语义；首页改走
+     * /menu/tree，按 blade_portal_menu_share 授权过滤。既有规范为
      * LEFTMenuInfo/MAINMenuInfo 两物理表，本项目同表分型不拆表，以本配置项
      * 声明导航源（迁移 V2026.10.16_007）。</p>
      */

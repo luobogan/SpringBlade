@@ -26,7 +26,7 @@ import java.util.Optional;
 /**
  * 内容引擎 - 内容/下载控制器。
  *
- * <p>闭合 DOC-P0-4（对齐《落地规范》§3/§5-2.5）：下载端点「签名 token 或已登录会话」任一通过，
+ * <p>闭合 DOC-P0-4（按《落地规范》§3/§5-2.5）：下载端点「签名 token 或已登录会话」任一通过，
  * 否则 fail-closed 拒绝；fileId 经签名绑定、不可裸枚举。</p>
  */
 @RestController

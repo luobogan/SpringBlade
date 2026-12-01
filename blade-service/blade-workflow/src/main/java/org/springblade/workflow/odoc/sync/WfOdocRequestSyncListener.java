@@ -20,11 +20,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 /**
- * 公文信息镜像同步（对应 E9 {@code OdocRequestdocUtil.OdocRequestdocInitByReqId}）。
+ * 公文信息镜像同步（对应 既有规范 {@code OdocRequestdocUtil.OdocRequestdocInitByReqId}）。
  *
  * <p>把流程表单业务表（{@code formtable_main_*}）里的公文关键属性抽取、冗余到
  * {@code wf_odoc_request}（按实例一条），供待办/已办/查询列表免 join 表单直接检索。
- * 每次流转提交后重建（upsert），与 E9「delete + 按 odoc_field_lib 重建」同语义。</p>
+ * 每次流转提交后重建（upsert），与 既有规范「delete + 按 odoc_field_lib 重建」同语义。</p>
  *
  * <p>挂接点：{@code WfTaskServiceImpl} 节点提交后置（与文号出口监听同点），失败仅告警不阻断主干。</p>
  */

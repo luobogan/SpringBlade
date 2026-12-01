@@ -48,7 +48,7 @@ class WfMultiInstanceGateTest {
 	private static final String CC_OR = "${nrOfCompletedInstances >= 1}";
 	private static final String CC_SEQ = "${nrOfCompletedInstances == nrOfInstances}";
 
-	/** 测试办理人（字符串形态，对齐运行期 operatorResolver 解析出的 Long 经 toString 落库的形态） */
+	/** 测试办理人（字符串形态，按运行期 operatorResolver 解析出的 Long 经 toString 落库的形态） */
 	private static final List<String> ASSIGNEES = List.of("1001", "1002", "1003");
 
 	@Autowired

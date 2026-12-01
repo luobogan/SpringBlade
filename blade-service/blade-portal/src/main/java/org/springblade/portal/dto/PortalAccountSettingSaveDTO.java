@@ -8,10 +8,10 @@ import java.util.Map;
 
 /**
  * 门户个人通用设置保存入参（用户单例 upsert）
- * 对标泛微 accountmore §14.2 I（个人字体/布局/更多菜单显隐）
+ * 对标既有规范 accountmore §14.2 I（个人字体/布局/更多菜单显隐）
  */
 @Data
-@Schema(name = "门户个人通用设置入参", description = "个人字体/布局/更多菜单显隐（对标泛微 accountmore）")
+@Schema(name = "门户个人通用设置入参", description = "个人字体/布局/更多菜单显隐（对标既有规范 accountmore）")
 public class PortalAccountSettingSaveDTO implements Serializable {
 
 	private static final long serialVersionUID = 1L;

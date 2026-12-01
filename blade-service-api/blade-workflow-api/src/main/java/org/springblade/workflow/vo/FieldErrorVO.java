@@ -27,9 +27,9 @@ public class FieldErrorVO implements Serializable {
     /**
      * 字段名（或明细表标识，如「明细表1（必须至少一条）」）。
      *
-     * <p>与 formData 的 key 对齐，前端可直接定位控件。</p>
+     * <p>与 formData 的 key 按，前端可直接定位控件。</p>
      */
-    @Schema(description = "字段名 / 明细表标识（与 formData 的 key 对齐）")
+    @Schema(description = "字段名 / 明细表标识（与 formData 的 key 按）")
     private String fieldName;
 
     /** 面向用户的提示文案 */

@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * 流程级设置聚合模型。
  *
- * <p>对齐 E9 路径设置的 6 组流程级配置；每组分别落在
+ * <p>按路径设置的 6 组流程级配置；每组分别落在
  * {@code wf_process_definition} 的独立 JSON 列中，解析与默认值由
  * {@link WfProcessSettingResolver} 统一负责。</p>
  */
@@ -156,7 +156,7 @@ public class WfProcessSettings {
         private Map<String, Object> toData = new HashMap<>();
         private Map<String, Object> onlineSign = new HashMap<>();
         private Map<String, Object> encryptShare = new HashMap<>();
-        /** E9 独立 pathSet 路由对应的流程级配置入口 */
+        /** 既有规范 独立 pathSet 路由对应的流程级配置入口 */
         private Map<String, Object> superviseSet = new HashMap<>();
         private Map<String, Object> nodeSet = new HashMap<>();
         private Map<String, Object> addInOperate = new HashMap<>();

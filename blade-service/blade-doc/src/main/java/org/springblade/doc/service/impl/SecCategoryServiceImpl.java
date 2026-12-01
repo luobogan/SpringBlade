@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 文档目录服务实现（Mapper 直连范式，对齐 blade-workflow 既有 Service）。
+ * 文档目录服务实现（Mapper 直连范式，按 blade-workflow 既有 Service）。
  *
  * <p>全部走 QueryWrapper 参数化（守 G2 / DOC-P0-2 SQL 拼接）；
  * 分部隔离 sub_company_id 由 DataScope 追加，不在此手写。</p>

@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文元数据（写入 OFD 元数据区，档案检索用，对应 E9 getMetaData）
+ * 公文元数据（写入 OFD 元数据区，档案检索用，对应 既有规范 getMetaData）
  *
  * <p>以 key/value 形式结构化存储公文要素（issuedNum/title/secretLevel/urgency 等），
  * 不依赖 OFD 即可检索，L1 同样可用。</p>

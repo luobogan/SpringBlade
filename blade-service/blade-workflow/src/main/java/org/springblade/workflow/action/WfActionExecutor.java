@@ -58,7 +58,7 @@ public class WfActionExecutor {
     private static final String PREFIX_DML = "dml:";
     private static final String PREFIX_FIELD = "field:";
     private static final String PREFIX_SET = "set:";
-    /** 自定义接口动作（对齐 E9「注册自定义接口」）：action:&lt;接口动作标识&gt;[|{参数}] */
+    /** 自定义接口动作（按「注册自定义接口」）：action:&lt;接口动作标识&gt;[|{参数}] */
     private static final String PREFIX_ACTION = "action:";
 
     /** 函数调用识别：name(args) */
@@ -193,7 +193,7 @@ public class WfActionExecutor {
     }
 
     /**
-     * 自定义接口动作（对齐 ecology E9「注册自定义接口」）。
+     * 自定义接口动作（按「注册自定义接口」）。
      *
      * <p>命令形如 {@code action:<接口动作标识>} 或 {@code action:<标识>|{"参数名":"参数值"}}：
      * 按标识取注册记录 → 反射实例化 {@code 接口动作类文件} → 调用
@@ -221,7 +221,7 @@ public class WfActionExecutor {
         try {
             Class<?> clazz = Class.forName(def.getClassName());
             // 优先取 Spring 容器里的实例：动作类标 @Component 后即可 @Autowired 注入依赖；
-            // 容器里没有（如未加注解）则按无参构造新建——对齐 E9「类文件 + 无参构造」的约定。
+            // 容器里没有（如未加注解）则按无参构造新建——按「类文件 + 无参构造」的约定。
             Object obj = null;
             try {
                 obj = SpringUtil.getBean(clazz);

@@ -34,7 +34,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * 门户主题服务实现（对标泛微 themestyle / themecenter）
+ * 门户主题服务实现（对标既有规范 themestyle / themecenter）
  */
 @Slf4j
 @Service

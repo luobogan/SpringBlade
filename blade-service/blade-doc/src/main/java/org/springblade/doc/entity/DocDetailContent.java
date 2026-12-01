@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档正文内容（对应 E9 DocDetailContent）：docId 一对一，content 为大字段 HTML。
+ * 文档正文内容（对应 既有规范 DocDetailContent）：docId 一对一，content 为大字段 HTML。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

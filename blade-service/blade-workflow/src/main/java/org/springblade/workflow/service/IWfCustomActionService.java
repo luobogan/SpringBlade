@@ -5,7 +5,7 @@ import org.springblade.workflow.entity.WfCustomAction;
 import java.util.List;
 
 /**
- * 自定义接口动作注册表服务（对齐 ecology「注册自定义接口」）。
+ * 自定义接口动作注册表服务（按「注册自定义接口」）。
  */
 public interface IWfCustomActionService {
 

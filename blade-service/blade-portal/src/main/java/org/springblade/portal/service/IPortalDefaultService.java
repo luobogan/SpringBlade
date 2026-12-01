@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * 门户默认首页（按机构）服务
- * <p>对标泛微 defaultportal（§13.8）：按机构指定登录后默认首页。</p>
+ * <p>对标既有规范 defaultportal（§13.8）：按机构指定登录后默认首页。</p>
  */
 public interface IPortalDefaultService {
 

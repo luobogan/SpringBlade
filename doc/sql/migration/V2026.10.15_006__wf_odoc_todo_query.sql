@@ -15,7 +15,7 @@
 --   ALTER TABLE `wf_odoc_request` DROP INDEX `idx_odoc_req_ot`;
 --
 -- 背景
---   公文待办/已办/查询（WfOdocTodo*，对应 E9 OdocReqListCmd）依赖 wf_odoc_request 镜像；
+--   公文待办/已办/查询（WfOdocTodo*，对应 既有规范 OdocReqListCmd）依赖 wf_odoc_request 镜像；
 --   镜像由 WfOdocRequestSyncListener 在节点提交后置从流程表单业务表抽取。抽取所需的
 --   「公文属性→表单字段」映射（文号复用 number_field_key、标题复用 doc_title_field_key）
 --   其余列在此补充到 wf_odoc_process_set（流程级配置，经 ProcessSetModal 维护）。

@@ -25,12 +25,12 @@ import java.util.List;
 
 /**
  * 素材库 + 新闻模板控制器
- * <p>对标泛微 materiallib（§15.4 C2，图片素材库）与 newstemplate（§15.4 C1，新闻模板库）。
+ * <p>对标既有规范 materiallib（§15.4 C2，图片素材库）与 newstemplate（§15.4 C1，新闻模板库）。
  * 素材文件本体走资源服务，本控制器只维护元数据。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "门户素材库", description = "图片素材 + 新闻模板（对标泛微 materiallib/newstemplate）")
+@Tag(name = "门户素材库", description = "图片素材 + 新闻模板（对标既有规范 materiallib/newstemplate）")
 public class PortalMaterialController {
 
 	private final IPortalMaterialService materialService;

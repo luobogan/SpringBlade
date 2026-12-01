@@ -79,7 +79,7 @@ CALL blade_add_col('ACT_RU_TASK', 'BUSINESS_STATUS_', "varchar(32) DEFAULT NULL 
 CALL blade_add_idx('ACT_RU_TASK', 'IDX_RU_TASK_TENANT_STATUS', 'TENANT_ID_, BUSINESS_STATUS_');
 
 -- ───────────────────────────── ACT_HI_PROCINST 业务维度补全 ─────────────────────────────
--- 对齐 wf_instance 全字段（去 wf_ 表后这些维度改由 ACT_HI_PROCINST 原生业务列承载）。
+-- 按 wf_instance 全字段（去 wf_ 表后这些维度改由 ACT_HI_PROCINST 原生业务列承载）。
 -- 关键点：BUSINESS_ID_ 承载原 wf_instance.id 的雪花值，业务表 formtable_main_*.request_id
 --         仍指向该雪花值，迁移后 InstanceVO.id 继续返回雪花，外键不断裂。
 CALL blade_add_col('ACT_HI_PROCINST', 'BUSINESS_ID_',           "bigint       DEFAULT NULL COMMENT 'blade 业务实例ID(原 wf_instance.id 雪花, 业务表 request_id 外键)'");

@@ -303,7 +303,7 @@ public class WfDefinitionBackfillJob {
 		WfProcessDefinition after = defMapper.selectById(def.getId());
 		// ⚠️ 幂等（存在即更新）：唯一键 uk_def_key_tenant(def_key, tenant_id) 是【procKey 级】，
 		// 而同一版本组（同 procKey）有多个 defId 行（v1/v2…），后回填的版本再 insert 会唯一键冲突。
-		// 桥接语义与唯一键对齐：一行 = 该 procKey 的最新部署，重跑/新版本回填时更新指向。
+		// 桥接语义与唯一键按：一行 = 该 procKey 的最新部署，重跑/新版本回填时更新指向。
 		FlowDefBridge bridge = bridgeMapper.selectOne(new QueryWrapper<FlowDefBridge>()
 			.eq("def_key", def.getProcKey()).eq("tenant_id", def.getTenantId()).last("LIMIT 1"));
 		if (bridge == null) {

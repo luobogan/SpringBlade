@@ -24,7 +24,7 @@
 --   与 V2026.09.21_013（wf_ 表补列）、V2026.09.21_011（wf_node_detail_filter 补列）
 --   属同一类问题、同一处理口径。
 --
--- 列定义口径：对齐本库其它 TenantEntity 表（如 blade_notice）的实际定义：
+-- 列定义口径：按本库其它 TenantEntity 表（如 blade_notice）的实际定义：
 --   tenant_id varchar(12) DEFAULT '000000'、create_user/create_dept/update_user BIGINT、
 --   create_time/update_time DATETIME、status INT、is_deleted INT NOT NULL DEFAULT 0。
 --

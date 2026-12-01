@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 门户元素样式实体（style_kind 区分 元素样式 / 头条样式）
  * 对应表：blade_portal_element_style
- * 对标泛微 E-cology：hpMenuStyle(menustyletype='element') + headlinestyle（§15.3 B3/B4）
+ * 对标既有规范：hpMenuStyle(menustyletype='element') + headlinestyle（§15.3 B3/B4）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 打印/呈批设置（对应 E9 workflow_printset，按节点）
+ * 打印/呈批设置（对应 既有规范 workflow_printset，按节点）
  *
  * <p>配置某节点生效的打印/呈批模板（mould_type=3）与流转意见打印策略。</p>
  */

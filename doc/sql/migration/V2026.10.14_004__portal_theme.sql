@@ -7,8 +7,8 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子数据按 theme_key 判重）
 -- 是否丢数据: 否（纯新增表）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §12.5(P2) / §13.7
---              泛微：themestyle（主题库）/ themecenter（主题个性化中心）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §12.5(P2) / §13.7
+--              既有规范：themestyle（主题库）/ themecenter（主题个性化中心）
 --                    blade_portal_page.theme 此前仅预留未用，本脚本落地为可选主题库
 -- 说明      : theme_config 存 JSON：{primaryColor,bgColor,logoUrl,...}；用户可覆盖租户默认主题
 -- 回滚脚本  : DROP TABLE IF EXISTS `blade_portal_user_theme`; DROP TABLE IF EXISTS `blade_portal_theme`;
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_theme` (
   UNIQUE KEY `uk_tenant_key` (`tenant_id`, `theme_key`),
   KEY `idx_is_default` (`is_default`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户主题库（对标泛微 themestyle）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户主题库（对标既有规范 themestyle）';
 
 CREATE TABLE IF NOT EXISTS `blade_portal_user_theme` (
   `id`           bigint       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -46,9 +46,9 @@ CREATE TABLE IF NOT EXISTS `blade_portal_user_theme` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user` (`user_id`),
   KEY `idx_theme_id` (`theme_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户主题偏好（对标泛微 themecenter）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户主题偏好（对标既有规范 themecenter）';
 
--- 种子：default 主题（与 blade_portal_page.theme 默认 'default' 对齐）
+-- 种子：default 主题（与 blade_portal_page.theme 默认 'default' 按）
 INSERT INTO `blade_portal_theme`
   (`tenant_id`, `theme_name`, `theme_key`, `theme_config`, `is_default`, `is_deleted`, `status`, `create_time`)
 SELECT '000000', '默认主题', 'default', '{"primaryColor":"#1677ff","bgColor":"#f0f2f5","logoUrl":""}', 1, 0, 1, NOW()

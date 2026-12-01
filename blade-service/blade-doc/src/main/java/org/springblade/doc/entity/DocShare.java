@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档共享主表（对应 E9 DocShare）：一行=一条共享规则。
+ * 文档共享主表（对应 既有规范 DocShare）：一行=一条共享规则。
  *
  * <p>shareType：1人员 2分部 3部门 4角色 5所有人 6群组 7客户 8客户类型 10岗位 80创建人 81直接上级 82所有上级 84本分部 85本部门；
  * shareLevel：1查看 2编辑 3完全控制。</p>

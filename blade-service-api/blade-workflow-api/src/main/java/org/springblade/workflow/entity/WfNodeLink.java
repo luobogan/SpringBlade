@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 流程出口（连线）实体
  *
- * <p>对齐 ecology {@code workflow_nodelink}；
+ * <p>按{@code workflow_nodelink}；
  * is_reject=1 表示退回线，is_must_pass=1 表示分叉必经分支。</p>
  */
 @Data
@@ -50,19 +50,19 @@ public class WfNodeLink extends TenantEntity {
     @Schema(description = "经由的网关节点 key（A→网关→B 折叠为 A→B 时记录该网关；网关本身不入 wf_process_node，凭此字段让网关节点呈现/配置其下游分支）")
     private String viaGatewayKey;
 
-    @Schema(description = "出口级附加操作脚本（多行，前缀分派；离开本出口时执行，对齐 E9 连线上的附加操作）")
+    @Schema(description = "出口级附加操作脚本（多行，前缀分派；离开本出口时执行，按连线上的附加操作）")
     private String extraOperations;
 
-    @Schema(description = "出口名称（E9 MoreMenu）")
+    @Schema(description = "出口名称（既有规范 MoreMenu）")
     private String linkName;
 
-    @Schema(description = "出口生成编号规则（E9 MoreMenu）")
+    @Schema(description = "出口生成编号规则（既有规范 MoreMenu）")
     private String numberRule;
 
-    @Schema(description = "出口提示信息（E9 MoreMenu）")
+    @Schema(description = "出口提示信息（既有规范 MoreMenu）")
     private String tip;
 
-    @Schema(description = "导出条件设置（E9 MoreMenu）")
+    @Schema(description = "导出条件设置（既有规范 MoreMenu）")
     private String exportCondition;
 
 }

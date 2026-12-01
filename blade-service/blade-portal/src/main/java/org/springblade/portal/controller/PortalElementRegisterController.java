@@ -20,13 +20,13 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * 元素注册控制器（对标泛微 elementregister §15.3 B5）
+ * 元素注册控制器（对标既有规范 elementregister §15.3 B5）
  * <p>上传 zip 元素开发包（含 manifest.json）注册自定义元素类型；注册类型经
  * /element-types 聚合下发，设计器按「后端已注册 ∩ 前端渲染器」呈现。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "元素注册", description = "元素开发包注册（对标泛微 elementregister）")
+@Tag(name = "元素注册", description = "元素开发包注册（对标既有规范 elementregister）")
 public class PortalElementRegisterController {
 
 	private final IPortalElementRegisterService registerService;

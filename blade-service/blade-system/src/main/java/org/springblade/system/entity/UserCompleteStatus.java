@@ -28,7 +28,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 用户信息完善度（对齐 ecology HrmInfoStatus）
+ * 用户信息完善度（按HrmInfoStatus）
  *
  * @author Chill
  */

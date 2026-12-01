@@ -13,7 +13,7 @@ import java.util.Map;
 public interface WfOdocRequestMapper extends BaseMapper<WfOdocRequest> {
 
     /**
-     * 公文统计：按公文类型 × 实例状态分组计数（对应 E9 OdocReportAction.getCountData 的基础维度）。
+     * 公文统计：按公文类型 × 实例状态分组计数（对应 既有规范 OdocReportAction.getCountData 的基础维度）。
      *
      * <p>仅统计正式数据（is_test=0）。返回行：offical_type、status、cnt。</p>
      */

@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * 外部交换适配器（对接其他 OA 平台）。
  *
- * <p>Weaver 的外部交换经 WebService / FTP 与对方平台交互（E9 {@code OdocExchangeWorkflowAction}）。
+ * <p>既有规范 的外部交换经 WebService / FTP 与对方平台交互（既有规范 {@code OdocExchangeWorkflowAction}）。
  * 该契约依赖对方平台，属环境相关，故抽成适配器接缝：默认实现 {@link DefaultOdocExchangeClient}
  * 未接入时明确报错；接入厂商/对方平台后提供真实 Bean 即可覆盖。</p>
  */

@@ -2,7 +2,7 @@
 
 > **状态**：**P1–P4 代码与文档侧全部完成**；「后续独立排期」中可代码落地的 4 项（读源直读收口、Feign 补签名、`/save` 断链、auxGuard resource 绑定）**亦已收口并通过全量回归**；P0 决策已定稿为 **WPS Web**。剩余均为人工外部动作或高风险独立改造：P2.7 真实 WPS 中台联调、P3.2 密钥轮换、P3.5 网关路由与回调可达性实测、修订留痕中台能力核验（§7）、结束节点 endEvent 收敛（刻意暂缓），详见 §六 待确认 8 项。
 > **创建**：2026-11-12　**目标**：收发文（odoc）在线编辑从 OnlyOffice 切到 WPS WebOffice，并与知识管理（blade-doc）**共用同一套公共能力**，不重复造轮子。
-> **关联**：`收发文落地-编辑器选型与套红合成设计.md`、`收发文落地-验收清单.md`、`泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md`、`收发文落地-后端完成与前端交接.md`、`起止节点根治-实施设计与存量迁移.md`
+> **关联**：`收发文落地-编辑器选型与套红合成设计.md`、`收发文落地-验收清单.md`、`既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md`、`收发文落地-后端完成与前端交接.md`、`起止节点根治-实施设计与存量迁移.md`
 
 ---
 
@@ -18,7 +18,7 @@
 | D2 是否必须 OFD | **仍待答**（与编辑器无关） | OFD 版式输出走 `BuiltinOfdConvertor` 或 L2 厂商 SDK，不随编辑器改变 |
 | D3 AGPL 合规 | **自动消解** | 不再引入 OnlyOffice（AGPL），改走 WPS 商业授权 |
 
-选型对比表（`收发文落地-编辑器选型与套红合成设计.md` §1.2）中 WPS 的优势成立：与 E9 对齐度最高（E9 的 WPS 路径）、OFD/国产化支持好、原生修订留痕。
+选型对比表（`收发文落地-编辑器选型与套红合成设计.md` §1.2）中 WPS 的优势成立：与 既有规范 按度最高（既有规范 的 WPS 路径）、OFD/国产化支持好、原生修订留痕。
 
 ### 0.2 核验结果（2026-11-12，两处更正此前结论）
 
@@ -45,7 +45,7 @@
 | `revision` / `Revision` / `track` | **0** |
 | `_w_signature` / `X-WebOffice-Token` | **0**（仅 1 处 `_w_appid`） |
 
-- SDK **不暴露程序化清稿/留痕 API**。对比表 N3 的 ✅ 指 WPS 编辑器内部自带 track changes（随 docx 保存），**非我方可调能力**。`泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md:821` 列的 `AcceptRevision`/`ClearRevisionAndComent`/`CreateTraceDocument` 属 E9 客户端控件能力，本 SDK 无对应物。
+- SDK **不暴露程序化清稿/留痕 API**。对比表 N3 的 ✅ 指 WPS 编辑器内部自带 track changes（随 docx 保存），**非我方可调能力**。`既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md:821` 列的 `AcceptRevision`/`ClearRevisionAndComent`/`CreateTraceDocument` 属 既有规范 客户端控件能力，本 SDK 无对应物。
 - `WpsSign`（`blade-doc/.../sign/WpsSign.java`，SHA1 `_w_*`）的 `clientSign`/`serverVerify` **全项目零调用点**；`DocEditorConfig.wpsSignature` 从未赋值。实际鉴权走 `DocUrlSigner` 签发的 `token`，由前端 `WebOfficeSDK.init({token})` 透传、WPS 中台回调时经 `X-WebOffice-Token` 回传。
 - **结论**：P3 删除或降级 `WpsSign`（不按"已有验签"沿用）；留痕/清稿需在 P0 补一次 WPS 中台服务端 API 能力核验，未确认前不得在方案里宣称"已支持"。
 
@@ -216,7 +216,7 @@ WPS v3 回调协议（`/v3/3rd/files/*`）**与业务无关**；唯一耦合业�
 |---|---|
 | 辅助端点 resource 未绑定 | ✅ **代码已就绪，默认关闭**：`WpsProperties.callbackAuthBindResource` 开启后，`auxGuard` 从 `X-WebOffice-File-Id`（或 query `file_id`）取 fileId 并按 `wps:{fileId}` 做完整 HMAC 验签，缺 fileId 一律拒绝；单测覆盖匹配/不匹配/缺 fileId/query 兜底。**默认 false 仍是形状校验**——WPS 中台回调头形态未核验，开启前须由 P2.7 联调确认 fileId 与前端 init 签发 token 时的 wireFileId 逐字一致（尤其知识管理用纯数字 legacy fileId，中台若回传 `doc:123` 会误拒） |
 | Feign 内部元数据端点无签名 | ✅ **已修**：4 个方法统一带 `X-Wps-Internal-Token`，resource 由 `WpsCallbackSupport.internalResource(op,bizId)` = `wps:odoc:{op}:{bizId}` 约定，两侧共享密钥；`/meta`/`/versions`/`/version-meta` 与新增 `/save` 均 `requireInternal` 硬校验。**顺带修掉更隐蔽的契约错误**：Feign 原声明裸 `WpsFileMeta`，而服务端返回 `R<WpsFileMeta>`，反序列化会得到字段全默认值的空对象（不报错但数据全丢）；现改为 `R<T>` + `getData()`，并加 null/空列表兜底 |
-| `/odoc/wps/save` 断链 | ✅ **已补齐**：`WfOdocWpsController` 新增 `POST /odoc/wps/save`（octet-stream，内部签名 + 空内容校验），与 `IWpsOdocFileClient#save` 契约对齐；正常三阶段仍走直连 PUT |
+| `/odoc/wps/save` 断链 | ✅ **已补齐**：`WfOdocWpsController` 新增 `POST /odoc/wps/save`（octet-stream，内部签名 + 空内容校验），与 `IWpsOdocFileClient#save` 契约按；正常三阶段仍走直连 PUT |
 | `softCheck` 应急开关 | ⚠️ **保留**：`callback-auth-strict=false` 是联调排障口子，必须与网关白名单互斥使用（已在代码注释与本文标注） |
 | 服务间 token 时效 | ⚠️ 沿用 `WpsUrlSigner` 默认 300s；Feign 调用为同步即时请求，超时风险低；若将来加异步重试需在重试时重新签发 |
 
@@ -228,7 +228,7 @@ WPS v3 回调协议（`/v3/3rd/files/*`）**与业务无关**；唯一耦合业�
 |---|---|---|
 | `收发文落地-编辑器选型与套红合成设计.md` | 顶部定稿声明；§1.3 主编辑器改 WPS Web（公共层 + 单入口 + 留痕硬约束）；§1.4 前端改 `OdocEditorModal` 分流 + v3 单入口 + 字节流直连；§九 D1 标已定稿、D3 标消解、**D2 保留待答** | ✅ |
 | `收发文一体化技术方案.md` | 顶部定稿声明；§2.7.3 决策改 WPS Web；§2.8 D1/D3；另同步 §十三 P1 前置决策、实施步骤 3、验收第 1 条、P0 决策清单的 OnlyOffice 残留描述 | ✅ |
-| `泛微E9-收发文与正文套红功能分析及SpringBlade落地方案.md` | §11.1 选型建议后加定稿声明；§十三 P1 决策列；§十五 结论 5 | ✅ |
+| `既有规范-收发文与正文套红功能分析及SpringBlade落地方案.md` | §11.1 选型建议后加定稿声明；§十三 P1 决策列；§十五 结论 5 | ✅ |
 | `收发文落地-后端完成与前端交接.md` | 组件清单补 `WpsEditor.tsx`；新增 §2.1「WPS 统一改造后的前端组件与契约」（4 个前端文件变更表 + 后端契约要点 + token 说明） | ✅ |
 | `收发文落地-验收清单.md` | 第 5 项改 WPS 在线编辑（含 OnlyOffice 降级）；§附 L2 补「编辑器与 OFD 解耦」；新增 W1–W9 人工联调验收表与联调禁忌 | ✅ |
 | `odoc-联调验收-runbook.md` | 新增 §7 WPS 联调：控制台前置、配置检查、路由二选一、重启顺序、`40101` 冒烟、全链路 W2–W8、回滚 | ✅ |
@@ -256,14 +256,14 @@ WPS v3 回调协议（`/v3/3rd/files/*`）**与业务无关**；唯一耦合业�
 
 > 前端加载器 `web-office-sdk-solution.umd.js`（v2.0.7）中 `revision` / `track` / `AcceptRevision` 关键字 0 命中，
 > 说明**我方无法从 WebOfficeSDK 程序化触发**清稿/接受修订；对比表 N3 的 ✅ 仅指 WPS 编辑器内部随 docx 保存的原生 track changes。
-> E9 的 `AcceptRevision` / `ClearRevisionAndComent` / `CreateTraceDocument` 属客户端控件能力，本 SDK 无对应物。
+> 既有规范 的 `AcceptRevision` / `ClearRevisionAndComent` / `CreateTraceDocument` 属客户端控件能力，本 SDK 无对应物。
 
 需向 WPS 中台/开放平台确认（按顺序，任一项为「否」即走降级）：
 
 | # | 核验项 | 若为「是」的落地点 | 若为「否」的降级口径 |
 |---|---|---|---|
 | 1 | 中台服务端是否提供「接受所有修订 / 清稿」API（入参 fileId + 版本，输出新 docx） | 在 `IOdocComposeEngine` 侧新增 `acceptRevisions(byte[])`，套红前调用并落「清稿前版本」 | 套红前不清稿，明确告知用户「红头模板会带修订标记」，由人工在 WPS 内先接受修订 |
-| 2 | 是否能导出/生成「痕迹文档」（类似 E9 `CreateTraceDocument`） | 新增 `WfOdocTraceService`，作为独立版本类型或关联资源存档 | **只做版本留痕**：每次保存产新版本 + 流转意见记录，不宣称「痕迹文档」能力 |
+| 2 | 是否能导出/生成「痕迹文档」（类似 既有规范 `CreateTraceDocument`） | 新增 `WfOdocTraceService`，作为独立版本类型或关联资源存档 | **只做版本留痕**：每次保存产新版本 + 流转意见记录，不宣称「痕迹文档」能力 |
 | 3 | 保存回调里能否拿到修订统计（修订数/作者/时间） | 落 `wf_odoc_doc_version` 扩展字段，供套红节点「是否允许带修订提交」校验 | 无统计，套红拦截仅依据 `hasUsedTemplet` |
 | 4 | 清稿操作是否需要额外授权/计费、是否影响并发 | 计入授权评估与限流 | 维持现状 |
 | 5 | 服务端 API 是否为私有化部署可用（非仅公有云） | 走 `OdocProperties` 配置端点 + 独立签名 | 走降级 |

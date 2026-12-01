@@ -2,11 +2,11 @@
 -- 版本    : V2026.09.21_008
 -- 目标库  : blade_workflow
 -- 影响表  : wf_node_default_sign（按操作类型默认签字意见）
--- 变更类型: 新增表（对齐泛微：不同操作自动带出默认意见）
+-- 变更类型: 新增表（按：不同操作自动带出默认意见）
 -- 是否幂等: 是（CREATE TABLE IF NOT EXISTS）
 -- 是否丢数据: 否
 -- 回滚脚本: DROP TABLE IF EXISTS `wf_node_default_sign`;
--- 决策依据: 泛微节点信息「按操作类型默认签字意见」（唯一键 def_id+node_key+menu_type）。
+-- 决策依据: 既有规范节点信息「按操作类型默认签字意见」（唯一键 def_id+node_key+menu_type）。
 -- ============================================================================
 
 USE `blade_workflow`;

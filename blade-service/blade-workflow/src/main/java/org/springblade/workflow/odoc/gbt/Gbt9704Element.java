@@ -45,7 +45,7 @@ public class Gbt9704Element implements Serializable {
     @JsonProperty("size")
     private double fontSizePt;
 
-    /** 对齐：left / center / right / justify */
+    /** 按：left / center / right / justify */
     @JsonProperty("align")
     private String align;
 

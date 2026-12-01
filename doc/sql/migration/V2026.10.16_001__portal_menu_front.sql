@@ -5,7 +5,7 @@
 -- 目标库    : blade
 -- 影响表    : blade_portal_menu（INSERT 种子）
 -- 变更类型  : DML
--- 说明      : 「前端菜单」= 门户左侧导航（对标泛微 portalmenu leftmenu，menu_type=front）。
+-- 说明      : 「前端菜单」= 门户左侧导航（对标既有规范 portalmenu leftmenu，menu_type=front）。
 --              运行时 GET /blade-portal/menu/tree?menuType=front 返回（按授权过滤，
 --              无授权记录=全员可见）。本脚本仅撒演示种子，管理员可在「门户菜单管理」维护。
 -- 回滚脚本  : DELETE FROM `blade_portal_menu` WHERE `menu_type` = 'front';

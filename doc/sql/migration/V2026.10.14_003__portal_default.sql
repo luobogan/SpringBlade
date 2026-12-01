@@ -7,8 +7,8 @@
 -- 变更类型  : DDL
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS）
 -- 是否丢数据: 否（纯新增表）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §13.8
---              泛微 defaultportal（按机构指定登录后默认首页）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §13.8
+--              既有规范 defaultportal（按机构指定登录后默认首页）
 -- 说明      : dept_id 对应 blade_dept.id。解析时取用户部门祖先链（blade_dept.ancestors）
 --             命中的"最具体"配置：配在父部门，其子孙部门用户同样生效。
 -- 回滚脚本  : DROP TABLE IF EXISTS `blade_portal_default`;
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_default` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_dept` (`dept_id`),
   KEY `idx_page_id` (`page_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户默认首页（按机构，对标泛微 defaultportal）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户默认首页（按机构，对标既有规范 defaultportal）';
 
 -- 校验输出 -------------------------------------------------------------------
 SELECT COUNT(*) AS `default_rows` FROM `blade_portal_default`;

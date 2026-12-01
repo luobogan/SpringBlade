@@ -8,10 +8,10 @@ import java.io.Serializable;
 /**
  * 节点字段权限项（前端渲染用）。
  *
- * <p>对齐 {@code data-excelp-scope}（{@code main} / {@code dt{idx}} / {@code dt{idx}_r{row}}）与
+ * <p>按 {@code data-excelp-scope}（{@code main} / {@code dt{idx}} / {@code dt{idx}_r{row}}）与
  * {@code data-excelp-field} 定位锚点。</p>
  *
- * <p><b>三维度 vs perm</b>：ecology {@code workflow_nodeform} 用三列独立表达字段属性
+ * <p><b>三维度 vs perm</b>：既有规范 {@code workflow_nodeform} 用三列独立表达字段属性
  * （{@code isview} 显示 / {@code iseditable} 可编辑 / {@code ismandatory} 必填），
  * 本项目此前压成单列 {@code perm}（0隐藏/1只读/2可编辑/3必填）会**丢失组合维度**
  * （如「显示且不可编辑且非必填」与「显示+可编辑+必填」之外的大量组合无法表达）。</p>
@@ -37,10 +37,10 @@ public class FieldPermVO implements Serializable {
     /** perm 兼容列取值：必填 */
     public static final int PERM_REQUIRED = 3;
 
-    @Schema(description = "作用域：main | dt{idx} | dt{idx}_r{row}（与 data-excelp-scope 对齐；dt{idx}_r{row} 为 B5 行级）")
+    @Schema(description = "作用域：main | dt{idx} | dt{idx}_r{row}（与 data-excelp-scope 按；dt{idx}_r{row} 为 B5 行级）")
     private String scope;
 
-    @Schema(description = "字段名（与 data-excelp-field 对齐）")
+    @Schema(description = "字段名（与 data-excelp-field 按）")
     private String fieldName;
 
     @Schema(description = "字段是否显示")

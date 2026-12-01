@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * 流程测试结果
  *
- * <p>对齐 ecology 流程测试的产物：逐节点经过次数 + 流转路径 + 逐行测试日志 + 结论。</p>
+ * <p>按流程测试的产物：逐节点经过次数 + 流转路径 + 逐行测试日志 + 结论。</p>
  */
 @Data
 @Schema(description = "流程测试结果")
@@ -40,7 +40,7 @@ public class WfTestResultVO {
     /**
      * 本次测试发起的测试态实例 ID（wf_instance.id，is_test=1）。
      * 供前端用 {@code GET /form/render?instanceId=} 渲染**真实流程表单界面**
-     * （对齐 ecology「自动测试」页右侧的流程表单）。预校验未通过（未发起实例）时为 null。
+     * （按「自动测试」页右侧的流程表单）。预校验未通过（未发起实例）时为 null。
      */
     @JsonSerialize(using = ToStringSerializer.class)
     @Schema(description = "测试态实例ID（wf_instance.id），供渲染真实表单界面；未发起实例时为 null")
@@ -77,7 +77,7 @@ public class WfTestResultVO {
     private List<TestScenarioVO> scenarios;
 
     // ------------------------------------------------------------------
-    // 交互式测试（对齐 ecology「流程测试」：开始测试 → 自动测试/暂停 / 手动提交）
+    // 交互式测试（按「流程测试」：开始测试 → 自动测试/暂停 / 手动提交）
     // ------------------------------------------------------------------
 
     @Schema(description = "测试实例状态 0运行中 1通过 2不通过 3撤销 4暂停")

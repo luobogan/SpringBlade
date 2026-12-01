@@ -1,8 +1,8 @@
 # 门户引擎 blade-portal · 交付文档
 
-> 对标泛微 E-cology 首页门户（homepage / hpelement / elementshareinfo）。设计原则：
+> 对标既有规范 首页门户（homepage / hpelement / elementshareinfo）。设计原则：
 > **配置决定「有什么、显示什么数据、什么样式」；代码决定「每种元素怎么渲染/怎么取数」。**
-> 设计蓝本：`doc/md/ecology-portal-config-analysis.md`。
+> 设计蓝本：`doc/md/legacy-portal-config-analysis.md`。
 
 ---
 
@@ -21,7 +21,7 @@
 启动（与 blade-system 同参）：
 
 ```bash
-"D:\project\weaver\jdk\bin\java.exe" -Xms256m -Xmx1536m -jar <模块>\target\<模块>.jar --spring.profiles.active=dev
+"D:\project\既有规范\jdk\bin\java.exe" -Xms256m -Xmx1536m -jar <模块>\target\<模块>.jar --spring.profiles.active=dev
 ```
 
 数据源：`jdbc:mysql://localhost:3306/blade`，`root / 123456`（dev 默认；生产由 Nacos `blade-dev.yaml` 覆盖）。

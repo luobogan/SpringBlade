@@ -21,7 +21,7 @@ import org.springblade.system.entity.UserExtData;
 import java.util.Map;
 
 /**
- * 用户自定义字段值服务类（对齐 ecology cus_fielddata）
+ * 用户自定义字段值服务类（按cus_fielddata）
  *
  * @author Chill
  */

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
  * 自定义字段值服务实现。
  *
  * <p>加密字段的写入与读取共用同一 {@link DocFieldCrypto}（同一 key/口径），
- * 从根上杜绝 E9 §18.4「写读 scope 不一致 → 加密被静默跳过 → 明文入库」。</p>
+ * 从根上杜绝 既有规范 §18.4「写读 scope 不一致 → 加密被静默跳过 → 明文入库」。</p>
  */
 @Slf4j
 @Service

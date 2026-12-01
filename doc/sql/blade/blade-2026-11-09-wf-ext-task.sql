@@ -4,7 +4,7 @@
 -- 用途：承载「引擎侧无原生形态」的 blade 扩展任务，使 wf_task 收敛为
 --       「仅引擎任务本体台账」。列表/角标的扩展任务段由本表读取。
 --
--- 设计要点（对齐 wf_task 实际 DDL）：
+-- 设计要点（按 wf_task 实际 DDL）：
 --   * tenant_id varchar(32) / is_deleted int / create_user|dept|time / update_user|time
 --     与 TenantEntity 一致，保证租户插件与 @TableLogic 生效。
 --   * engine_task_id 空串（非 NULL）表示「无引擎任务的合成待办」（退回发起人重提交）。

@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 门户菜单实体
  * 对应表：blade_portal_menu
- * 对标泛微 E-cology 门户菜单（portalmenu §14.2）：门户自有导航菜单（顶部/工具栏/快捷入口），
+ * 对标既有规范 门户菜单（portalmenu §14.2）：门户自有导航菜单（顶部/工具栏/快捷入口），
  * 支持父子层级、链接模式（站内路由/外部链接）、可见开关与使用限制共享。
  * <p>与系统导航菜单（blade_menu，由 blade-system 维护）相互独立：本表是「门户」私有的菜单，
  * 不改动系统菜单主数据。</p>
@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_menu")
-@Schema(name = "门户菜单", description = "门户自有导航菜单（对标泛微 portalmenu）")
+@Schema(name = "门户菜单", description = "门户自有导航菜单（对标既有规范 portalmenu）")
 public class PortalMenu extends Model<PortalMenu> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 流程路径页签功能差距收口：流程级 JSON 设置列
 --
--- 作用：为 wf_process_definition 增加 6 组流程级配置，对应 E9 functionSet /
+-- 作用：为 wf_process_definition 增加 6 组流程级配置，对应 既有规范 functionSet /
 -- remindSet / annexSet / signOption / customPage / advanceSet。
 -- 说明：dev 不自动执行迁移，本脚本需人工执行；通过 INFORMATION_SCHEMA 守卫可重复执行。
 -- =============================================================================

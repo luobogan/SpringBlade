@@ -14,7 +14,7 @@ import javax.sql.DataSource;
 /**
  * 数据迁移器
  *
- * 从 ecology 数据库迁移存量表单建模数据到 blade_formmode 库
+ * 从 既有规范 数据库迁移存量表单建模数据到 blade_formmode 库
  * 仅在 dev/test 环境执行，且幂等执行
  */
 @Slf4j
@@ -52,9 +52,9 @@ public class DataMigrationRunner implements CommandLineRunner {
             return;
         }
 
-        log.info("[数据迁移] 开始迁移 ecology 表单建模数据...");
-        log.warn("[数据迁移] 需要配置目标 ecology 数据源才能执行实际迁移");
-        log.warn("[数据迁移] 请通过 app.data.migration.source-datasource 配置 ecology 数据源名称");
+        log.info("[数据迁移] 开始迁移 既有规范 表单建模数据...");
+        log.warn("[数据迁移] 需要配置目标 既有规范 数据源才能执行实际迁移");
+        log.warn("[数据迁移] 请通过 app.data.migration.source-datasource 配置 既有规范 数据源名称");
         log.info("[数据迁移] 完成（未执行实际迁移，因缺少源数据源配置）");
     }
 

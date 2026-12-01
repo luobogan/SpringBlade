@@ -7,7 +7,7 @@ import org.springblade.portal.entity.PortalGridLayoutShare;
 import java.util.List;
 
 /**
- * 特色门户（门户网格布局）服务（对标泛微 tsportal §16.2，hp_grid_layout）
+ * 特色门户（门户网格布局）服务（对标既有规范 tsportal §16.2，hp_grid_layout）
  */
 public interface IPortalGridLayoutService {
 

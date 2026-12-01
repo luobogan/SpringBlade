@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 门户元素配置实体
  * 对应表：blade_portal_element
- * 对标泛微 E-cology：hpelement（元素定义，全局一份）
+ * 对标既有规范：hpelement（元素定义，全局一份）
  * <p>
  * 注意：perPage / showTitle 的「用户级个性化」不在本表，
  * 而在 {@link PortalElementSetting}（对标 hpElementSettingDetail）。
@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_element")
-@Schema(name = "门户元素", description = "门户元素定义（对标泛微 hpelement）")
+@Schema(name = "门户元素", description = "门户元素定义（对标既有规范 hpelement）")
 public class PortalElement extends Model<PortalElement> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

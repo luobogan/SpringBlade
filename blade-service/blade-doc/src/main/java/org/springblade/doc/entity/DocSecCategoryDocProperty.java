@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 目录文档属性配置（对应 E9 DocSecCategoryDocProperty）：属性可见性/必填/显示顺序。
+ * 目录文档属性配置（对应 既有规范 DocSecCategoryDocProperty）：属性可见性/必填/显示顺序。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

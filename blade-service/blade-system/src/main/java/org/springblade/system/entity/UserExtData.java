@@ -28,7 +28,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 用户自定义字段值（对齐 ecology cus_fielddata）
+ * 用户自定义字段值（按cus_fielddata）
  *
  * @author Chill
  */

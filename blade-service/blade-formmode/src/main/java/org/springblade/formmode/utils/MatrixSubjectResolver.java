@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 矩阵主体解析器（对标 E9 sharetype=7）。
+ * 矩阵主体解析器（对标 既有规范 sharetype=7）。
  *
  * <p>按「当前数据行的字段值」从矩阵表（wf_matrix/wf_matrix_field/wf_matrix_data）
  * 解析出有权用户集合。矩阵三表与 formmode 同库，直接 JDBC 查询，不引入跨服务调用。</p>
@@ -24,7 +24,7 @@ import java.util.Set;
  *   <li>{@code condition_field} = 业务表字段名（其行值用于匹配矩阵条件字段）</li>
  *   <li>{@code matrix_value_field} = 矩阵结果字段名（wf_matrix_field.field_type=1 的 field_key）</li>
  * </ul>
- * 匹配规则（对齐 E9 MatrixUtil）：所有条件字段 AND；单条件多值逗号分隔任一命中；
+ * 匹配规则（按MatrixUtil）：所有条件字段 AND；单条件多值逗号分隔任一命中；
  * 结果字段值为逗号分隔用户 ID，取并集、去重、保序。</p>
  */
 @Slf4j
@@ -91,7 +91,7 @@ public class MatrixSubjectResolver {
                 return result;
             }
             // 2) 业务行值 → 条件值映射：约定矩阵条件字段与业务字段同名匹配，
-            //    若不同名则用 bizField 的值填充所有条件字段（E9 常见单条件矩阵）
+            //    若不同名则用 bizField 的值填充所有条件字段（既有规范 常见单条件矩阵）
             Object rawBizValue = row.get(bizField);
             if (rawBizValue == null) {
                 rawBizValue = row.get(bizField.toLowerCase());
@@ -136,7 +136,7 @@ public class MatrixSubjectResolver {
             String cv = cellVal == null ? "" : String.valueOf(cellVal).trim();
             String expected = e.getValue() == null ? "" : e.getValue().trim();
             if (cv.isEmpty() || expected.isEmpty()) {
-                continue; // 空值条件不参与匹配（对齐 E9 文档「空值不参与」护栏）
+                continue; // 空值条件不参与匹配（按文档「空值不参与」护栏）
             }
             boolean hit = false;
             for (String part : cv.split(",")) {

@@ -7,7 +7,7 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；菜单/授权按 code/id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §12.3.5 / §12.5 P2（portallayout 布局库）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §12.3.5 / §12.5 P2（portallayout 布局库）
 --              把页面级(owner=0)元素排列存为可复用模板，并从模板一键实例化新门户页（复用导入链路）。
 -- 回滚脚本  :
 --   DELETE rm FROM `blade_role_menu` rm JOIN `blade_menu` m ON m.id=rm.menu_id
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_layout` (
   PRIMARY KEY (`id`),
   KEY `idx_type` (`layout_type`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户布局模板库（对标泛微 portallayout）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户布局模板库（对标既有规范 portallayout）';
 
 -- 管理菜单：布局模板库（普通子菜单，两段连写路径 → ./pages/Portal/LayoutLib/index.tsx）
 INSERT INTO `blade_menu`

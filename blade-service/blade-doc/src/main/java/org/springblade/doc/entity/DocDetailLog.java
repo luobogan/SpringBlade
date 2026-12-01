@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档操作日志（对应 E9 DocDetailLog）。
+ * 文档操作日志（对应 既有规范 DocDetailLog）。
  *
  * <p>operateType：0阅读 1新增 2修改 13发布 14版本 18签出 20签入 21打印 22下载 23共享。</p>
  */

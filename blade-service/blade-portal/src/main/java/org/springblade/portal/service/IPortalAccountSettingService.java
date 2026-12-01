@@ -5,7 +5,7 @@ import org.springblade.portal.entity.PortalAccountSetting;
 import org.springblade.portal.vo.AccountMoreVO;
 
 /**
- * 门户个人通用设置服务（对标泛微 accountmore §14.2 I）
+ * 门户个人通用设置服务（对标既有规范 accountmore §14.2 I）
  */
 public interface IPortalAccountSettingService {
 

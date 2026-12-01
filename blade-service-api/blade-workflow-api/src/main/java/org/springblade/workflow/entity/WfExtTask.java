@@ -132,7 +132,7 @@ public class WfExtTask extends TenantEntity {
     /**
      * 映射回原 {@code WfTask.status} 语义，保证列表 VO 与前端标签零改动。
      *
-     * <p>规则（对齐 §7.10 的 6 态定案，保证前端标签零改动）：</p>
+     * <p>规则（按 §7.10 的 6 态定案，保证前端标签零改动）：</p>
      * <ul>
      *   <li>协办(1) → 7、抄送(3) → 8、传阅(4)/已读(5) → 11：与原 {@code wf_task} 的
      *       status=7/8/11 <b>完全等价</b>，落在「已办」段（{@code done()} 的 statuses 含 7/8/11）；</li>

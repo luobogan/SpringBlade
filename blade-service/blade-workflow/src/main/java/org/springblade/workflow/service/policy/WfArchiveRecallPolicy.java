@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * 归档 / 撤回流程级策略（解析 {@code wf_process_definition.archive_manage / recall_manage} 两列 JSON）。
  *
- * <p><b>对标 E9</b>：{@code workflow_base.isoverrb}（归档可强制收回）、{@code workflow_base.isoveriv}
+ * <p><b>对标 既有规范</b>：{@code workflow_base.isoverrb}（归档可强制收回）、{@code workflow_base.isoveriv}
  * （归档可干预）、{@code workflow_base.isrejectremind}（退回是否提醒）等流程级开关。
  * 节点级退回配置（允许被撤回的节点 / 排除选择 / 节点前附加操作）在 BPMN 节点
  * {@code extJson.settings.reject.*} 与 {@code extJson.settings.preOperate}，不在本类范围内。</p>

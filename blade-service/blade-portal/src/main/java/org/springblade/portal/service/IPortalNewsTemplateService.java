@@ -6,7 +6,7 @@ import org.springblade.portal.entity.PortalNewsTemplate;
 import java.util.List;
 
 /**
- * 新闻模板库服务（对标泛微 newstemplate §15.4 C1，PAGENEWSTEMPLATE）
+ * 新闻模板库服务（对标既有规范 newstemplate §15.4 C1，PAGENEWSTEMPLATE）
  */
 public interface IPortalNewsTemplateService {
 

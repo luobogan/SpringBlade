@@ -11,7 +11,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 节点超时规则（多条，对齐泛微节点信息「超时设置」）。
+ * 节点超时规则（多条，按节点信息「超时设置」）。
  *
  * <p>一条流程节点可配置多条规则，按 {@code seq} 升序执行；规则命中（已到期）时执行
  * {@code actionWay}（自动通过 / 流转 / 指定操作者 / 提醒），并按 {@code remindTypes / remindPersons}

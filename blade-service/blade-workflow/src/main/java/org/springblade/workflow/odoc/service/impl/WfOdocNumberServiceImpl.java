@@ -69,7 +69,7 @@ public class WfOdocNumberServiceImpl implements IWfOdocNumberService {
 			throw new ServiceException("未找到可用的文号规则(defId=" + defId + ")");
 		}
 		int curYear = Year.now().getValue();
-		// 预览下一号：跨年归零(yr_reset=1 且年份不符则归 1)或从当前+1，并跳过保留号（与 assign 对齐）
+		// 预览下一号：跨年归零(yr_reset=1 且年份不符则归 1)或从当前+1，并跳过保留号（与 assign 按）
 		boolean resetOnYearChange = rule.getYearReset() == null || rule.getYearReset() == 1;
 		int next = (rule.getSerialYear() == null
 				|| (rule.getSerialYear() != curYear && resetOnYearChange))

@@ -7,7 +7,7 @@
 --
 -- 对称契约：MESSAGE_ 必须还原成与 WfWriteHelper.syncCommentToEngine 完全一致的 JSON
 --       {"nodeKey":"...","operator":N,"wfTaskId":N,"opinion":"...","ts":N}
---       TYPE_ 保留 logType（对齐 RequestLogType）；读侧 parseActComment 据此还原维度。
+--       TYPE_ 保留 logType（按 RequestLogType）；读侧 parseActComment 据此还原维度。
 --
 -- 作用范围：仅回填「实例已双写到 ACT_HI_PROCINST」的记录（JOIN BUSINESS_ID_）。
 --       双写开启前、且从未双写过的实例在 ACT 里没有行，会被跳过——这些实例翻源后会

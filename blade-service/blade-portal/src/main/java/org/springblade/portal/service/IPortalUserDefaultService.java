@@ -2,7 +2,7 @@ package org.springblade.portal.service;
 
 /**
  * 用户个人默认门户服务
- * <p>对标泛微 hpcurrentuse（§18.2）：用户自选"我的默认门户"，landing 时优先于机构默认/全局默认。</p>
+ * <p>对标既有规范 hpcurrentuse（§18.2）：用户自选"我的默认门户"，landing 时优先于机构默认/全局默认。</p>
  */
 public interface IPortalUserDefaultService {
 

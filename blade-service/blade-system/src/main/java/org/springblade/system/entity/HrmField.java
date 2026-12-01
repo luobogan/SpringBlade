@@ -28,7 +28,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 人员自定义字段配置（对齐 ecology HrmCustomFieldByInfoType）
+ * 人员自定义字段配置（按HrmCustomFieldByInfoType）
  * <p>仅承载"自由字段"；内置字段（account/password/realName/deptId…）不进本表，等价于系统级不可停用。</p>
  *
  * @author Chill

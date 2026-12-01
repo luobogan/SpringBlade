@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 文种转换控制器（对应 E9 {@code OdocDocTypeChangeAction} 9 端点，收敛为设置/赋值/记录/提交）。
+ * 文种转换控制器（对应 既有规范 {@code OdocDocTypeChangeAction} 9 端点，收敛为设置/赋值/记录/提交）。
  *
  * <p>路径与 {@link WfOdocController} 同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。</p>
  */

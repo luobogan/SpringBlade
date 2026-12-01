@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS `blade_user_ext_data` (
   PRIMARY KEY (`id`),
   KEY `idx_user_ext_user` (`user_id`),
   KEY `idx_user_ext_field` (`field_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户自定义字段值(对齐 ecology cus_fielddata)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户自定义字段值(按cus_fielddata)';
 
 CREATE TABLE IF NOT EXISTS `blade_hrm_field` (
   `id`          bigint        NOT NULL COMMENT '主键',
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS `blade_hrm_field` (
   `status`      int           DEFAULT NULL,
   `is_deleted`  int           DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='人员自定义字段配置(对齐 ecology HrmCustomFieldByInfoType)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='人员自定义字段配置(按HrmCustomFieldByInfoType)';
 
 CREATE TABLE IF NOT EXISTS `blade_user_complete_status` (
   `id`          bigint       NOT NULL COMMENT '主键',
@@ -74,4 +74,4 @@ CREATE TABLE IF NOT EXISTS `blade_user_complete_status` (
   `is_deleted`  int          DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_complete_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户信息完善度(对齐 ecology HrmInfoStatus)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户信息完善度(按HrmInfoStatus)';

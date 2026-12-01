@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 登录前门户皮肤服务实现（对标泛微 SystemLoginTemplate §16.1）
+ * 登录前门户皮肤服务实现（对标既有规范 SystemLoginTemplate §16.1）
  */
 @Slf4j
 @Service

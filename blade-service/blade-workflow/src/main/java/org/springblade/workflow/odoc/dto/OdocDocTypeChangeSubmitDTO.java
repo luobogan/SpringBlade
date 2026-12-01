@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
- * 文种转换提交入参（对应 E9 submitDocTypeChange）。
+ * 文种转换提交入参（对应 既有规范 submitDocTypeChange）。
  */
 @Data
 @Schema(description = "文种转换提交入参")

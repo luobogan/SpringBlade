@@ -116,7 +116,7 @@ public class WfProcessNoticeListener implements FlowableEventListener {
 				log.debug("[WfNotice] 流程{}关闭流程提醒，跳过待办通知", instance.getDefId());
 				return;
 			}
-			// 归档节点不提醒（E9 stopInChart）
+			// 归档节点不提醒（既有规范 stopInChart）
 			if (Boolean.TRUE.equals(featureGate.remind(instance.getDefId()).getStopInChart())
 				&& task.getTaskDefinitionKey() != null
 				&& task.getTaskDefinitionKey().toLowerCase().contains("archiv")) {
@@ -126,7 +126,7 @@ public class WfProcessNoticeListener implements FlowableEventListener {
 			dto.setTenantId(instance.getTenantId());
 			dto.setUserIds(Collections.singletonList(userId));
 			dto.setContentType(4);
-			// 模板标题在监听器内拼好（借鉴 ecology detailTitle+params），前端不二次拼装
+			// 模板标题在监听器内拼好（借鉴 既有规范 detailTitle+params），前端不二次拼装
 			dto.setContent(String.format("您有一条流程待办需要处理：%s（%s）",
 				Func.toStr(instance.getTitle(), "未命名流程"), Func.toStr(task.getName(), "审批")));
 			dto.setBizRefType("WF_TASK");
@@ -169,7 +169,7 @@ public class WfProcessNoticeListener implements FlowableEventListener {
 			dto.setContent(String.format("您的流程已办结：%s", Func.toStr(instance.getTitle(), "未命名流程")));
 			dto.setBizRefType("WF_INSTANCE");
 			dto.setBizRefId(String.valueOf(instance.getId()));
-			// 办结通知自带终态（对齐 ecology 消息状态字典「已办结」），前端直接渲染标签
+			// 办结通知自带终态（按消息状态字典「已办结」），前端直接渲染标签
 			dto.setBizState(MessageConstant.BIZ_STATE_FINISHED);
 			// T11.1：携带流程 key，供消息中心按用户级提醒配置过滤
 			dto.setFlowKey(procKeyOf(instance));

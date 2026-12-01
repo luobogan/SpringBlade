@@ -83,7 +83,7 @@ import java.util.Set;
 /**
  * 流程任务语义服务实现
  *
- * <p>会签 / 或签 / 依次语义（对齐 ecology {@code sign_order}）在此落地：</p>
+ * <p>会签 / 或签 / 依次语义（按{@code sign_order}）在此落地：</p>
  * <ul>
  *   <li>{@code 0 或签}：任一人处理即推进引擎，同节点其余待办置办结</li>
  *   <li>{@code 1 会签}：全部处理人办完后才推进引擎</li>
@@ -597,7 +597,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             }
 
             // 节点信息 → 运行时消费：节点后附加操作 + 子流程触发（异常策略由 NodeActionExecutor 吸收）
-        // 测试态：跳过附加操作/子流程副作用（对齐 ecology istest，避免污染真实业务数据）
+        // 测试态：跳过附加操作/子流程副作用（按istest，避免污染真实业务数据）
         if (!testInst) {
             nodeActionExecutor.execute(inst, node, NodeActionExecutor.PHASE_POST, operator);
             nodeActionExecutor.triggerSubflow(inst, node, NodeActionExecutor.TRIGGER_AFTER_SUBMIT, operator);
@@ -605,7 +605,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             externalFeatureExecutor.executeAfterSubmit(inst, node, testInst);
         }
 
-        // 二期 T9（对齐 ecology updateBizState）：待办已办理 → 把 TASK_CREATED 时发的
+        // 二期 T9（按updateBizState）：待办已办理 → 把 TASK_CREATED 时发的
         // 流程通知（bizRefType=WF_TASK, bizRefId=引擎任务ID）回写为「已处理」，
         // 通知列表不再是永久"待办"。失败仅记日志（尽力而为语义，可补偿），不影响审批事务。
         markNoticeHandled(inst, task);
@@ -615,7 +615,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
     }
 
     /**
-     * 流程级自动处理（对齐 ecology functionSet 的 isAutoApprove / isAutoCommit）。
+     * 流程级自动处理（按functionSet 的 isAutoApprove / isAutoCommit）。
      *
      * <p>只处理本次提交后新产生的待办：自动节点(nodeType=6)始终按 isAutoApprove 处理；
      * 普通节点若未开放 submit 菜单且开启 isAutoCommit，也自动提交。最多连跑 20 步防止配置闭环。</p>
@@ -667,7 +667,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
     /**
      * 待办通知状态回写（已处理）。
      *
-     * <p>二期 T9（对齐 ecology updateBizState）：待办已办理 → 把 TASK_CREATED 时发的
+     * <p>二期 T9（按updateBizState）：待办已办理 → 把 TASK_CREATED 时发的
      * 流程通知（bizRefType=WF_TASK, bizRefId=引擎任务ID）回写为「已处理」。
      * 失败仅记日志（尽力而为语义，可补偿），不影响审批事务。</p>
      */
@@ -724,7 +724,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             targetNodeKey = rejectManager.resolveDefaultRejectNode(
                 inst.getDefId(), task.getNodeKey(), node, candidates);
         }
-        // 目标合法性：必须在可退回集合内（对齐 ecology DoRejectRequestCmd 的目标校验）
+        // 目标合法性：必须在可退回集合内（按DoRejectRequestCmd 的目标校验）
         if (!rejectManager.isRejectable(candidates, targetNodeKey)) {
             throw new ServiceException("退回目标节点不合法：" + targetNodeKey);
         }
@@ -758,7 +758,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         // 无需专用「退回发起人」路径。
         processService.moveActivity(inst.getEngineInstId(), task.getNodeKey(), targetNodeKey, vars);
         // 同步 wf_task / 当前节点：advance 读引擎当前活动任务，为目标节点生成待办
-        // 来源标记 REJECT：退回链路的「流程异常处理」兜底不生效（对齐 ecology「退回忽略异常处理设置」）
+        // 来源标记 REJECT：退回链路的「流程异常处理」兜底不生效（按「退回忽略异常处理设置」）
         instanceService.advance(inst.getId(), task.getAssignee(), null, null, AdvanceSrc.REJECT);
         // 自由流程：退回后重置目标步骤及其后步骤的「已流转」状态，否则重新提交仍按 flowOrder 前进
         if (freeFlowDriver.isEnabled(inst)) {
@@ -766,7 +766,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         }
 
         // 节点信息 → 运行时消费：节点后附加操作（退回场景，仅执行勾选「退回时触发」的条目）
-        // 测试态：跳过附加操作 —— 对齐 doApprove 的 PHASE_POST 跳过（:309-313），
+        // 测试态：跳过附加操作 —— 按 doApprove 的 PHASE_POST 跳过（:309-313），
         // 否则在测试实例上点退回会真的执行「写业务数据 / 调外部接口」类动作（方案 V14/C16）
         if (!isTestInst(inst)) {
             nodeActionExecutor.execute(inst, node, NodeActionExecutor.PHASE_POST, task.getAssignee(), true);
@@ -1812,7 +1812,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
      * 的 token 直接移动到该节点（跳过中间节点），并清除标记。
      *
      * <p>与 {@link #reject} 的回退同一机制（{@code moveActivity} + {@code advance}），
-     * 中间节点不产生待办、不触发附加操作 —— 即 ecology「退回后提交直达本节点」语义。</p>
+     * 中间节点不产生待办、不触发附加操作 —— 即 既有规范「退回后提交直达本节点」语义。</p>
      *
      * @return true=已执行直达跳转（调用方跳过常规 advance）；false=无标记或不适用（逐级审批）
      */

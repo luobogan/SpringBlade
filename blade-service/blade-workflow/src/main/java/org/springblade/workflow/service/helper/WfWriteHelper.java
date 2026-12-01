@@ -303,7 +303,7 @@ public class WfWriteHelper {
      *
      * <p><b>维度补齐（P3-4）</b>：{@code ACT_HI_COMMENT} 原生没有 {@code nodeKey} 列，而审批日志 UI 的
      * 「可见节点过滤 / 下一节点接收人」都依赖 {@code nodeKey}。故将 {@code nodeKey/operator/wfTaskId/opinion/ts}
-     * 编码为 JSON 写进 {@code MESSAGE_}，{@code TYPE_} 仍保留 {@code logType}（对齐 RequestLogType）。
+     * 编码为 JSON 写进 {@code MESSAGE_}，{@code TYPE_} 仍保留 {@code logType}（按 RequestLogType）。
      * 这样读侧切到 {@code HistoryService.createCommentQuery} 时可直接还原全部维度，无需再加列。</p>
      */
     private boolean syncCommentToEngine(Long instId, Long wfTaskId, String nodeKey, Long operator,

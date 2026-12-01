@@ -42,7 +42,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class WfDefinitionPermNormalizeServiceImpl implements IWfDefinitionPermNormalizeService {
 
-    /** 创建节点 nodeType（对齐 ecology NodeType：0=创建） */
+    /** 创建节点 nodeType（按NodeType：0=创建） */
     private static final String NODE_TYPE_CREATE = "0";
     /** 已发布 */
     private static final int STATUS_PUBLISHED = 1;

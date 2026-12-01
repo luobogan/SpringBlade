@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 菜单样式库服务实现（对标泛微 menustylelib §14.2 E，hpMenuStyle menuh/menuv）
+ * 菜单样式库服务实现（对标既有规范 menustylelib §14.2 E，hpMenuStyle menuh/menuv）
  */
 @Slf4j
 @Service

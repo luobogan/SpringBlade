@@ -31,7 +31,7 @@
 
 - `WfTaskServiceImpl` 1014–1032（退回发起人注释）明确写道：
 
-  > 创建节点在 BPMN 里是 `startEvent`（对齐泛微「创建节点」＝发起人填单环节），**不是等待态** —— 直接把 token 移过去它不会停住，会立刻沿出口继续流出。
+  > 创建节点在 BPMN 里是 `startEvent`（按「创建节点」＝发起人填单环节），**不是等待态** —— 直接把 token 移过去它不会停住，会立刻沿出口继续流出。
 
 - `WfRejectManager` 138–144（可退回候选剔除）：剔除「引擎停不住」的节点类型 归档(3) / 等待(5) / 自动处理(6) / 网关(7)，因其不是等待态。
 - 实测：实例 `2107151967368323074` 的 `ACT_HI_TASKINST` 中 `Event_1wh3dpi`（开始）与 `Event_13rmetl`（结束）**均无任何 task 行**，只有 `ACT_HI_ACTINST` 活动行；`WfInstanceServiceImpl#appendArchiveRecord`（1021–1070）要**读侧手工合成**一条归档流转记录，正是因为 endEvent 引擎不生成任务。

@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 /**
- * 用户个人默认门户服务实现（对标泛微 hpcurrentuse §18.2）
+ * 用户个人默认门户服务实现（对标既有规范 hpcurrentuse §18.2）
  */
 @Slf4j
 @Service

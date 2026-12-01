@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 公文正文文档（对应 E9 docdetail）
+ * 公文正文文档（对应 既有规范 docdetail）
  *
  * <p>一份公文正文的主记录，与流程实例通过 {@code instanceId} 关联；{@code docEditionId}
  * 冗余指向当前版本便于取最新；{@code hasUsedTemplet} 标记是否已套红。</p>

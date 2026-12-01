@@ -75,7 +75,7 @@ public class DocDetailServiceImpl implements IDocDetailService {
             }
             detailMapper.insert(doc);
         } else {
-            // ★ DOC-P0-3：更新必须显式编辑权校验（E9 曾整段注释 canEdit 致越权写）。严禁注释/绕过本判断。
+            // ★ DOC-P0-3：更新必须显式编辑权校验（既有规范 曾整段注释 canEdit 致越权写）。严禁注释/绕过本判断。
             if (!docPermissionService.canManage(doc.getId())) {
                 throw new ServiceException("无权限编辑该文档");
             }

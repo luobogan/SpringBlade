@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * 退回（reject）目标节点计算。
  *
- * <p>对齐 ecology {@code RequestRejectManager}：从当前节点沿出口连线
+ * <p>按{@code RequestRejectManager}：从当前节点沿出口连线
  * <b>反向</b>回溯到创建节点，凡出口 {@code is_reject=1} 的方向不可退（封锁该分支回溯），
  * 并依据节点 {@code settings.reject.nodeKeys} 白名单裁剪。计算结果即「可退回的候选节点集合」。</p>
  *
@@ -122,7 +122,7 @@ public class WfRejectManager {
                                                              List<WfNodeLink> links, List<WfProcessNode> nodes) {
         // 节点清单：rejectType=2 时限制可选范围。
         // 「排除选择」（reject.excludeMode）打开时，清单语义由「包含」翻转为「排除」——
-        // 清单内节点不可退回，其余上游历史节点均可退回（对齐 E9 节点退回设置）。
+        // 清单内节点不可退回，其余上游历史节点均可退回（按节点退回设置）。
         List<String> whitelist = WfNodeSettingsUtil.rejectableNodeKeys(currentNode);
         boolean excludeMode = WfNodeSettingsUtil.rejectExcludeMode(currentNode);
 
@@ -147,7 +147,7 @@ public class WfRejectManager {
                 if (from == null || from.equals(currentNodeKey)) {
                     continue;
                 }
-                // 出口方向封锁：该连线 is_reject=1 表示反向不可退（对齐 ecology nodelink.isreject）
+                // 出口方向封锁：该连线 is_reject=1 表示反向不可退（按nodelink.isreject）
                 if (l.getIsReject() != null && l.getIsReject() == 1) {
                     continue;
                 }

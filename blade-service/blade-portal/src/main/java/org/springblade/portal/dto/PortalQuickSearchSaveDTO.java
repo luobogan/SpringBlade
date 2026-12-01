@@ -7,7 +7,7 @@ import java.io.Serializable;
 
 /**
  * 快捷搜索类型保存入参（新增/编辑）
- * 对标泛微 quick_search_types §14.2 H
+ * 对标既有规范 quick_search_types §14.2 H
  */
 @Data
 @Schema(name = "快捷搜索类型入参", description = "新增/编辑快捷搜索类型")

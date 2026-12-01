@@ -93,7 +93,7 @@ public class PortalPageController {
 
 	@GetMapping("/page/export")
 	@PreAuth(PortalConstant.HAS_AUTH)
-	@Operation(summary = "导出门户页面", description = "导出页面+元素+授权的完整配置（对标泛微 portalimport）")
+	@Operation(summary = "导出门户页面", description = "导出页面+元素+授权的完整配置（对标既有规范 portalimport）")
 	public R<PortalPageExportVO> exportPage(@Parameter(description = "页面ID") @RequestParam Long pageId) {
 		requireRight(PortalConstant.PERM_PAGE_MAINT);
 		return R.data(pageService.exportPage(pageId));
@@ -109,7 +109,7 @@ public class PortalPageController {
 
 	@GetMapping("/page/default/org/list")
 	@PreAuth(PortalConstant.HAS_AUTH)
-	@Operation(summary = "机构默认首页列表", description = "全部机构默认首页配置（对标泛微 defaultportal）")
+	@Operation(summary = "机构默认首页列表", description = "全部机构默认首页配置（对标既有规范 defaultportal）")
 	public R<List<PortalDefault>> orgDefaultList() {
 		requireRight(PortalConstant.PERM_PAGE_DEFAULT);
 		return R.data(defaultService.list());

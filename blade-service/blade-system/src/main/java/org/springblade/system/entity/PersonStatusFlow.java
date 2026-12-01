@@ -28,7 +28,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 人员状态流转配置（对齐 ecology hrm_state_proc_set）
+ * 人员状态流转配置（按hrm_state_proc_set）
  * <p>按「源状态 → 目标状态」绑定 Flowable 流程；flow_key 为空表示直改不走审批。</p>
  *
  * @author Chill

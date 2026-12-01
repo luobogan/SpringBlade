@@ -448,7 +448,7 @@ class OdocTaohongFlowTest {
 			.build());
 	}
 
-	/** multipart/form-data 上传，表单字段名固定为 file（对齐 @RequestParam("file")） */
+	/** multipart/form-data 上传，表单字段名固定为 file（按 @RequestParam("file")） */
 	private static Resp postFile(String path, String fileName, byte[] content) throws Exception {
 		String boundary = "----taohongTest" + System.nanoTime();
 		ByteArrayOutputStream bao = new ByteArrayOutputStream();

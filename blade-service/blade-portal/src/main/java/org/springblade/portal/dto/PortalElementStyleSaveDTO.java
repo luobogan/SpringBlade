@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * 元素样式保存入参（新增/编辑；styleKind 区分 元素样式/头条样式）
- * 对标泛微 hpMenuStyle(menustyletype='element') + headlinestyle §15.3 B3/B4
+ * 对标既有规范 hpMenuStyle(menustyletype='element') + headlinestyle §15.3 B3/B4
  */
 @Data
 @Schema(name = "元素样式入参", description = "新增/编辑元素样式/头条样式")

@@ -12,8 +12,8 @@
 --   DROP TABLE IF EXISTS `wf_odoc_exchange_inner`;
 --
 -- 背景
---   内部交换（对应 E9 exchange_senddocinfo_inner/receive_doc_inner）：把公文推送目标机构，按方向记录。
---   外部交换（对应 E9 odoc_exchange_*）：仅持久化平台连接配置，真正 WS/FTP 收发由 IOdocExchangeClient
+--   内部交换（对应 既有规范 exchange_senddocinfo_inner/receive_doc_inner）：把公文推送目标机构，按方向记录。
+--   外部交换（对应 既有规范 odoc_exchange_*）：仅持久化平台连接配置，真正 WS/FTP 收发由 IOdocExchangeClient
 --   适配器完成（环境相关，默认实现未接入明确报错，不造假集成）。
 
 CREATE TABLE IF NOT EXISTS `wf_odoc_exchange_inner` (

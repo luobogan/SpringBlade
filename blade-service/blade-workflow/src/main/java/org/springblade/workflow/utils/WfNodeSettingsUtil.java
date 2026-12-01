@@ -221,7 +221,7 @@ public final class WfNodeSettingsUtil {
     }
 
     /**
-     * 签字意见必填模式（对齐 ecology「意见必填」三态）：
+     * 签字意见必填模式（按「意见必填」三态）：
      * never=从不要求（缺省，不改变既有行为）/ all=所有操作均必填 / byOperation=仅指定操作必填。
      * 兼容旧字段 {@code signOpinion.required=true} → 视为 all。
      */
@@ -238,7 +238,7 @@ public final class WfNodeSettingsUtil {
 
     /**
      * 仅 byOperation 模式生效：哪些操作需要必填意见。
-     * 缺省为 ecology 默认语义：退回 + 征询回复。
+     * 缺省为 既有规范 默认语义：退回 + 征询回复。
      */
     public static List<String> signOpinionMustInputOperations(WfProcessNode node) {
         if (node == null) {
@@ -301,7 +301,7 @@ public final class WfNodeSettingsUtil {
     /**
      * 按操作类型判定意见是否必填（供提交/退回/征询回复等入口使用）。
      *
-     * @param op 操作 code（如 submit / reject / consultReply，对齐 MENUS_OPTIONS）
+     * @param op 操作 code（如 submit / reject / consultReply，按 MENUS_OPTIONS）
      */
     public static boolean opinionRequiredByOp(WfProcessNode node, String op) {
         String mode = signOpinionMustInput(node);
@@ -349,7 +349,7 @@ public final class WfNodeSettingsUtil {
         return node == null ? null : str(node.getExtJson(), "postOperate", "scriptOnReject");
     }
 
-    // ---------------- 退回（reject）配置：对齐 ecology isselectrejectnode / rejectableNodes / isrejectremind ----------------
+    // ---------------- 退回（reject）配置：按isselectrejectnode / rejectableNodes / isrejectremind ----------------
 
     /**
      * 退回方式：1=直接退回（退到默认/上一节点，不弹窗选）；2=选择退回节点（弹窗选节点）。
@@ -372,7 +372,7 @@ public final class WfNodeSettingsUtil {
     /**
      * 「排除选择」开关：把 {@link #rejectableNodeKeys} 的清单语义由「包含」切换为「排除」。
      *
-     * <p>对齐 E9 节点退回设置的「排除选择」：关闭时清单内节点<b>是</b>可退回节点（白名单），
+     * <p>按节点退回设置的「排除选择」：关闭时清单内节点<b>是</b>可退回节点（白名单），
      * 打开时清单内节点<b>不可</b>退回（排除名单），其余上游历史节点均可退回。
      * 两种语义共用同一个 {@code reject.nodeKeys} 字段，由本开关切换，避免配置歧义。</p>
      *
@@ -382,12 +382,12 @@ public final class WfNodeSettingsUtil {
         return node != null && bool(node.getExtJson(), "reject", "excludeMode");
     }
 
-    /** 退回时是否提醒已走过节点（对应 ecology isrejectremind） */
+    /** 退回时是否提醒已走过节点（对应 既有规范 isrejectremind） */
     public static boolean rejectRemind(WfProcessNode node) {
         return node != null && bool(node.getExtJson(), "reject", "remind");
     }
 
-    /** 退回时是否允许变更退回节点（对应 ecology ischangrejectnode） */
+    /** 退回时是否允许变更退回节点（对应 既有规范 ischangrejectnode） */
     public static boolean rejectChangeNode(WfProcessNode node) {
         return node != null && bool(node.getExtJson(), "reject", "changeNode");
     }
@@ -403,7 +403,7 @@ public final class WfNodeSettingsUtil {
         return t == null || t.isBlank() ? "afterSubmit" : t;
     }
 
-    // ---------------- 子流程高级设置（subflow 子对象）：对齐 ecology issubwfAllEnd / subProcessSummary / issubwfremind / subwffreeforword ----------------
+    // ---------------- 子流程高级设置（subflow 子对象）：按issubwfAllEnd / subProcessSummary / issubwfremind / subwffreeforword ----------------
 
     /** 全部归档才能提交（阻塞主流程归档）：1=是 0=否（缺省 0，不改变既有行为） */
     public static int subflowAllEndBeforeSubmit(WfProcessNode node) {
@@ -450,15 +450,15 @@ public final class WfNodeSettingsUtil {
         return m == null || m.isBlank() ? "continue" : m;
     }
 
-    // ---------------- 流程异常处理（流转兜底）：对齐 ecology useExceptionHandle / exceptionHandleWay / flowToAssignNode ----------------
+    // ---------------- 流程异常处理（流转兜底）：按useExceptionHandle / exceptionHandleWay / flowToAssignNode ----------------
 
     /** 兜底方式：未启用 / 不适用 */
     public static final int FALLBACK_NONE = 0;
-    /** 兜底方式：自动流转至下一节点（ecology exceptionHandleWay=1） */
+    /** 兜底方式：自动流转至下一节点（既有规范 exceptionHandleWay=1） */
     public static final int FALLBACK_NEXT_NODE = 1;
-    /** 兜底方式：提交至指定节点（ecology exceptionHandleWay=2） */
+    /** 兜底方式：提交至指定节点（既有规范 exceptionHandleWay=2） */
     public static final int FALLBACK_ASSIGN_NODE = 2;
-    /** 兜底方式：由用户指定操作者（ecology exceptionHandleWay=3） */
+    /** 兜底方式：由用户指定操作者（既有规范 exceptionHandleWay=3） */
     public static final int FALLBACK_USER_ASSIGN = 3;
 
     /**
@@ -475,7 +475,7 @@ public final class WfNodeSettingsUtil {
     /**
      * 「流转异常兜底」是否适用于该节点。
      *
-     * <p>排除（对齐 ecology「以下几种情况忽略异常处理设置」）：</p>
+     * <p>排除（按「以下几种情况忽略异常处理设置」）：</p>
      * <ul>
      *   <li>创建(0) / 归档(3) / 网关(7)：不是「可办理」节点，不存在「解析操作者为空」；</li>
      *   <li>分叉合并类节点 {@code mergeType ∈ {3 按分支数合并, 4 指定分支合并, 5 比例合并}}：
@@ -522,9 +522,9 @@ public final class WfNodeSettingsUtil {
         return node == null ? null : str(node.getExtJson(), "exceptionHandle", "targetNodeKey");
     }
 
-    // ---------------- 打印内容设置（printSet）：对齐 ecology printflowcomment / printviewtype / printremarkcolumn / printstnull / printshowtype ----------------
+    // ---------------- 打印内容设置（printSet）：按printflowcomment / printviewtype / printremarkcolumn / printstnull / printshowtype ----------------
 
-    /** 打印显示类型中「沿用显示模板」的魔法值（对齐 ecology printviewtype=oldvalue） */
+    /** 打印显示类型中「沿用显示模板」的魔法值（按printviewtype=oldvalue） */
     public static final String PRINT_VIEW_TYPE_OLD = "oldvalue";
 
     /** 打印流转意见：0 始终不打印 / 1 放入模板时不打印（默认）/ 2 始终打印（越界归一为默认 1） */
@@ -641,7 +641,7 @@ public final class WfNodeSettingsUtil {
     }
 
     /**
-     * 指定流转·多目标列表（对齐 E9 多目标节点：逗号列表 + 下标对齐操作者）。
+     * 指定流转·多目标列表（按多目标节点：逗号列表 + 下标按操作者）。
      *
      * <p>每个目标：{@code nodeKey}（目标节点）、{@code operatorIds}（该节点的指定操作者，缺省按节点设置解析）、
      * {@code signType}（会签/或签等，缺省 0=节点默认）。</p>
@@ -760,7 +760,7 @@ public final class WfNodeSettingsUtil {
      * 会签语义 → Flowable 多实例参数（下沉迁移用，仅部署期开关开启时调用）。
      * 返回 null 表示该节点无需多实例（非会签/或签/依次，如抄送等）。
      *
-     * <p>映射（对齐 E9 对比评估 §4.1）：
+     * <p>映射（按对比评估 §4.1）：
      * 或签(0) → 并行 + {@code completionCondition=${nrOfCompletedInstances >= 1}}（一人通过即过）；
      * 会签(1) → 并行 + 无完成条件（全部完成）；
      * 依次(2) → 串行（{@code isSequential=true}）。</p>
@@ -785,7 +785,7 @@ public final class WfNodeSettingsUtil {
     public record SignMiConfig(boolean sequential, String completionCondition) {}
 
     /**
-     * 二次认证：处理该节点前是否要求重新校验密码（对齐 E9 {@code hasSecondAuth}）。
+     * 二次认证：处理该节点前是否要求重新校验密码（按{@code hasSecondAuth}）。
      *
      * @return true=需要二次认证
      */

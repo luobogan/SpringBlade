@@ -5,7 +5,7 @@ import org.springblade.portal.entity.PortalConfig;
 import java.util.List;
 
 /**
- * 门户配置项服务（对标泛微 portalconfig §16.6 + PortalConfigUtil 缓存语义）
+ * 门户配置项服务（对标既有规范 portalconfig §16.6 + PortalConfigUtil 缓存语义）
  */
 public interface IPortalConfigService {
 

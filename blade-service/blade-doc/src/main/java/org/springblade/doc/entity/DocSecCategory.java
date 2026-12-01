@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 子目录（对应 E9 DocSecCategory）：承载目录属性、编号、版本、模板、审批流、水印等开关。
+ * 子目录（对应 既有规范 DocSecCategory）：承载目录属性、编号、版本、模板、审批流、水印等开关。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

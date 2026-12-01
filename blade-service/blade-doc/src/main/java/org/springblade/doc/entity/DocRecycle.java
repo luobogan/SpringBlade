@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 回收站（对应 E9 recycle_docdetail）：逻辑删除的文档，可恢复或彻底删除。
+ * 回收站（对应 既有规范 recycle_docdetail）：逻辑删除的文档，可恢复或彻底删除。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

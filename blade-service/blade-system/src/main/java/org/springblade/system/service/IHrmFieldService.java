@@ -22,7 +22,7 @@ import org.springblade.system.vo.UserFormSchemaVO;
 import java.util.List;
 
 /**
- * 人员自定义字段配置服务类（对齐 ecology HrmFieldManager）
+ * 人员自定义字段配置服务类（按HrmFieldManager）
  *
  * @author Chill
  */
@@ -31,7 +31,7 @@ public interface IHrmFieldService extends BaseService<HrmField> {
 	/**
 	 * 获取用户新增表单 schema（分组 + 启用中的字段元数据）
 	 * <p>
-	 * 对齐 ecology {@code getHrmResourceAddForm}：前端据此动态渲染表单，
+	 * 按{@code getHrmResourceAddForm}：前端据此动态渲染表单，
 	 * 改配置（增/停/必填）即时生效，无需改前端代码。
 	 *
 	 * @param tenantId 租户编号（超管可指定，其他用户强制当前会话租户）

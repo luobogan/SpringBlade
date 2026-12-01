@@ -5,7 +5,7 @@ import org.springblade.workflow.odoc.entity.WfOdocReceiveUnit;
 import java.util.List;
 
 /**
- * 收发文单位档案服务（对应 E9 DOCRECEIVEUNIT）。
+ * 收发文单位档案服务（对应 既有规范 DOCRECEIVEUNIT）。
  */
 public interface IWfOdocReceiveUnitService {
 

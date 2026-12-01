@@ -7,7 +7,7 @@ import java.io.Serializable;
 
 /**
  * 门户插件保存入参（新增/编辑）
- * 对标泛微 hppluginsetting §14.2 G
+ * 对标既有规范 hppluginsetting §14.2 G
  */
 @Data
 @Schema(name = "门户插件入参", description = "新增/编辑门户插件登记")

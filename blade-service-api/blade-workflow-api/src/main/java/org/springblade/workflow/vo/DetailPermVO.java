@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 节点明细表权限项（前端渲染用）
  *
- * <p>对齐 ecology {@code workflow_nodeformgroup}：控制明细表的
+ * <p>按{@code workflow_nodeformgroup}：控制明细表的
  * 可新增 / 可编辑 / 可删除 / 隐藏空行 / 默认行数 / 必须新增。</p>
  */
 @Data

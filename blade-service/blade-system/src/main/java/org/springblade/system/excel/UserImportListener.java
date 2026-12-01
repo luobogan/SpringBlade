@@ -49,7 +49,7 @@ public class UserImportListener extends AnalysisEventListener<UserExcel> {
 	private final IUserService userService;
 
 	/**
-	 * 导入失败明细（逐行），对齐 P0-8「导入含重复工号的文件 → 明确报错到行」
+	 * 导入失败明细（逐行），按 P0-8「导入含重复工号的文件 → 明确报错到行」
 	 */
 	private final List<String> errors = new ArrayList<>();
 

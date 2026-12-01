@@ -27,7 +27,7 @@ import java.util.List;
 
 /**
  * 门户主题控制器
- * <p>对标泛微 themestyle（主题库，§15.5 A2）/ themecenter（主题个性化中心，§15.5 配套），
+ * <p>对标既有规范 themestyle（主题库，§15.5 A2）/ themecenter（主题个性化中心，§15.5 配套），
  * 写接口门禁 {@link PortalConstant#PERM_THEME_MAINT}（对标 PortalRight.MAIN_PORTAL 独立权限码）。</p>
  */
 @RestController

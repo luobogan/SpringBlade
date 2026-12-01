@@ -23,7 +23,7 @@ import java.util.Map;
  *   <li>结果维度值：逗号分隔的人员ID串</li>
  * </ul>
  *
- * <p>不采用 E9 的「每矩阵动态建表 {@code Matrixtable_<id>}」，改用统一表 + JSON：
+ * <p>不采用 既有规范 的「每矩阵动态建表 {@code Matrixtable_<id>}」，改用统一表 + JSON：
  * 多租户/迁移/备份/跨矩阵统计成本恒定；代价是 JSON 内字段无 DB 约束，
  * 一致性由应用层校验保证（见 {@code wf_matrix.sql} 头部说明）。</p>
  */
@@ -38,7 +38,7 @@ public class WfMatrixData extends TenantEntity {
 	@Schema(description = "所属矩阵 wf_matrix.id")
 	private Long matrixId;
 
-	@Schema(description = "行序（同一矩阵内唯一，升序即优先级；修复E9 dataorder可空可重复缺陷）")
+	@Schema(description = "行序（同一矩阵内唯一，升序即优先级；修复既有规范 dataorder可空可重复缺陷）")
 	private BigDecimal dataOrder;
 
 	/**

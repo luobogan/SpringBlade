@@ -412,7 +412,7 @@ public class PortalDataController {
 
 	/**
 	 * 解析用户所属分部：部门树最浅的非零祖先；自身即顶层部门（无祖先链）时分部=自身。
-	 * 对标泛微 shareinnerhp type=6 分部（SpringBlade 无独立分部表，以顶层部门为分部口径）。
+	 * 对标既有规范 shareinnerhp type=6 分部（SpringBlade 无独立分部表，以顶层部门为分部口径）。
 	 */
 	private Long resolveBranchId(String deptId) {
 		Long deptIdLong = toLongOrNull(deptId);

@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * 布局公式解析器（服务端权威重算）。
  *
- * <p>对齐泛微 E9 的公式落地方式：E9 把公式配置存在 {@code workflow_formula_htmllayout}
+ * <p>按的公式落地方式：既有规范 把公式配置存在 {@code workflow_formula_htmllayout}
  * （含 {@code destcell} 目标字段 + {@code formula} 表达式），保存时由
  * {@code FieldInfo.getFormulaNew} 把 destcell 里的字段并入「可保存字段清单」，
  * 再由后端把公式结果写进目标字段。</p>

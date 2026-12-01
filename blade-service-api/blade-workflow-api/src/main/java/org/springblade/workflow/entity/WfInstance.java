@@ -16,10 +16,10 @@ import java.util.Date;
 /**
  * 流程实例实体
  *
- * <p>对齐 ecology {@code workflow_requestbase}。</p>
+ * <p>按{@code workflow_requestbase}。</p>
  * <ul>
  *   <li>status：0运行中 1通过 2不通过 3撤销 4暂停
- *       （对齐 ecology {@code currentstatus} 语义；注意 ecology 的 status 是状态文字描述，
+ *       （按{@code currentstatus} 语义；注意 既有规范 的 status 是状态文字描述，
  *       真正的状态码是 currentstatus，本项目只保留语义正确的单一 status）</li>
  *   <li>engine_inst_id：Flowable 实例ID，<b>弱关联</b>，业务语义不依赖 ACT_* 表，
  *       保留替换引擎的演进位</li>
@@ -159,7 +159,7 @@ public class WfInstance extends TenantEntity {
     private Integer pendingStatus;
 
     /**
-     * 主键以字符串形式序列化（对齐 {@code WfProcessDefinition}）：
+     * 主键以字符串形式序列化（按 {@code WfProcessDefinition}）：
      * 避免 19 位雪花 ID 在前端 JS 解析时丢失精度。
      */
     @Override

@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 流程（路径）类型。
  *
- * <p>对齐 ecology {@code workflow_type}（E9「路径类型」浏览框 wftype 的数据源）。
+ * <p>按{@code workflow_type}（既有规范「路径类型」浏览框 wftype 的数据源）。
  * 「路径类型」由后端浏览框服务下发，前端弹窗选值时回写其 id。</p>
  */
 @Data

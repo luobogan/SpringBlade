@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
- * 公文督办列表行（对应 E9 OdocSuperviceAction.getSuperviseList）。
+ * 公文督办列表行（对应 既有规范 OdocSuperviceAction.getSuperviseList）。
  */
 @Data
 @Schema(description = "公文督办记录")

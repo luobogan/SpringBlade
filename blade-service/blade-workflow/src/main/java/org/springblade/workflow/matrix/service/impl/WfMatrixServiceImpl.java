@@ -36,25 +36,25 @@ import java.util.stream.Collectors;
 /**
  * 矩阵服务实现
  *
- * <p>所有写操作均 {@link Transactional}（E9 教训 #9：数据行保存/批量/删除全无事务）。</p>
+ * <p>所有写操作均 {@link Transactional}（既有规范 教训 #9：数据行保存/批量/删除全无事务）。</p>
  */
 @Slf4j
 @RequiredArgsConstructor
 @Service
 public class WfMatrixServiceImpl implements IWfMatrixService {
 
-	/** 字段Key白名单：首字符必须字母，仅允许字母数字下划线（对齐 E9 fieldNameCheck） */
+	/** 字段Key白名单：首字符必须字母，仅允许字母数字下划线（按fieldNameCheck） */
 	private static final Pattern FIELD_KEY_PATTERN = Pattern.compile("^[a-zA-Z][a-zA-Z0-9_]*$");
 
-	/** 字段Key/显示名长度上限（对齐 E9 SPA 侧 length:25 并适当放宽） */
+	/** 字段Key/显示名长度上限（按SPA 侧 length:25 并适当放宽） */
 	private static final int FIELD_KEY_MAX_LEN = 50;
 	private static final int DISPLAY_NAME_MAX_LEN = 100;
 
 	/**
 	 * 保留字黑名单：含 SQL 关键字 + 本表固定列名。
 	 *
-	 * <p>E9 把字段名直接拼进 {@code create table}，导致保留字冲突与注入
-	 * （{@code AddMatrixDesignCmd.java:188-265}）。本实现不拼 DDL，但仍拦截，
+	 * <p>既有规范 把字段名直接拼进 {@code create table}，导致保留字冲突与注入
+	 * （{@code 外部系统同类实现}）。本实现不拼 DDL，但仍拦截，
 	 * 避免与 data_json 的固定键及后续可能的物理列冲突。</p>
 	 */
 	private static final Set<String> RESERVED_KEYS = Set.of(
@@ -98,7 +98,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 		if (name.length() > DISPLAY_NAME_MAX_LEN) {
 			throw new ServiceException("矩阵名称长度不能超过 " + DISPLAY_NAME_MAX_LEN);
 		}
-		// 同租户内重名拒绝（E9 教训：新增矩阵名称无校验、无重名校验）
+		// 同租户内重名拒绝（既有规范 教训：新增矩阵名称无校验、无重名校验）
 		Long dup = matrixMapper.selectCount(Wrappers.<WfMatrix>lambdaQuery()
 			.eq(WfMatrix::getMatrixName, name));
 		if (dup != null && dup > 0) {
@@ -164,7 +164,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 		if (fields == null || fields.isEmpty()) {
 			throw new ServiceException("字段定义不能为空");
 		}
-		// E9 教训 #11：结果维度可被删到 0 个（前端删除保护遍历错数组）→ 后端必须强校验
+		// 既有规范 教训 #11：结果维度可被删到 0 个（前端删除保护遍历错数组）→ 后端必须强校验
 		long condCount = fields.stream().filter(f -> Objects.equals(0, f.getFieldType())).count();
 		long valueCount = fields.stream().filter(f -> Objects.equals(1, f.getFieldType())).count();
 		if (condCount < 1) {
@@ -207,7 +207,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 			.orderByAsc(WfMatrixField::getId));
 	}
 
-	/** 字段定义强校验（E9 教训 #6：字段名无校验 → 注入/保留字/同名列） */
+	/** 字段定义强校验（既有规范 教训 #6：字段名无校验 → 注入/保留字/同名列） */
 	private void validateField(WfMatrixField f) {
 		if (f.getDisplayName() == null || f.getDisplayName().isBlank()) {
 			throw new ServiceException("字段显示名不能为空");
@@ -258,7 +258,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 			}
 		}
 
-		// E9 教训：每行条件维度至少一个有值（E9 前端后端均未校验）
+		// 既有规范 教训：每行条件维度至少一个有值（既有规范 前端后端均未校验）
 		boolean anyCond = false;
 		for (WfMatrixField f : fields) {
 			if (Objects.equals(0, f.getFieldType())) {
@@ -336,7 +336,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 		if (rows.isEmpty() || rows.get(0).getDataOrder() == null) {
 			return BigDecimal.ONE;
 		}
-		// E9 用 max+1 且无唯一约束导致并发冲突；这里 (matrix_id, data_order) 有唯一索引兜底，
+		// 既有规范 用 max+1 且无唯一约束导致并发冲突；这里 (matrix_id, data_order) 有唯一索引兜底，
 		// 调用方遇到重复键应重新取值重试。
 		return rows.get(0).getDataOrder().add(BigDecimal.ONE);
 	}
@@ -353,13 +353,13 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 
 		WfMatrix m = matrixMapper.selectById(matrixId);
 		if (m == null) {
-			// E9 教训 #3/#5：矩阵被删后运行时静默无操作者 → 这里必须 warn 可定位
+			// 既有规范 教训 #3/#5：矩阵被删后运行时静默无操作者 → 这里必须 warn 可定位
 			log.warn("[matrix] 矩阵不存在（可能已删除），按不匹配处理. matrixId={}, valueField={}", matrixId, valueFieldKey);
 			return result;
 		}
 		result.setMatrixName(m.getMatrixName());
 
-		// E9 教训 #1：条件集合为空 = 不匹配，绝不退化为全表匹配
+		// 既有规范 教训 #1：条件集合为空 = 不匹配，绝不退化为全表匹配
 		if (condValues == null || condValues.isEmpty()) {
 			log.warn("[matrix] 矩阵未配置任何条件维度，按不匹配处理（禁止退化为全表匹配）. matrixId={}, name={}",
 				matrixId, m.getMatrixName());
@@ -376,7 +376,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 			return result;
 		}
 
-		// E9 对齐：空值条件**不跳过**，按"匹配空行"处理（等价 col is null or col in ('')）；
+		// 既有规范 按：空值条件**不跳过**，按"匹配空行"处理（等价 col is null or col in ('')）；
 		// 仅"完全未配置条件"（上面 condValues 为空）才不匹配。避免空值条件被忽略导致多派。
 		Map<String, String> effective = new LinkedHashMap<>();
 		for (Map.Entry<String, String> e : condValues.entrySet()) {
@@ -385,7 +385,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 		}
 		result.setEffectiveConditions(effective);
 
-		// 加载矩阵行（E9 教训 #3：必须 ORDER BY + 去重）
+		// 加载矩阵行（既有规范 教训 #3：必须 ORDER BY + 去重）
 		List<WfMatrixData> rows = matrixDataMapper.selectList(Wrappers.<WfMatrixData>lambdaQuery()
 			.eq(WfMatrixData::getMatrixId, matrixId)
 			.orderByAsc(WfMatrixData::getDataOrder));
@@ -412,7 +412,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 		result.setUserIds(new ArrayList<>(users));
 
 		if (hit == 0) {
-			// 带完整上下文，便于排查（E9 缺失）
+			// 带完整上下文，便于排查（既有规范 缺失）
 			log.warn("[matrix] 未命中任何数据行. {}", result.describe());
 		} else {
 			log.debug("[matrix] 匹配完成. {}", result.describe());
@@ -430,7 +430,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 			Set<String> rowVals = splitTokens(str(data.get(cond.getKey())));
 			Set<String> condVals = splitTokens(cond.getValue());
 			if (condVals.isEmpty()) {
-				// 空值条件：仅匹配行内该维度也为空的行（E9: col is null or col in ('')）
+				// 空值条件：仅匹配行内该维度也为空的行（既有规范: col is null or col in ('')）
 				if (!rowVals.isEmpty()) {
 					return false;
 				}
@@ -438,7 +438,7 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 				if (rowVals.isEmpty()) {
 					return false;
 				}
-				// 任一命中即满足该条件（E9 的 in / like '%,v,%' 语义），全部条件都满足才算命中
+				// 任一命中即满足该条件（既有规范 的 in / like '%,v,%' 语义），全部条件都满足才算命中
 				boolean any = condVals.stream().anyMatch(rowVals::contains);
 				if (!any) {
 					return false;

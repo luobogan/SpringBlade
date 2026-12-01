@@ -10,12 +10,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 矩阵服务（对齐泛微 E9 矩阵能力 P0）
+ * 矩阵服务（按矩阵能力 P0）
  *
  * <p>职责：矩阵/字段/数据行的维护 + 运行时「按条件维度匹配取人」。
- * 存储用统一表 + {@code data_json}（不照搬 E9 的动态建表 {@code Matrixtable_<id>}）。</p>
+ * 存储用统一表 + {@code data_json}（不照搬 既有规范 的动态建表 {@code Matrixtable_<id>}）。</p>
  *
- * <p>本服务已按 E9 缺陷清单预置硬性要求（详见落地文档 10.3）：</p>
+ * <p>本服务已按 既有规范 缺陷清单预置硬性要求（详见落地文档 10.3）：</p>
  * <ul>
  *   <li>条件集合为空 = <b>不匹配</b>（返回空），绝不退化为全表匹配</li>
  *   <li>条件值为空 → 该条件不参与匹配 + warn 日志，禁止等价于 {@code is null} 匹配</li>
@@ -40,7 +40,7 @@ public interface IWfMatrixService {
 	/**
 	 * 删除矩阵（级联字段 + 数据行）。
 	 *
-	 * <p>强校验：若 BPMN 中仍引用该矩阵则拒绝删除（E9 教训：删矩阵不校验引用
+	 * <p>强校验：若 BPMN 中仍引用该矩阵则拒绝删除（既有规范 教训：删矩阵不校验引用
 	 * 导致流程悬空、运行时静默无操作者）。</p>
 	 */
 	void removeMatrix(Long matrixId);

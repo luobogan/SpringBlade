@@ -5,7 +5,7 @@ import org.springblade.workflow.odoc.entity.WfOdocSecretRule;
 import java.util.List;
 
 /**
- * 密级收发限制规则服务（对应 E9 SENDREUNITRESTRICTIONS / CommReceiveGroup）。
+ * 密级收发限制规则服务（对应 既有规范 SENDREUNITRESTRICTIONS / CommReceiveGroup）。
  */
 public interface IWfOdocSecretRuleService {
 
@@ -32,7 +32,7 @@ public interface IWfOdocSecretRuleService {
 	 * 供前端发文选主送/抄送单位时按密级前置过滤候选。密级名无法判定（null/不识别）或无启用
 	 * 规则时返回全部单位 id（不限制）。</p>
 	 *
-	 * @param docSecretLevel 公文密级名（公开/秘密/机密/绝密，对齐 wf_odoc_dict secret_level）
+	 * @param docSecretLevel 公文密级名（公开/秘密/机密/绝密，按 wf_odoc_dict secret_level）
 	 * @return 允许的单位 id 集合
 	 */
 	List<Long> allowedUnitIds(String docSecretLevel);

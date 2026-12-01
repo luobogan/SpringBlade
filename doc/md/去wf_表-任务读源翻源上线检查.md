@@ -8,7 +8,7 @@
 
 ## 0. 一句话结论
 
-**代码就绪 ≠ 可以翻源**。能否翻取决于**数据对齐度**：存量会签 N:1 与孤儿任务在 ACT 侧都无法表达，翻了会丢单。务必先跑校验、达标再翻。
+**代码就绪 ≠ 可以翻源**。能否翻取决于**数据按度**：存量会签 N:1 与孤儿任务在 ACT 侧都无法表达，翻了会丢单。务必先跑校验、达标再翻。
 
 ---
 
@@ -131,7 +131,7 @@ SELECT COUNT(*) FROM ACT_RU_TASK    WHERE COALESCE(IS_TEST_,0)=0 AND COALESCE(BI
 | ⑧ MI 注入 / 总数 | 1 / 65 |
 | 覆盖率 | **42 / 139 ≈ 30%** → **不可翻** |
 
-dev 不可翻的原因：存量 N:1（137）+ 孤儿（344，全测试态）导致数据不对齐；属环境问题，非读源实现问题。
+dev 不可翻的原因：存量 N:1（137）+ 孤儿（344，全测试态）导致数据不按；属环境问题，非读源实现问题。
 
 ### 6.2 当前基线（2026-11-08 实测，dev 主库 `blade`）
 
@@ -538,7 +538,7 @@ node_key=Task_Create  engine_task_id=''  assignee=10（王海燕）
 2. **空集合按「通过」处理**（#3）：wf 侧「台账读不到 → 不阻断监管动作」的保守语义必须照搬，
    否则 ACT 侧读到空集会把越级回退**拦死**。
 3. **`DONE` 的映射**：wf `status=2` → ACT `BUSINESS_STATUS_='DONE'`（`WfTaskActWriter#statusStr`），
-   且要求 `END_TIME_ IS NOT NULL`（已办结）→ 与 `WfTaskServiceImpl#done()` 的六态口径对齐。
+   且要求 `END_TIME_ IS NOT NULL`（已办结）→ 与 `WfTaskServiceImpl#done()` 的六态口径按。
 
 **已知口径差异（不影响判定）**：ACT 侧「出现过」集合比 wf 侧**多一个 `Task_Create`**（创建节点在引擎侧有
 HI 行、且 `BUSINESS_STATUS_` 非 DONE；wf 侧创建节点的待办行已被清理）。影响分析：
@@ -586,7 +586,7 @@ HI 行、且 `BUSINESS_STATUS_` 非 DONE；wf 侧创建节点的待办行已被�
 → 若不先在删除前把 `wf_task` 收尾为 DONE 并 `sync`，HI 行 `BUSINESS_STATUS_` 会停在 `TODO` **漂移**。
 故该步只收尾"即将被引擎删除的活跃任务对应的台账行"，翻源后仍以引擎 `ACT_RU_TASK` 为权威取这些行。
 
-**回退策略（行为不变）**：act 读源下，若 `ACT_RU_TASK` 取到活跃任务则**仅**关这些（精确，对齐引擎权威）；
+**回退策略（行为不变）**：act 读源下，若 `ACT_RU_TASK` 取到活跃任务则**仅**关这些（精确，按引擎权威）；
 若取不到（`BUSINESS_ID_` 无运行态，典型 = 归档态无运行态 / 纯台账残留），回退到 `wf_task.status=TODO`
 （保证归档残留待办仍被收尾，与改造前一致）。运行中态下 `wf_task` 的「幽灵待办」不在此关 —— act 读源下用户侧读 ACT、不可见，
 其清理属漂移修复职责而非监管动作。
@@ -829,7 +829,7 @@ dev 实测环境未编排自由流程实例、无子流程提醒触发，故本�
 **后续清理（2026-11-08）**：经确认这 2 个为孤儿脏数据（无 blade 台账、纯引擎残留），已从 ACT 引擎历史表删除 46 行
 （`act_hi_identitylink:2 / act_hi_comment:6 / act_hi_varinst:20 / act_hi_taskinst:4 / act_hi_actinst:12 / act_hi_procinst:2`，
 删除前已备份至 `cleanup_backup.json`）。删除后复测 `/task/done` → **94 条**，与 `wf_task(assignee=676,status∈{2,4})` 的 94 个 id **逐 id 一致**，
-读源翻源至此**零漂移闭环**（TODO/ODOC_TODO/ODOC_DONE/DONE 全部对齐 wf_task 台账）。
+读源翻源至此**零漂移闭环**（TODO/ODOC_TODO/ODOC_DONE/DONE 全部按 wf_task 台账）。
 
 **未覆盖项（已知限制）**：
 - 第 8 项自由流程/子流程：特性默认关闭（`free-flow.enabled=false`；子流程提醒随节点设置），dev 无实例，未端到端跑通（静态/编译级验证见 §7.20）。

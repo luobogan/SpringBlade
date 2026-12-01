@@ -5,7 +5,7 @@
 --
 -- ⚠️ 执行前提（务必先读）：
 --   1. USE blade；jeelowcode 也有 ACT_* 表，严禁跨库。
---   2. 必须在「wf_instance 尚未退役、且与 ACT_HI_PROCINST 通过 engine_inst_id 对齐」的切割窗口执行。
+--   2. 必须在「wf_instance 尚未退役、且与 ACT_HI_PROCINST 通过 engine_inst_id 按」的切割窗口执行。
 --   3. 幂等：仅回填 ACT_HI_PROCINST.BUSINESS_STATUS_ IS NULL 的实例，重复执行安全。
 --   4. BUSINESS_STATUS_ 编码必须与运行期实时写入保持一致——
 --      此处沿用 wf_instance.status → 业务状态码：
@@ -47,7 +47,7 @@ WHERE (t.TENANT_ID_ IS NULL OR t.TENANT_ID_ = '')
   AND w.tenant_id IS NOT NULL
   AND w.engine_inst_id IS NOT NULL;
 
--- ───────────────────────────── 回填 wf_instance 全字段对齐列 ─────────────────────────────
+-- ───────────────────────────── 回填 wf_instance 全字段按列 ─────────────────────────────
 -- 把 BUSINESS_ID_(雪花)/STARTER_/CURRENT_NODE_KEY_/URGENCY_/L3 三标志/PARENT_ID_/TEST_DEPLOYMENT_ID_/PENDING_STATUS_
 -- 从 wf_instance 回填进 ACT_HI_PROCINST。幂等：仅回填 BUSINESS_ID_ 仍为 NULL 的实例。
 UPDATE ACT_HI_PROCINST t

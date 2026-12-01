@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * 登录前门户皮肤/模板实体
  * 对应表：blade_portal_login_template
- * 对标泛微 E-cology：SystemLoginTemplate（登录模板/皮肤，§16.1）+
+ * 对标既有规范：SystemLoginTemplate（登录模板/皮肤，§16.1）+
  *                      portal_mloginpage 的结构化 config 分区（§20.4）
  * <p>登录页（未登录）按此配置渲染背景/Logo/登录框/二维码/版权；
  * 支持"当前启用(is_current)"与"定时切换(open_timer+timer_start/timer_end，拉模式)"。</p>
@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_login_template")
-@Schema(name = "登录前门户皮肤", description = "登录页皮肤/模板（对标泛微 SystemLoginTemplate）")
+@Schema(name = "登录前门户皮肤", description = "登录页皮肤/模板（对标既有规范 SystemLoginTemplate）")
 public class PortalLoginTemplate extends Model<PortalLoginTemplate> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

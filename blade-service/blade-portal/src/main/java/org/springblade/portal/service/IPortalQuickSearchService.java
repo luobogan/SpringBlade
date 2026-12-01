@@ -7,7 +7,7 @@ import org.springblade.portal.entity.PortalQuickSearchShare;
 import java.util.List;
 
 /**
- * 快捷搜索管理服务（对标泛微 quicksearchmanage §14.2 H）
+ * 快捷搜索管理服务（对标既有规范 quicksearchmanage §14.2 H）
  */
 public interface IPortalQuickSearchService {
 

@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 节点「签字意见显示设置」（屏显口径；打印口径见 {@link PrintSetVO}）。
  *
- * <p>对齐 ecology「签字意见显示设置」：控制审批态流转记录里意见块的呈现方式。</p>
+ * <p>按「签字意见显示设置」：控制审批态流转记录里意见块的呈现方式。</p>
  */
 @Data
 @Schema(description = "节点签字意见显示设置")

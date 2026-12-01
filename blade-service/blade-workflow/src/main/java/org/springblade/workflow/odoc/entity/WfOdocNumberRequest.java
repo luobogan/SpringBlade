@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文号使用记录（对应 E9 odoc_numberRequest）
+ * 文号使用记录（对应 既有规范 odoc_numberRequest）
  *
  * <p>每次取号落一条占用记录，唯一索引 (instance_id, number_id) 防同一实例重复取号；
  * serial 记录占用流水，回写/保留号依据此表。</p>

@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 字段选项配置服务接口
- * 对标泛微E9 selectItem 表
+ * 对标既有规范 selectItem 表
  */
 public interface IFieldOptionService extends IService<FieldOption> {
 

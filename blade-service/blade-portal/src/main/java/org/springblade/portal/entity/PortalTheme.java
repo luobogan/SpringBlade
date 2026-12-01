@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户主题实体
  * 对应表：blade_portal_theme
- * 对标泛微 E-cology：themestyle（主题库，§12.5 P2 / §13.7）
+ * 对标既有规范：themestyle（主题库，§12.5 P2 / §13.7）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_theme")
-@Schema(name = "门户主题", description = "门户主题库（配色/Logo/背景，对标泛微 themestyle）")
+@Schema(name = "门户主题", description = "门户主题库（配色/Logo/背景，对标既有规范 themestyle）")
 public class PortalTheme extends Model<PortalTheme> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

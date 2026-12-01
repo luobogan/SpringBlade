@@ -7,7 +7,7 @@ import java.io.Serializable;
 
 /**
  * 素材保存入参（新增/编辑）
- * 对标泛微 materiallib §15.4 C2
+ * 对标既有规范 materiallib §15.4 C2
  */
 @Data
 @Schema(name = "门户素材入参", description = "新增/编辑素材库元数据")

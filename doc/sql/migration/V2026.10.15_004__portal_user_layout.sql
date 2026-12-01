@@ -7,8 +7,8 @@
 -- 变更类型  : DDL
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS）
 -- 是否丢数据: 否（纯新增表）
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §18.2 / §23
---              泛微 hpcurrentuse / 用户专属 hplayout（终端用户个性化排列）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §18.2 / §23
+--              既有规范 hpcurrentuse / 用户专属 hplayout（终端用户个性化排列）
 -- 说明      : 按 (user_id, page_id) 一行，layout_json 存该用户对门户页元素的排列覆盖
 --              [{elementId,rowNo,colSpan,sortOrder,hidden}]。为空=沿用创建者默认布局。
 --              /my-portal 渲染时应用覆盖（hidden=1 跳过，其余覆盖行/栅格/排序后重排）。
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_user_layout` (
   UNIQUE KEY `uk_user_page` (`user_id`, `page_id`),
   KEY `idx_page_id` (`page_id`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户个人门户布局（对标泛微 hpcurrentuse）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户个人门户布局（对标既有规范 hpcurrentuse）';
 
 -- 校验输出 -------------------------------------------------------------------
 SELECT COUNT(*) AS `user_layout_rows` FROM `blade_portal_user_layout`;

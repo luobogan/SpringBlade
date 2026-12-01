@@ -17,7 +17,7 @@ import java.util.Map;
 /**
  * 流程任务语义服务
  *
- * <p>承载国产 OA 特有语义：会签 / 或签 / 依次（对齐 ecology sign_order）、
+ * <p>承载国产 OA 特有语义：会签 / 或签 / 依次（按sign_order）、
  * 退回、撤回、转发、加签、抄送、催办。这些语义在自建语义层实现，
  * BPMN 仅承载主干流转。</p>
  */
@@ -114,7 +114,7 @@ public interface IWfTaskService {
 
     /**
      * 退回前查询：当前节点可退回的目标节点集合与退回方式。
-     * <p>对应 ecology {@code RejectNodeSet.jsp} 的数据来源；前端据此决定是直接退回还是弹窗选节点。</p>
+     * <p>对应 既有规范 {@code 外部系统同类退回设置界面} 的数据来源；前端据此决定是直接退回还是弹窗选节点。</p>
      *
      * @param taskId 待办任务ID
      * @return 可退回节点集合（含退回方式 type、默认节点、候选列表）

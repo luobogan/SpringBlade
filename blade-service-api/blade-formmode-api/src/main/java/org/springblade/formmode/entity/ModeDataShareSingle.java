@@ -11,7 +11,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 单条数据共享授权（对应 modedatashare_single 表，对标 E9 modeDataShare_&lt;modeId&gt;）。
+ * 单条数据共享授权（对应 modedatashare_single 表，对标 既有规范 modeDataShare_&lt;modeId&gt;）。
  *
  * <p>把某一条业务数据行单独共享给主体；行级过滤时与「本人创建」OR 叠加。</p>
  */
@@ -47,10 +47,10 @@ public class ModeDataShareSingle implements Serializable {
     @Schema(description = "矩阵主体（objtype=7）结果字段名")
     private String matrixValueField;
 
-    @Schema(description = "密级下限（E9 showlevel，0~100；NULL=不限制）")
+    @Schema(description = "密级下限（既有规范 showlevel，0~100；NULL=不限制）")
     private Integer showlevel;
 
-    @Schema(description = "密级上限（E9 showlevel2，NULL=不封顶）")
+    @Schema(description = "密级上限（既有规范 showlevel2，NULL=不封顶）")
     private Integer showlevel2;
 
     @Schema(description = "租户ID")

@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 用户信息完善度服务实现类（P3-3，对齐 ecology HrmInfoStatus）
+ * 用户信息完善度服务实现类（P3-3，按HrmInfoStatus）
  *
  * @author Chill
  */

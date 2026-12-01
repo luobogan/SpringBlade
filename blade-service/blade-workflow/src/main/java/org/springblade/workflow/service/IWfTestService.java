@@ -12,8 +12,7 @@ import java.util.Map;
 /**
  * 流程测试服务（设计期校验）
  *
- * <p><b>实现方式：真实引擎 + 真实表单 + 测试态标记</b>（对齐 ecology
- * {@code workflow_requestbase.deleted=1}）：草稿流程临时部署到 Flowable 真实发起，
+ * <p><b>实现方式：真实引擎 + 真实表单 + 测试态标记</b>（按* {@code workflow_requestbase.deleted=1}）：草稿流程临时部署到 Flowable 真实发起，
  * 实例/待办打 {@code is_test=1}，逐节点系统自动通过跑到归档，基于历史活动算覆盖率；
  * 测试数据可经 {@link #cleanupTestData} 一键清理，不污染正常流程数据。</p>
  */

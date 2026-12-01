@@ -10,11 +10,11 @@
 -- 变更类型  : DDL + DML
 -- 是否幂等  : 是（CREATE TABLE IF NOT EXISTS；种子/菜单按 code 判重；授权按 menu_id+role_id 判重）
 -- 是否丢数据: 否
--- 设计蓝本  : doc/md/ecology-portal-config-analysis.md §14.2 E（menustylelib 菜单样式库 menuh/menuv）
---             §15.3 B3（elementstylelib 元素样式库，泛微复用 hpMenuStyle menustyletype='element'）
+-- 设计蓝本  : doc/md/legacy-portal-config-analysis.md §14.2 E（menustylelib 菜单样式库 menuh/menuv）
+--             §15.3 B3（elementstylelib 元素样式库，既有规范复用 hpMenuStyle menustyletype='element'）
 --             §15.3 B4（headlinestyle 头条样式库）——本方案以 style_kind 列区分 element/headline
 --             §15.3 B2（elementtemplate 元素模板库 HPELEMENTTEMPLATE：另存为模板/预览/批量删除）
--- 说明      : 泛微把菜单样式与元素样式合放 hpMenuStyle（menustyletype 区分）；本方案按
+-- 说明      : 既有规范把菜单样式与元素样式合放 hpMenuStyle（menustyletype 区分）；本方案按
 --             「菜单样式 / 元素样式(含头条) / 元素模板」分三表，语义更清晰，与前端三个页签对应。
 -- 回滚脚本  :
 --   DELETE rm FROM `blade_role_menu` rm JOIN `blade_menu` m ON m.id=rm.menu_id
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_menu_style` (
   UNIQUE KEY `uk_tenant_name_type` (`tenant_id`, `style_name`, `style_type`),
   KEY `idx_type` (`style_type`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户菜单样式库（对标泛微 hpMenuStyle menuh/menuv §14.2）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户菜单样式库（对标既有规范 hpMenuStyle menuh/menuv §14.2）';
 
 -- -----------------------------------------------------------------------------
 -- 2) 元素样式库（style_kind 区分 元素样式/头条样式，对标 §15.3 B3/B4）
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_element_style` (
   UNIQUE KEY `uk_tenant_kind_name` (`tenant_id`, `style_kind`, `style_name`),
   KEY `idx_kind` (`style_kind`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素样式库+头条样式库（对标泛微 §15.3 B3/B4）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素样式库+头条样式库（对标既有规范 §15.3 B3/B4）';
 
 -- -----------------------------------------------------------------------------
 -- 3) 元素模板库（对标 HPELEMENTTEMPLATE §15.3 B2：另存为模板/预览/批量删除）
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS `blade_portal_element_template` (
   UNIQUE KEY `uk_tenant_name` (`tenant_id`, `template_name`),
   KEY `idx_type` (`element_type`),
   KEY `idx_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素模板库（对标泛微 HPELEMENTTEMPLATE §15.3）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='门户元素模板库（对标既有规范 HPELEMENTTEMPLATE §15.3）';
 
 -- -----------------------------------------------------------------------------
 -- 4) 种子：默认样式与模板

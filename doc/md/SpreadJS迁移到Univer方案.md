@@ -1,8 +1,8 @@
-# Ecology 项目 SpreadJS 迁移到 Univer 详细方案
+# 既有规范 项目 SpreadJS 迁移到 Univer 详细方案
 
 ## 一、项目现状分析
 
-根据对 Ecology 项目 (`D:\Weaver2020\ecology`) 的分析，当前 SpreadJS 使用情况如下：
+根据对 既有规范 项目 (`D:\既有规范2020\既有规范`) 的分析，当前 SpreadJS 使用情况如下：
 
 | 模块 | SpreadJS 版本 | 核心功能 |
 |------|--------------|---------|
@@ -62,7 +62,7 @@ pnpm dev
 **步骤 1.2：依赖安装**
 
 ```bash
-# 在 Ecology 项目中安装 Univer
+# 在 既有规范 项目中安装 Univer
 pnpm add @univerjs/presets @univerjs/preset-sheets-core
 
 # 或使用 Plugin 模式（推荐）
@@ -532,5 +532,5 @@ univer
 
 **文档版本**: v1.0
 **生成时间**: 2026-06-02
-**适用项目**: Ecology (D:\Weaver2020\ecology)
+**适用项目**: 既有规范 (D:\既有规范2020\既有规范)
 **目标平台**: Univer (https://github.com/dream-num/univer)

@@ -4,7 +4,7 @@ import org.springblade.portal.dto.PortalSettingSaveDTO;
 import org.springblade.portal.entity.PortalSetting;
 
 /**
- * 门户应用设置服务（对标泛微 portalsetting §16.3，租户单例）
+ * 门户应用设置服务（对标既有规范 portalsetting §16.3，租户单例）
  */
 public interface IPortalSettingService {
 
@@ -22,7 +22,7 @@ public interface IPortalSettingService {
 
 	/**
 	 * 同步到所有人：把全局字体/布局同步到所有已有个性化设置的用户
-	 * （对标泛微 portalsetting synchronize/layoutSynchronize §16.3）
+	 * （对标既有规范 portalsetting synchronize/layoutSynchronize §16.3）
 	 *
 	 * @return 受影响行数（异常返回 -1）
 	 */

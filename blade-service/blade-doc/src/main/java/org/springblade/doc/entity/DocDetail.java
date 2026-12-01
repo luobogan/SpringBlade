@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文档主表（对应 E9 DocDetail）。
+ * 文档主表（对应 既有规范 DocDetail）。
  *
  * <p>docStatus 状态机：0草稿/1生效/2生效(审批或发布后)/3审批中/4退回/5归档/6待发布/7失效/8作废/9流程草稿；
  * 旧版本升级时 isHistory=1、docStatus=7。</p>

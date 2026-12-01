@@ -1,5 +1,5 @@
 -- -----------------------------------------------------------------------------
--- 迁移脚本：公文字典 + 意见模板（对齐泛微 E9 公文规范基础数据）
+-- 迁移脚本：公文字典 + 意见模板（按公文规范基础数据）
 -- -----------------------------------------------------------------------------
 -- 版本      : V2026.10.16_020
 -- 目标库    : blade_workflow（odoc 业务表所在库）
@@ -9,10 +9,10 @@
 -- 回滚      : DROP TABLE wf_odoc_opinion; DROP TABLE wf_odoc_dict;
 --
 -- 背景
---   对齐泛微 E9 公文规范基础数据：秘密等级(DocSecretLevel)/紧急程度(DocInstancyLevel)/
+--   按公文规范基础数据：秘密等级(DocSecretLevel)/紧急程度(DocInstancyLevel)/
 --   种类(odoc_odoctype)/主题分类(odoc_topictype)/机构代字(odocOrgAbbr) 合并为统一字典
 --   wf_odoc_dict + dict_type 区分；意见模板(常用批示语)落 wf_odoc_opinion。
---   doc_type 的 code 复用 GBT9704 文种码，与 wf_odoc_mould.doc_type_code 对齐。
+--   doc_type 的 code 复用 GBT9704 文种码，与 wf_odoc_mould.doc_type_code 按。
 --   运行时另有 OdocBaseDataSeeder 兜底灌同值（幂等），二者以 (dict_type, code) 唯一保证不重复。
 
 CREATE TABLE IF NOT EXISTS `wf_odoc_dict` (

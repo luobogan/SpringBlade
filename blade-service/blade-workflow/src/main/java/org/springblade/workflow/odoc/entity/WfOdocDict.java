@@ -9,14 +9,14 @@ import org.springblade.core.mp.base.TenantEntity;
 /**
  * 公文字典（统一字典表，按 dictType 区分）。
  *
- * <p>对齐泛微 E9 的公文规范基础数据（{@code DocSecretLevel / DocInstancyLevel /
- * odoc_odoctype / odoc_topictype / 机构代字}）——E9 一字典一表，本实现合并为一张
+ * <p>按的公文规范基础数据（{@code DocSecretLevel / DocInstancyLevel /
+ * odoc_odoctype / odoc_topictype / 机构代字}）——既有规范 一字典一表，本实现合并为一张
  * {@code wf_odoc_dict} + {@code dict_type} 区分，降低重复 CRUD。</p>
  *
  * <ul>
  *   <li>{@code secret_level} 秘密等级：公开/秘密/机密/绝密</li>
  *   <li>{@code urgency} 紧急程度：普通/加急/特急</li>
- *   <li>{@code doc_type} 种类（15 文种）：code 复用 GBT9704 文种码，与 mould.docTypeCode 对齐</li>
+ *   <li>{@code doc_type} 种类（15 文种）：code 复用 GBT9704 文种码，与 mould.docTypeCode 按</li>
  *   <li>{@code topic_type} 主题分类：客户后台维护</li>
  *   <li>{@code org_abbr} 机构代字：按机构维护</li>
  * </ul>

@@ -87,8 +87,7 @@ import java.util.stream.Collectors;
 /**
  * 流程测试服务实现（设计期校验）
  *
- * <p><b>实现方式：真实引擎 + 真实表单 + 测试态标记</b>（对齐 ecology
- * {@code workflow_requestbase.deleted=1}）。与早期「配置走查」的区别：
+ * <p><b>实现方式：真实引擎 + 真实表单 + 测试态标记</b>（按* {@code workflow_requestbase.deleted=1}）。与早期「配置走查」的区别：
  * <ul>
  *   <li>草稿流程通过 {@link IWfDefinitionService#deployForTest} 临时部署到 Flowable（不改发布状态）；</li>
  *   <li>用 {@link IWfInstanceService#start} <b>真实发起</b>，实例/待办打 {@code is_test=1}；</li>
@@ -248,7 +247,7 @@ public class WfTestServiceImpl implements IWfTestService {
             result = buildResult(nodeList, issues, sampleInstId, nodeTimesUnion, visitedUnion,
                 logLines, begin, anyReachedEnd, anyAborted);
             // 回传测试态实例 ID：供前端用 /form/render 渲染「真实流程表单界面」
-            // （对齐 ecology 自动测试页右侧的流程表单）。预校验未过（未发起）时为 null。
+            // （按自动测试页右侧的流程表单）。预校验未过（未发起）时为 null。
             result.setInstId(sampleInstId);
             result.setPath(buildPathFromLinkTimes(links, linkTimesUnion));
             result.setScenarios(scenarioVos);
@@ -382,7 +381,7 @@ public class WfTestServiceImpl implements IWfTestService {
                 appendArrival(logLines, fmt, new Date(), nodeName(nodeList, curNodeKey), ops, started);
                 appendNodeSubmit(logLines, fmt, new Date(), nodeName(nodeList, curNodeKey), approvedOps);
                 lastNodeKey = curNodeKey;
-                // 每轮只推进 todos 的第一个待办（对齐上方「只 approve 掉 todos 的第一人」的设计意图）。
+                // 每轮只推进 todos 的第一个待办（按上方「只 approve 掉 todos 的第一人」的设计意图）。
                 // 原因：或签/单人节点在首人提交后节点即完成、实例可能直接结束；此时同批其余任务已被
                 // 引擎关闭，继续提交会命中 requireTodoTask 的「任务已办结」校验，抛出
                 // 「本页已过期：该流程已归档结束」并中断整个测试。会签场景由 while 下一轮继续推进。
@@ -1104,7 +1103,7 @@ public class WfTestServiceImpl implements IWfTestService {
         }
         List<WfInstance> insts = instanceMapper.selectList(q);
         Set<String> deployments = new LinkedHashSet<>();
-        // 本次将被删除的实例ID：用于把「测试日志 / 测试部署」与实例对齐清理（方案 C9/C10）
+        // 本次将被删除的实例ID：用于把「测试日志 / 测试部署」与实例按清理（方案 C9/C10）
         Set<Long> removingInstIds = new LinkedHashSet<>();
         int bizDeleted = 0;
         for (WfInstance inst : insts) {
@@ -1422,7 +1421,7 @@ public class WfTestServiceImpl implements IWfTestService {
     }
 
     // ==================================================================
-    // 交互式测试：对齐 ecology「流程测试」——
+    // 交互式测试：按「流程测试」——
     // 「开始测试」发起实例 → 「开始自动测试 / 暂停」逐节点驱动，或「手动提交」单步办理。
     // ==================================================================
 
@@ -1711,7 +1710,7 @@ public class WfTestServiceImpl implements IWfTestService {
         String opinion = testOpinion(dto.getOpinion());
         // 交互式测试：一次「提交」只办理一个人（一个待办）。
         // 会签节点＝同一节点有多条待办，需每个人各自点一次提交；或签＝首条办结即关闭其余并推进；
-        // 普通单人节点＝只有一条待办，一次办结。这样与 ecology「会签需逐人审批」一致，
+        // 普通单人节点＝只有一条待办，一次办结。这样与 既有规范「会签需逐人审批」一致，
         // 不会「一点提交把会签所有人都办掉」。自动测试（runScenario）仍按原逻辑整节点一次走完。
         boolean approvedOne = false;
         for (WfTask t : todos) {
@@ -1742,7 +1741,7 @@ public class WfTestServiceImpl implements IWfTestService {
             // 布局级必填（权限矩阵为空时，必填定义在布局 fieldMeta；与前端 ExcelPreview 红标一致）。
             // ① 开始节点（创建/申请人，nodeType=0）：无论自动还是手动都必须校验——否则「开始自动测试」
             //    在开始节点表单必填未填时会被引擎直接放过（假通过）。此处强制拦截，前端据此暂停并提示补填
-            //    （对齐 ecology 自动测试的「必填阻塞」：填完再点继续）。
+            //    （按自动测试的「必填阻塞」：填完再点继续）。
             // ② 其余节点：仅「手动提交且携带了表单值」时校验（交互式自动测试是系统空表单走查，
             //    必填由一键测试带场景变量反推核查），避免空表单被布局必填误杀成 400。
             boolean startNode = isStartNode(inst.getDefId(), t.getNodeKey());
@@ -1981,7 +1980,7 @@ public class WfTestServiceImpl implements IWfTestService {
      * 凡 {@code fieldMeta.fieldAttr==3}（必填）或 {@code fieldMeta.required==true} 的字段，
      * 校验 formData 是否已有值。
      *
-     * <p>兼容两种表单值 key（与前端 ExcelPreview 对齐）：
+     * <p>兼容两种表单值 key（与前端 ExcelPreview 按）：
      * ① 单元格 key：{@code {sheetId}__{row}__{col}}（测试页手动提交使用）；
      * ② 字段名（一键测试变量反推场景可能使用）。</p>
      *
@@ -2261,7 +2260,7 @@ public class WfTestServiceImpl implements IWfTestService {
     }
 
     /**
-     * 由审批日志还原「测试进度日志」为可读流转时间线（对齐 formmode 测试日志观感）：
+     * 由审批日志还原「测试进度日志」为可读流转时间线（按 formmode 测试日志观感）：
      * 到达节点 / 节点前附加操作 / 开始自动测试 / 操作者提交 / 通过节点 / 执行出口 / 生成流程编号 / 流程已结束。
      * 真实运行中同一节点可能产生多条审批记录（会签 / 重复提交），这里按节点去重、聚合操作者，保证时间线清晰易读。
      */

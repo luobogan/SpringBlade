@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * 审批触发服务实现
  *
- * <p>对应 ecology 的 ModeDataApproval 核心逻辑。</p>
+ * <p>对应 既有规范 的 ModeDataApproval 核心逻辑。</p>
  * <p><b>接线说明</b>：复用已有触发表 {@code mode_triggerworkflowset}（不另建触发配置表），
  * 命中触发条件后经 Feign 调用 {@code blade-workflow} 的
  * {@code POST /instance/start} 真正发起流程实例，

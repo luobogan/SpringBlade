@@ -16,7 +16,7 @@
 --   ALTER TABLE `modeformgroup` DROP COLUMN `allowscroll`;
 --
 -- 背景
---   对齐泛微 E9 `modeformgroup`（设计器侧称 dtladd / dtledit / dtldelete / dtlcopy /
+--   按`modeformgroup`（设计器侧称 dtladd / dtledit / dtldelete / dtlcopy /
 --   isprintserial / allowscroll）：控制某个明细表在运行期是否允许「新增 / 编辑 /
 --   删除 / 复制」行、打印是否带序号、是否允许横向滚动。
 --   此前本表只有 modeid/groupname/grouptype/dsporder/showcondition，明细表缺少这些
@@ -49,7 +49,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `modeformgroup`
          ADD COLUMN `isadd` TINYINT NOT NULL DEFAULT 1
-         COMMENT ''是否允许新增明细行（1是 0否），对齐 ecology isadd / 设计器 dtladd''
+         COMMENT ''是否允许新增明细行（1是 0否），按isadd / 设计器 dtladd''
          AFTER `showcondition`',
     'SELECT ''SKIP: modeformgroup.isadd already exists'' AS migration_info'
 );
@@ -65,7 +65,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `modeformgroup`
          ADD COLUMN `isedit` TINYINT NOT NULL DEFAULT 1
-         COMMENT ''是否允许编辑明细行（1是 0否），对齐 ecology isedit / 设计器 dtledit''
+         COMMENT ''是否允许编辑明细行（1是 0否），按isedit / 设计器 dtledit''
          AFTER `isadd`',
     'SELECT ''SKIP: modeformgroup.isedit already exists'' AS migration_info'
 );
@@ -81,7 +81,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `modeformgroup`
          ADD COLUMN `isdelete` TINYINT NOT NULL DEFAULT 1
-         COMMENT ''是否允许删除明细行（1是 0否），对齐 ecology isdelete / 设计器 dtldelete''
+         COMMENT ''是否允许删除明细行（1是 0否），按isdelete / 设计器 dtldelete''
          AFTER `isedit`',
     'SELECT ''SKIP: modeformgroup.isdelete already exists'' AS migration_info'
 );
@@ -97,7 +97,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `modeformgroup`
          ADD COLUMN `iscopy` TINYINT NOT NULL DEFAULT 1
-         COMMENT ''是否允许复制明细行（1是 0否），对齐 ecology iscopy / 设计器 dtlcopy''
+         COMMENT ''是否允许复制明细行（1是 0否），按iscopy / 设计器 dtlcopy''
          AFTER `isdelete`',
     'SELECT ''SKIP: modeformgroup.iscopy already exists'' AS migration_info'
 );
@@ -113,7 +113,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `modeformgroup`
          ADD COLUMN `isprintserial` TINYINT NOT NULL DEFAULT 0
-         COMMENT ''打印时是否显示明细序号（1是 0否），对齐 ecology isprintserial''
+         COMMENT ''打印时是否显示明细序号（1是 0否），按isprintserial''
          AFTER `iscopy`',
     'SELECT ''SKIP: modeformgroup.isprintserial already exists'' AS migration_info'
 );
@@ -129,7 +129,7 @@ SET @v_sql = IF(
     @v_exists = 0,
     'ALTER TABLE `modeformgroup`
          ADD COLUMN `allowscroll` TINYINT NOT NULL DEFAULT 0
-         COMMENT ''明细表是否允许横向滚动（1是 0否），对齐 ecology allowscroll''
+         COMMENT ''明细表是否允许横向滚动（1是 0否），按allowscroll''
          AFTER `isprintserial`',
     'SELECT ''SKIP: modeformgroup.allowscroll already exists'' AS migration_info'
 );

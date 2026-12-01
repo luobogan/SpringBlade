@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 公文待办 / 已办 / 我的请求 控制器（对应 E9 {@code OdocTodoListAction} + {@code OdocReqListCmd}）。
+ * 公文待办 / 已办 / 我的请求 控制器（对应 既有规范 {@code OdocTodoListAction} + {@code OdocReqListCmd}）。
  *
  * <p>路径与 {@link WfOdocController} 同基 {@code /odoc}，网关前缀 {@code /blade-workflow/odoc/**}。
  * 办理 / 退回 / 转办等动作复用通用 {@code /task/**} 接口，本控制器只负责「公文列表」。</p>

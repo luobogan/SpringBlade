@@ -1,6 +1,6 @@
 -- =============================================================
 -- V2026.10.20_005
--- 统一 modedatasharerule.objtype 编码，与 moderightinfo / modefieldauthorize 对齐
+-- 统一 modedatasharerule.objtype 编码，与 moderightinfo / modefieldauthorize 按
 --
 --   新编码（目标）：1角色 2部门 3岗位 4人员
 --   旧编码（原值）：1人员 2部门 3角色 4岗位

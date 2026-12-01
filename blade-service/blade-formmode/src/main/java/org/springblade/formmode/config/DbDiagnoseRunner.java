@@ -20,7 +20,7 @@ import java.util.Map;
  * JDBC URL、MySQL 实例、当前库、workflow_bill 分布在哪些库、
  * 各库是否含 is_deleted 列，以及 DESCRIBE workflow_bill。
  *
- * 注意：项目存在主库 JdbcTemplate 与 ecologyJdbcTemplate 两个同类型 Bean，
+ * 注意：项目存在主库 JdbcTemplate 与 legacyJdbcTemplate 两个同类型 Bean，
  * 因此这里从 SqlSessionFactory 取 DataSource，确保诊断的就是 WorkflowBillMapper 查询所用的那个库。
  */
 @Slf4j

@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 显示模板（对应 E9 DocMould）。
+ * 显示模板（对应 既有规范 DocMould）。
  *
  * <p>mouldType：0HTML 2WORD 3EXCEL 4WPS；编辑模板族为 DocMouldfile（后续接入）。</p>
  */

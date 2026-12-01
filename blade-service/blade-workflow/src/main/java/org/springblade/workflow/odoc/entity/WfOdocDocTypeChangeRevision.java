@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
- * 文种转换记录（按实例，对应 E9 Odoc_TypeChangeRevision）。
+ * 文种转换记录（按实例，对应 既有规范 Odoc_TypeChangeRevision）。
  *
  * <p>每次对某实例执行文种变更落一条：原实例 → 目标流程/文种、原因、操作人。
  * chanInstanceId 为变更后新实例（引擎级重路由/起新实例为后续增强，当前可空）。</p>

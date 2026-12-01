@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>仅供服务间直连（Nacos 服务发现）调用：网关 InnerFilter 会拒绝一切经网关的
  * {@code /feign/client} 连续段请求，外部无法触达。无 {@code @PreAuth}，
- * 鉴权边界由网关隔离保证（对齐 blade-workflow 的 {@code WfInstanceClient}）。</p>
+ * 鉴权边界由网关隔离保证（按 blade-workflow 的 {@code WfInstanceClient}）。</p>
  *
  * <p>不 {@code implements} 到既有 Controller：避免与
  * {@code MessageController#send}（POST /message/message/send）形成跨类重复映射

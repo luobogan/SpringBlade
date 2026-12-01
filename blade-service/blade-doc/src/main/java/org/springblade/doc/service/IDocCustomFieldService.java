@@ -3,7 +3,7 @@ package org.springblade.doc.service;
 import org.springblade.doc.entity.DocCustomFieldValue;
 
 /**
- * 自定义字段值服务（读写同一加密口径，修 E9 §18.4 加密静默失效）。
+ * 自定义字段值服务（读写同一加密口径，修 既有规范 §18.4 加密静默失效）。
  */
 public interface IDocCustomFieldService {
 

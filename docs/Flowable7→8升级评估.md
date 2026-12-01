@@ -21,10 +21,10 @@
         <spring.security.version>7.1.0-RC1</spring.security.version>
 ```
 
-**Flowable 8 正是为 Boot 4 / Spring Framework 7 构建的**，与本项目 Boot 4.x **对齐**。
+**Flowable 8 正是为 Boot 4 / Spring Framework 7 构建的**，与本项目 Boot 4.x **按**。
 而项目 pom 注释写的是「Flowable 7 官方基线为 Boot 3.x / JDK 17，故不使用 starter」。
 
-→ 升级到 8 **反而解决** Boot 4 对齐问题（理论上可启用官方 starter）。
+→ 升级到 8 **反而解决** Boot 4 按问题（理论上可启用官方 starter）。
 
 ### 0.1 Maven Central 核实（2026-09-26）：**8.0.0 已是 GA**
 
@@ -112,7 +112,7 @@ alter table ACT_HI_PROCINST add column STATE_ varchar(255);
 | 级别 | 风险 | 说明 |
 |---|---|---|
 | ✅ 已解除 | ~~预发布栈~~ | **8.0.0 已 GA**（2026-02-27），且依赖基线 Boot **4.0.2** / Framework **7.0.3** / Security **7.0.2** **全为 GA**。→ **直接用 Maven Central 的 8.0.0，不要构建本地 8.1.0-SNAPSHOT** |
-| 🟠 中 | **Boot 版本需对齐** | Flowable 8.0.0 编译基线为 Boot **4.0.2**。项目为 SpringBlade **5.0.2**（Boot 4.x），**需确认其具体 Boot 版本**：4.0.x → 完全对齐；4.1.x → 需验证（通常兼容，但应实测） |
+| 🟠 中 | **Boot 版本需按** | Flowable 8.0.0 编译基线为 Boot **4.0.2**。项目为 SpringBlade **5.0.2**（Boot 4.x），**需确认其具体 Boot 版本**：4.0.x → 完全按；4.1.x → 需验证（通常兼容，但应实测） |
 | 🟠 中 | **动态数据源** | 项目用 `blade.datasource.workflow.*`（dynamic-datasource）。若改用官方 starter，需验证它能否正确绑定**主数据源**；否则继续保留自定义 `FlowableConfig` |
 | 🟠 中 | 自定义装配需重测 | `FlowableConfig` 是项目自写（类都还在，但默认值 / 行为可能变化） |
 | 🟠 中 | 回归面 | BPMN 部署与解析（`WfDefinitionServiceImpl` 大量使用 bpmn-model）、历史查询、`moveActivity` 跳转 |
@@ -125,7 +125,7 @@ alter table ACT_HI_PROCINST add column STATE_ varchar(255);
 
 | 如果你的目标是… | 结论 |
 |---|---|
-| **解决 Boot 4 对齐** | 升 8 有**真实收益**（Flowable 8 本就面向 Boot 4）。但**等 GA**，且不要用 SNAPSHOT |
+| **解决 Boot 4 按** | 升 8 有**真实收益**（Flowable 8 本就面向 Boot 4）。但**等 GA**，且不要用 SNAPSHOT |
 | **解决组织 / 数据权限** | ❌ **升级帮不上**。该问题现状已解决 —— 见 `组织数据取数路径核实.md`：引擎不参与可见性判定 |
 | **解决 `wf_*` / `ACT_*` 双写漂移** | ❌ **升级帮不上**。漂移是代码路径问题，已由方案 A（收口）+ 方案 C（事件派生）解决 |
 | **用 Flowable 8 新能力** | 需先明确是哪个能力，再评估能否在 7.1.0 上用扩展点替代 |
@@ -144,7 +144,7 @@ alter table ACT_HI_PROCINST add column STATE_ varchar(255);
 
 - [x] ~~Maven Central 上 Flowable 8.x 是否已有 GA~~ → **已确认：8.0.0 GA**
 - [x] ~~GA 的 Spring Boot 基线是否为 GA 版~~ → **已确认：Boot 4.0.2 / Framework 7.0.3，全 GA**
-- [ ] **项目 SpringBlade 5.0.2 的具体 Boot 版本**（4.0.x 对齐 / 4.1.x 需实测）
+- [ ] **项目 SpringBlade 5.0.2 的具体 Boot 版本**（4.0.x 按 / 4.1.x 需实测）
 - [ ] 升级后是否改用官方 `flowable-spring-boot-starter`（可简化 `FlowableConfig`），还是继续显式装配（受 dynamic-datasource 影响）
 - [ ] `ACT_HI_PROCINST.STATE_` 能否替代现有 `wf_instance.status` 的部分对账逻辑
 

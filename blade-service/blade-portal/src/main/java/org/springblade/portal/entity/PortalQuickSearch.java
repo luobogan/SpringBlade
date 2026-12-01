@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 快捷搜索类型实体
  * 对应表：blade_portal_quick_search
- * 对标泛微 E-cology：quick_search_types（§14.2 H，quicksearchmanage 快捷搜索管理）
+ * 对标既有规范：quick_search_types（§14.2 H，quicksearchmanage 快捷搜索管理）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_quick_search")
-@Schema(name = "快捷搜索类型", description = "门户快捷搜索类型（对标泛微 quick_search_types）")
+@Schema(name = "快捷搜索类型", description = "门户快捷搜索类型（对标既有规范 quick_search_types）")
 public class PortalQuickSearch extends Model<PortalQuickSearch> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

@@ -63,7 +63,7 @@ public interface IWfFormRenderService {
     List<FieldErrorVO> validateFields(ValidateDTO dto);
 
     /**
-     * 保存表单（<b>只存不流转</b>）：对齐 ecology「操作菜单 → 保存」。
+     * 保存表单（<b>只存不流转</b>）：按「操作菜单 → 保存」。
      *
      * <p>发起态（无 instanceId）写/更新业务数据行并返回 dataId，之后发起带上该 dataId 即可复用；
      * 办理态（有 instanceId）写业务行 + 同步当前节点快照，不改任务状态、不推进引擎。</p>

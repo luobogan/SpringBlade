@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 /**
  * 门户个人通用设置实体（用户单例）
  * 对应表：blade_portal_account_setting
- * 对标泛微 E-cology：accountmore（§14.2 I，ACCOUNTMOREMENUINFO + HrmUserSetting 个人字体/布局）
+ * 对标既有规范：accountmore（§14.2 I，ACCOUNTMOREMENUINFO + HrmUserSetting 个人字体/布局）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("blade_portal_account_setting")
-@Schema(name = "门户个人通用设置", description = "个人字体/布局/更多菜单显隐（对标泛微 accountmore）")
+@Schema(name = "门户个人通用设置", description = "个人字体/布局/更多菜单显隐（对标既有规范 accountmore）")
 public class PortalAccountSetting extends Model<PortalAccountSetting> implements Serializable {
 
 	private static final long serialVersionUID = 1L;

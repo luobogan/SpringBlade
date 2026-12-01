@@ -1,5 +1,5 @@
 -- -----------------------------------------------------------------------------
--- 迁移脚本：收发文单位 增加「归属机构」字段（对齐 E9 DOCRECEIVEUNIT.subcompanyid）
+-- 迁移脚本：收发文单位 增加「归属机构」字段（按DOCRECEIVEUNIT.subcompanyid）
 -- -----------------------------------------------------------------------------
 -- 版本      : V2026.10.21_010
 -- 目标库    : blade_workflow（odoc 业务表所在库）
@@ -9,7 +9,7 @@
 -- 回滚      : ALTER TABLE wf_odoc_receive_unit DROP COLUMN subcompany_id;
 --
 -- 背景
---   原收文单位仅有 superiorId 层级，没有「归属机构/组织」维度。E9 的 DOCRECEIVEUNIT
+--   原收文单位仅有 superiorId 层级，没有「归属机构/组织」维度。既有规范 的 DOCRECEIVEUNIT
 --   以 subcompanyid 把单位挂到 HR 机构（分部）下，维护页左侧机构树、右侧其下单位。
 --   此处补 subcompany_id，由前端从 blade_system 机构树选择，实现「组织 → 层级」两级归并。
 

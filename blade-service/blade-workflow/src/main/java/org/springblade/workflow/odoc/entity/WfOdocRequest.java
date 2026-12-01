@@ -9,7 +9,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.time.LocalDateTime;
 
 /**
- * 公文信息（按实例冗余，对应 E9 odoc_requestdoc）
+ * 公文信息（按实例冗余，对应 既有规范 odoc_requestdoc）
  *
  * <p>每次流转提交后重建，冗余公文关键信息（文号、单位、日期、密级等），便于检索与交换；
  * sourceInstanceId 用于收文转发文等转文场景。</p>

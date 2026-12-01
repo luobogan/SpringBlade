@@ -13,7 +13,7 @@ import java.util.Date;
 /**
  * 模块数据范围共享规则（对应 modedatasharerule 表）。
  *
- * <p>对标 ecology 的 modedatasharerule，但做精简够用子集：把模块的查看/维护权限
+ * <p>对标 既有规范 的 modedatasharerule，但做精简够用子集：把模块的查看/维护权限
  * 共享给 角色 / 部门 / 人员 / 岗位；命中者可见该模块全部数据，未命中者默认仅看自己创建的。</p>
  *
  * @see org.springblade.formmode.service.IDataScopeService
@@ -63,10 +63,10 @@ public class ModeDataShareRule implements Serializable {
     /** 矩阵主体（objtype=7）结果字段名；conditionField 复用为业务条件字段名 */
     private String matrixValueField;
 
-    /** 密级下限（E9 showlevel，0~100；NULL=不限制） */
+    /** 密级下限（既有规范 showlevel，0~100；NULL=不限制） */
     private Integer showlevel;
 
-    /** 密级上限（E9 showlevel2，NULL=不封顶） */
+    /** 密级上限（既有规范 showlevel2，NULL=不封顶） */
     private Integer showlevel2;
 
     @Schema(description = "授权方案ID")

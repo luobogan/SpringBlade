@@ -1,5 +1,5 @@
 -- V2026.10.09_003__blade_message_notice_config.sql
--- 流程消息集成三期（消息中心设计文档 §10.8 T11.1，对齐 ecology ECOLOGY_MESSAGE_CONFIG 的用户级提醒开关）：
+-- 流程消息集成三期（消息中心设计文档 §10.8 T11.1，按LEGACY_MESSAGE_CONFIG 的用户级提醒开关）：
 --   新建 blade_message_notice_config：用户级流程通知接收配置。
 --     user_id + flow_key 唯一；flow_key='*' 表示全部流程（通配）。
 --     enabled：1=接收 0=屏蔽。

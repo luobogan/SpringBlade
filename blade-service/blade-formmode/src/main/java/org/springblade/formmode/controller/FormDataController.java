@@ -29,7 +29,7 @@ import java.util.Map;
 /**
  * 表单数据控制器
  *
- * 对应 ecology 的 ModeDataManager (数据CRUD)
+ * 对应 既有规范 的 ModeDataManager (数据CRUD)
  */
 @RestController
 // 路径统一：后端原为 /form/data，前端 formDataApi 用 /form-data，
@@ -48,7 +48,7 @@ public class FormDataController extends BladeController {
     private final IFormRightService formRightService;
     private final IFieldDefinitionService fieldDefinitionService;
 
-    // ── 模块权限校验开关（非流程场景，对标 E9 moderightinfo 的 7 种 righttype）──
+    // ── 模块权限校验开关（非流程场景，对标 既有规范 moderightinfo 的 7 种 righttype）──
     // 写操作默认强制：checkRight 在「该模块未配置任何权限」时放行，故默认开启对无配置模块零影响；
     /** 写操作（新建/编辑/删除）是否强制模块权限校验 */
     @Value("${blade.formmode.right-check.enforce:true}")
@@ -139,7 +139,7 @@ public class FormDataController extends BladeController {
     /**
      * 按「表单ID」新增业务数据行（前端契约：POST /form-data/{formId}）。
      *
-     * <p>对齐前端 {@code dataApi.create(formId, fieldMap)}：路径携带 formId，请求体为
+     * <p>按前端 {@code dataApi.create(formId, fieldMap)}：路径携带 formId，请求体为
      * 字段名→值的 Map。内部复用 {@link #saveByForm} 同口径的 {@code saveBusinessData}，
      * 按 {@code workflow_bill.table_name} 定位真实业务表，仅写入存在的列。</p>
      *
@@ -161,7 +161,7 @@ public class FormDataController extends BladeController {
     /**
      * 按「表单ID」更新业务数据行（前端契约：PUT /form-data/{formId}/{dataId}）。
      *
-     * <p>对齐前端 {@code dataApi.update(formId, dataId, fieldMap)}。dataId 非空即走
+     * <p>按前端 {@code dataApi.update(formId, dataId, fieldMap)}。dataId 非空即走
      * {@code saveBusinessData} 的更新分支（按 id 更新该行存在的列）。</p>
      */
     @PutMapping("/{formId}/{dataId}")
@@ -208,7 +208,7 @@ public class FormDataController extends BladeController {
     /**
      * 按「表单ID」批量删除业务数据行（前端契约：POST /form-data/{formId}/batch-delete）。
      *
-     * <p>对齐前端 {@code dataApi.batchDelete(formId, ids)}（body=ids 数组）。
+     * <p>按前端 {@code dataApi.batchDelete(formId, ids)}（body=ids 数组）。
      * 复用 {@code deleteBusinessData}（按 {@code workflow_bill.table_name} 定位真实表）。</p>
      */
     @PostMapping("/{formId}/batch-delete")
@@ -373,7 +373,7 @@ public class FormDataController extends BladeController {
     /**
      * 获取字段定义（前端契约：GET /form-data/{formId}/fields）
      *
-     * <p>与 {@link #getFields} 语义一致，仅路径顺序不同以对齐前端 {@code formDataApi.getFieldDefinitions}；
+     * <p>与 {@link #getFields} 语义一致，仅路径顺序不同以按前端 {@code formDataApi.getFieldDefinitions}；
      * 网关 StripPrefix 后前端命中的正是无前缀的 /form-data/{formId}/fields。</p>
      */
     @GetMapping("/{formId}/fields")

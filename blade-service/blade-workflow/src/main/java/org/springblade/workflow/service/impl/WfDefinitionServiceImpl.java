@@ -145,7 +145,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     private final IWfInstanceService instanceService;
     private final IProcessService processService;
     /**
-     * 会签/或签/依次下沉 BPMN 多实例的总开关（下沉迁移方案 §1.1 A 档 + E9 对比 §4.1）。
+     * 会签/或签/依次下沉 BPMN 多实例的总开关（下沉迁移方案 §1.1 A 档 + 既有规范 对比 §4.1）。
      * 默认关闭：部署期不注入多实例，沿用既有「单 userTask + wf_task 多条待办」自研会签，
      * 不影响任何线上流程。开启前须先完成运行时会签门禁（WfTaskServiceImpl#doApprove）与
      * wf_task 同步（方案 C 事件驱动）的改造，否则多实例节点进入时缺少集合变量会运行期失败。
@@ -157,7 +157,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
 
     /** 流程删除时的附件级联清理（provider SPI，默认 no-op） */
     private final org.springblade.workflow.provider.WfAttachmentCleanupProvider attachmentCleanupProvider;
-    /** 流程实例（删除前保护校验：参考 Weaver「有实例禁止删」） */
+    /** 流程实例（删除前保护校验：参考 既有规范「有实例禁止删」） */
     private final WfInstanceMapper instanceMapper;
 
     /** flowtable 扩展双轨开关（E1 ServiceTask 自动执行注入；默认关，零行为变化） */
@@ -1218,7 +1218,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     		defId, nodeKey, removed, inserted);
     }
 
-    /** 从新格式 wf:node 读取超时规则并覆盖式写入 wf_node_timeout（对齐 NodeTimeoutModal 的 BPMN 写入） */
+    /** 从新格式 wf:node 读取超时规则并覆盖式写入 wf_node_timeout（按 NodeTimeoutModal 的 BPMN 写入） */
     private void importNodeTimeoutsFromWfNode(Long defId, String nodeKey, Element wfNode) {
         timeoutMapper.delete(Wrappers.<WfNodeTimeout>lambdaQuery()
             .eq(WfNodeTimeout::getDefId, defId)
@@ -1297,7 +1297,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         }
     }
 
-    /** wf:operator type → opType（对齐 OperatorDBType：3人员 1部门 2角色 4所有人） */
+    /** wf:operator type → opType（按 OperatorDBType：3人员 1部门 2角色 4所有人） */
     private int opTypeOf(String type) {
         if (type == null) {
             return 3;
@@ -1397,7 +1397,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         if (old == null) {
             throw new ServiceException("流程定义不存在");
         }
-        // 版本号 = 同 procKey 组内最大值 + 1（对齐 ecology 防重；唯一键 uk_proc_key_version 兜底并发）
+        // 版本号 = 同 procKey 组内最大值 + 1（按防重；唯一键 uk_proc_key_version 兜底并发）
         int newVersion = defMapper.selectList(Wrappers.<WfProcessDefinition>lambdaQuery()
             .eq(WfProcessDefinition::getProcKey, old.getProcKey()))
             .stream()
@@ -1424,7 +1424,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         neo.setStatus(0);
         defMapper.insert(neo);
 
-        // 复制节点（节点ID重新生成，与 ecology 版本模型一致），并建立 旧节点id-新节点id 映射
+        // 复制节点（节点ID重新生成，与 既有规范 版本模型一致），并建立 旧节点id-新节点id 映射
         List<WfProcessNode> nodes = nodes(defId);
         Map<Long, Long> nodeIdMap = new LinkedHashMap<>();
         for (WfProcessNode n : nodes) {
@@ -1618,7 +1618,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         return def.getActiveVersionId() != null ? def.getActiveVersionId() : def.getId();
     }
 
-    /** 版本组：active_version_id = 锚点 OR id = 锚点（对齐 ecology WorkflowVersion 组查询语义） */
+    /** 版本组：active_version_id = 锚点 OR id = 锚点（按WorkflowVersion 组查询语义） */
     private List<WfProcessDefinition> versionGroup(Long anchor) {
         return defMapper.selectList(Wrappers.<WfProcessDefinition>lambdaQuery()
             .and(w -> w.eq(WfProcessDefinition::getActiveVersionId, anchor)
@@ -1955,7 +1955,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         if (def == null) {
             return false;
         }
-        // 删除前保护：参考 Weaver WFMainManager.getCheckBox —— 同一流程版本组（按 active_version_id 锚点）内
+        // 删除前保护：参考 既有规范 WFMainManager.getCheckBox —— 同一流程版本组（按 active_version_id 锚点）内
         // 只要存在「正式（非测试）且在用（未删除）」的流程实例，就禁止删除，避免误删正在被使用的流程。
         Long anchor = anchorOf(def);
         List<WfProcessDefinition> group = versionGroup(anchor);
@@ -2446,7 +2446,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     }
 
     /**
-     * 会签/或签/依次下沉为 Flowable 多实例（下沉迁移方案 §1.1 A 档 + E9 对比 §4.1）。
+     * 会签/或签/依次下沉为 Flowable 多实例（下沉迁移方案 §1.1 A 档 + 既有规范 对比 §4.1）。
      * 仅在开关 {@link #multiInstanceEnabled} 开启时生效；默认关闭，不影响既有流程。
      *
      * <p>做法：部署期在 BPMN 的 userTask 上注入 {@code multiInstanceLoopCharacteristics}，
@@ -2635,7 +2635,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 + String.join("、", noOperatorNodes)
                 + "。运行期会静默降级（无人可办/节点被整级跳过），请为节点配置操作者后重新保存并发布。");
         }
-        // ⑤ 出口条件变量「配置完整性」非阻断提示（E9 口径：配置问题靠提示，不靠静默兜底/硬拦）。
+        // ⑤ 出口条件变量「配置完整性」非阻断提示（既有规范 口径：配置问题靠提示，不靠静默兜底/硬拦）。
         //    真实运行期用 Flowable UEL，缺变量会抛 Unknown property 让提交失败；此处提前把
         //    「条件引用了没配置 / 非必填的字段」暴露给管理员，由其检查配置，不阻断发布。
         warnConditionFields(def, process);
@@ -2826,22 +2826,21 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
      * 构建「流程（路径）」表单字段清单（condition 驱动）。
      *
      * <p>字段的增减、标签、必填、控件类型、选项、校验与提示均在此维护，
-     * 前端自动渲染，无需改前端代码。<b>该结构对齐 ecology
-     * {@code GetBaseInfoConditionCmd.getBaseInfoItemList()}</b> 的 conditioninfo 模型
+     * 前端自动渲染，无需改前端代码。<b>该结构按* {@code GetBaseInfoConditionCmd.getBaseInfoItemList()}</b> 的 conditioninfo 模型
      * （SearchConditionItem：类型 / 标签 / key / 值 / rules / options / viewAttr /
      * selectLinkage / browser 参数）；差异仅在控件渲染由前端 SchemaForm 承担。</p>
      */
     private List<FormFieldVO> buildDefinitionFields() {
         List<FormFieldVO> fields = new ArrayList<>();
 
-        // 1. 路径名称 —— INPUT，必填，最大 200（对齐 ecology workflowName: rules=required|stringLength:200）
+        // 1. 路径名称 —— INPUT，必填，最大 200（按workflowName: rules=required|stringLength:200）
         FormFieldVO name = field("name", "路径名称", "input", true);
         name.setPlaceholder("请输入路径名称");
         name.setMaxLength(200);
         name.setRules("required|stringLength:200");
         fields.add(name);
 
-        // 2. 路径类型 —— 对齐 ecology getWorkflowTypeItem（BROWSER "wftype" 浏览框，带新增按钮）
+        // 2. 路径类型 —— 按getWorkflowTypeItem（BROWSER "wftype" 浏览框，带新增按钮）
         //    点击弹出选择弹窗，回写 workflow_type.id（前端 BrowserBox 通过 /definition/browser/wftype 取数）
         FormFieldVO type = field("type", "路径类型", "browser", true);
         type.setPlaceholder("请选择路径类型");
@@ -2856,7 +2855,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         type.setBrowser(browser);
         fields.add(type);
 
-        // 3. 对应表单 —— 对齐 ecology getTargetFormItem（isBill SELECT_LINKAGE 联动自定义/系统表单浏览框）
+        // 3. 对应表单 —— 按getTargetFormItem（isBill SELECT_LINKAGE 联动自定义/系统表单浏览框）
         //    formType 选择 0/1 时，由前端 formSelect 联动显示对应表单浏览（control=formSelect）
         FormFieldVO form = field("form", "对应表单", "formSelect", true);
         form.setDataSource("formList");
@@ -2870,7 +2869,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         form.setEmits(emits);
         fields.add(form);
 
-        // 4. 路径描述 —— TEXTAREA，最大 1000（对齐 ecology workflowDesc: rules=stringLength:1000）
+        // 4. 路径描述 —— TEXTAREA，最大 1000（按workflowDesc: rules=stringLength:1000）
         FormFieldVO desc = field("description", "路径描述", "textarea", false);
         desc.setPlaceholder("请输入路径描述");
         desc.setRows(4);
@@ -2890,14 +2889,14 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         ));
         fields.add(status);
 
-        // 6. 显示顺序 —— 对齐 ecology showOrder（INPUT，最大长度 8）
+        // 6. 显示顺序 —— 按showOrder（INPUT，最大长度 8）
         FormFieldVO order = field("sortOrder", "显示顺序", "number", false);
         order.setDefaultValue(0);
         order.setMin(0);
         order.setMax(99999999);
         fields.add(order);
 
-        // 7. 是否为自由流程 —— SWITCH（对齐 ecology isFreeWf）
+        // 7. 是否为自由流程 —— SWITCH（按isFreeWf）
         //    旧文案「一旦启用不允许关闭」是空壳时代的误导：本期启用后为
         //    「提交时自选下一步/办理人 + 流转设定编排步骤」，且允许关闭回普通流程。
         FormFieldVO free = field("isFree", "是否为自由流程", "switch", false);

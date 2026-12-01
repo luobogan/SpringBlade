@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 
 /**
  * 表单布局服务实现类
- * 实现JSON解析和生成逻辑，兼容泛微E9格式
+ * 实现JSON解析和生成逻辑，兼容既有规范格式
  */
 @Service
 @Slf4j
@@ -218,10 +218,10 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
     @Override
     public String parseLayoutJson(String layoutJson) {
         try {
-            // 解析泛微E9格式的布局JSON
+            // 解析既有规范格式的布局JSON
             JsonNode rootNode = objectMapper.readTree(layoutJson);
 
-            // 兼容E9格式：可能包含sheets、cells、layout等字段
+            // 兼容既有规范格式：可能包含sheets、cells、layout等字段
             if (rootNode.has("sheets")) {
                 // 多Sheet格式
                 JsonNode sheets = rootNode.get("sheets");
@@ -361,7 +361,7 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
     }
 
     /**
-     * 生成泛微E9格式的布局JSON
+     * 生成既有规范格式的布局JSON
      */
     public String generateLayoutJson(List<Map<String, Object>> layoutData) {
         try {

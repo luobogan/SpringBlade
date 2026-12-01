@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 登录前门户控制器（对标泛微 loginpage / loginportal §15.2 A1 / §16.1）
+ * 登录前门户控制器（对标既有规范 loginpage / loginportal §15.2 A1 / §16.1）
  * <p>
  * 管理端：登录页皮肤(模板)CRUD + 设为当前 + 定时切换；
  * 免鉴权端点（/login-template/current、/pre-login/portal）供登录页渲染，

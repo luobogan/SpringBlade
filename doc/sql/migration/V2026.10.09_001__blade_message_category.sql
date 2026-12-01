@@ -2,7 +2,7 @@
 -- 流程消息集成消息中心（消息中心设计文档 §10，D5 分类模型）：
 --   1) blade_message 增加 category 列：1=聊天 2=流程通知；
 --   2) 增加 (biz_ref_type, biz_ref_id) 索引：为二期「审批完成后回写历史通知状态」
---      （按业务引用反查消息，对齐 ecology updateBizState）预留查询路径。
+--      （按业务引用反查消息，按updateBizState）预留查询路径。
 -- 幂等：列/索引已存在则跳过，可重复执行。
 
 SET @db = DATABASE();

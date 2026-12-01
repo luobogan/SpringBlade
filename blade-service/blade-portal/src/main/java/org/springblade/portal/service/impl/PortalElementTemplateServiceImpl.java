@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 元素模板库服务实现（对标泛微 elementtemplate §15.3 B2，HPELEMENTTEMPLATE）
+ * 元素模板库服务实现（对标既有规范 elementtemplate §15.3 B2，HPELEMENTTEMPLATE）
  */
 @Slf4j
 @Service

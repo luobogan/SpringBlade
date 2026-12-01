@@ -20,7 +20,7 @@ public class WorkflowBill implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @TableId(value = "id", type = IdType.INPUT)
-    @Schema(description = "表单ID（自建为负数；ecology 迁移表单为19位雪花ID）")
+    @Schema(description = "表单ID（自建为负数；既有规范 迁移表单为19位雪花ID）")
     private Long id;
 
     @Schema(description = "表单名称")

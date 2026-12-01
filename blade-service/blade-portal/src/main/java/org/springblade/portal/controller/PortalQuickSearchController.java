@@ -22,12 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 快捷搜索管理控制器（对标泛微 quicksearchmanage §14.2 H）
+ * 快捷搜索管理控制器（对标既有规范 quicksearchmanage §14.2 H）
  * <p>总开关在门户应用设置（blade_portal_setting.quick_search_enabled）；本控制器管类型与使用限制。</p>
  */
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "快捷搜索管理", description = "搜索类型维护 + 使用限制（对标泛微 quicksearchmanage）")
+@Tag(name = "快捷搜索管理", description = "搜索类型维护 + 使用限制（对标既有规范 quicksearchmanage）")
 public class PortalQuickSearchController {
 
 	private final IPortalQuickSearchService quickSearchService;

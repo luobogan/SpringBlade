@@ -213,7 +213,7 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 	@Override
 	public boolean submit(Dept dept) {
 		CacheUtil.clear(CacheUtil.SYS_CACHE);
-		// 节点类型缺省为部门（分部需显式指定，对齐 ecology 双表模型）
+		// 节点类型缺省为部门（分部需显式指定，按双表模型）
 		if (dept.getDeptType() == null) {
 			dept.setDeptType(2);
 		}
@@ -221,7 +221,7 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 			dept.setCanceled(0);
 		}
 		// 空编号归一为 NULL：避免唯一键 uk_blade_dept_tenant_code 在 dept_code='' 时 Duplicate
-		//（MySQL 对 NULL 不做唯一约束；未设编号即视为"未编码"，可复用，对齐 alter_blade_dept_org.sql 删除置 NULL 的语义）
+		//（MySQL 对 NULL 不做唯一约束；未设编号即视为"未编码"，可复用，按 alter_blade_dept_org.sql 删除置 NULL 的语义）
 		if (!Func.isNotBlank(dept.getDeptCode())) {
 			dept.setDeptCode(null);
 		}
@@ -253,8 +253,8 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 			dept.setTenantId(parent.getTenantId());
 			dept.setAncestors(parent.getAncestors() + StringPool.COMMA + dept.getParentId());
 		}
-		// —— 对齐 ecology 的组织校验（改造文档 §8.5 配套改造）——
-		// 编号租户内唯一（对齐 subcompanycode/departmentcode 代码级全局唯一）
+		// —— 按的组织校验（改造文档 §8.5 配套改造）——
+		// 编号租户内唯一（按 subcompanycode/departmentcode 代码级全局唯一）
 		if (Func.isNotBlank(dept.getDeptCode())) {
 			Long codeCnt = this.count(Wrappers.<Dept>lambdaQuery()
 				.eq(Dept::getTenantId, dept.getTenantId())
@@ -264,7 +264,7 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 				throw new ServiceException("组织编号已存在: " + dept.getDeptCode());
 			}
 		}
-		// 同一上级下名称唯一（对齐存储过程内 flag=2/3 校验）
+		// 同一上级下名称唯一（按存储过程内 flag=2/3 校验）
 		if (Func.isNotBlank(dept.getDeptName())) {
 			Long nameCnt = this.count(Wrappers.<Dept>lambdaQuery()
 				.eq(Dept::getTenantId, dept.getTenantId())
@@ -275,12 +275,12 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 				throw new ServiceException("同级下已存在同名组织: " + dept.getDeptName());
 			}
 		}
-		// 层级上限 10 级（对齐 ifSubComLevelEquals10/ifDeptLevelEquals10）
+		// 层级上限 10 级（按 ifSubComLevelEquals10/ifDeptLevelEquals10）
 		if (Func.isNotBlank(dept.getAncestors())
 			&& dept.getAncestors().split(StringPool.COMMA).length >= 10) {
 			throw new ServiceException("组织层级不能超过 10 级");
 		}
-		// 部门节点自动推导所属分部（对齐 subcompanyid1：取最近一级分部祖先）
+		// 部门节点自动推导所属分部（按 subcompanyid1：取最近一级分部祖先）
 		if (Integer.valueOf(1).equals(dept.getDeptType())) {
 			dept.setSubcompanyId(null);
 		} else if (parent != null) {
@@ -303,7 +303,7 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 	}
 
 	/**
-	 * 封存组织（对齐 ecology CancelDepartmentCmd/CancelSubCompanyCmd）：
+	 * 封存组织（按CancelDepartmentCmd/CancelSubCompanyCmd）：
 	 * 前置校验「子组织已全部封存 + 组织下无在职人员」；封存≠删除，可解封。
 	 */
 	@Override
@@ -332,7 +332,7 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 	}
 
 	/**
-	 * 解封组织（对齐 ecology ISCanceledDepartmentCmd/ISCanceledSubCompanyCmd）
+	 * 解封组织（按ISCanceledDepartmentCmd/ISCanceledSubCompanyCmd）
 	 */
 	@Override
 	public boolean isCanceled(List<Long> ids) {

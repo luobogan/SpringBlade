@@ -114,7 +114,7 @@ public class WfOdocDictServiceImpl implements IWfOdocDictService {
 	 *
 	 * <p>秘密等级/紧急程度：code 取中文显示名，与存量表单自由录入值（中文标签）保持一致，
 	 * 便于 {@link #nameOf} 直接解析；doc_type：code 复用 GBT9704 文种码，与
-	 * {@code WfOdocMould.docTypeCode} 对齐，extNote 存版式 profileKey。</p>
+	 * {@code WfOdocMould.docTypeCode} 按，extNote 存版式 profileKey。</p>
 	 */
 	private List<WfOdocDict> standardSeeds() {
 		List<WfOdocDict> list = new ArrayList<>();

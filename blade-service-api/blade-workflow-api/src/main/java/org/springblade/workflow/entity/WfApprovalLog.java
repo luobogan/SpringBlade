@@ -14,7 +14,7 @@ import java.util.Date;
 /**
  * 审批流转记录实体
  *
- * <p>对齐 ecology {@code workflow_requestlog}，log_type 对齐 {@code RequestLogType}：</p>
+ * <p>按{@code workflow_requestlog}，log_type 按 {@code RequestLogType}：</p>
  * <p>0批准 2提交 3退回 7转发 9批注 h转办 s督办 t抄送 y批示；
  * <b>正常流转仅认定 SUBMIT(2) 与 APPROVE(0)</b>。</p>
  * <p>本表为日志大表，已按月 RANGE 分区（分区列 operate_time 纳入主键，含 p_max 兜底分区）。</p>
@@ -58,7 +58,7 @@ public class WfApprovalLog extends TenantEntity {
     @Schema(description = "操作人")
     private Long operator;
 
-    @Schema(description = "流转动作（对齐 RequestLogType）")
+    @Schema(description = "流转动作（按 RequestLogType）")
     private String logType;
 
     @Schema(description = "审批意见")

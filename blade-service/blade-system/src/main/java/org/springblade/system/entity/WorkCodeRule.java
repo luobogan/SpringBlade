@@ -29,7 +29,7 @@ import org.springblade.core.mp.base.TenantEntity;
 import java.io.Serial;
 
 /**
- * 组织编码规则（对齐 ecology CodeRuleManager / hrm_coderulereserved 简化版）
+ * 组织编码规则（按CodeRuleManager / hrm_coderulereserved 简化版）
  * <p>编码格式：prefix + date_fmt 日期段 + 左补零序列。</p>
  *
  * @author Chill

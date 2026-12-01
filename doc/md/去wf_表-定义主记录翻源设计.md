@@ -61,7 +61,7 @@
 同批实测暴露并已修复的真问题：**画布产出的 BPMN 可能不带 `wf:` 扩展**（裸模型），此时读源会返回
 「骨架节点」（nodeType/signOrder/extJson 全 null）而非回退，导致运行期把 DB 已配置的会签方式/
 操作菜单/扩展设置**静默降级为默认值**。已在 `WfBpmnExtensionReader` 增加完整性守卫
-（`nodeExtsComplete`：任一 UserTask 缺 `wf:node` 扩展 → 整体回退 `wf_*` 表），与回填作业前置条件对齐。
+（`nodeExtsComplete`：任一 UserTask 缺 `wf:node` 扩展 → 整体回退 `wf_*` 表），与回填作业前置条件按。
 
 ## 6. 验收口径（调整后）
 

@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 创建 e签宝签署流程的入参（对齐 {@code POST /v3/sign-flow/create-by-file}）。
+ * 创建 e签宝签署流程的入参（按 {@code POST /v3/sign-flow/create-by-file}）。
  */
 @Data
 public class EsignCreateFlowCmd {
