@@ -54,19 +54,8 @@ public class BillFieldController {
         d.setFieldname(f.getFieldName());
         d.setFielddbname(f.getFieldDbName());
         d.setFieldhtmltype(f.getFieldHtmlType());
-        d.setFieldtype(toInt(f.getFieldType()));
-        d.setBrowtype(toInt(f.getBrowType()));
+        d.setFieldtype(f.getFieldType());
+        d.setBrowtype(f.getBrowType());
         return d;
-    }
-
-    private Integer toInt(String v) {
-        if (v == null || v.isBlank()) {
-            return null;
-        }
-        try {
-            return Integer.valueOf(v.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 }

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.log.exception.ServiceException;
+import org.springblade.formmode.constant.FieldTypeMeta;
 import org.springblade.formmode.entity.FieldDefinition;
 import org.springblade.formmode.entity.FieldExtend;
 import org.springblade.formmode.entity.FieldOption;
@@ -15,6 +17,7 @@ import org.springblade.formmode.service.IFieldDefinitionService;
 import org.springblade.formmode.service.IFieldExtendService;
 import org.springblade.formmode.service.IFieldOptionService;
 import org.springblade.formmode.service.IWorkflowBillService;
+import org.springblade.formmode.utils.E9FieldTypeMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +37,50 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
     private final IWorkflowBillService workflowBillService;
     private final IFieldExtendService fieldExtendService;
     private final IFieldOptionService fieldOptionService;
+
+    @Override
+    public void normalizeFieldDefinition(FieldDefinition field) {
+        if (field == null) {
+            throw new ServiceException("字段定义不能为空");
+        }
+        Integer htmlType = field.getFieldHtmlType();
+        if (htmlType == null) {
+            htmlType = E9FieldTypeMapper.HTML_TEXT;
+        }
+        if (htmlType < 1 || htmlType > 9) {
+            throw new ServiceException("字段HTML类型仅支持 1-9");
+        }
+        field.setFieldHtmlType(htmlType);
+
+        Integer fieldType = field.getFieldType();
+        if (fieldType != null && fieldType < 0) {
+            throw new ServiceException("字段类型必须为非负整数");
+        }
+        Integer browType = field.getBrowType();
+        if (htmlType == E9FieldTypeMapper.HTML_BROWSER) {
+            if (browType == null) {
+                browType = fieldType;
+            }
+        } else {
+            browType = null;
+        }
+		// 存量数据用 -1 表示“无浏览细类”，归一为 null 后再校验
+		if (browType != null && browType <= 0) {
+			browType = null;
+		}
+		field.setFieldType(fieldType);
+		field.setBrowType(browType);
+
+        String dbType = FieldTypeMeta.normalizeDbType(field.getFieldDbType());
+        if (dbType == null) {
+            if (field.getFieldDbType() == null || field.getFieldDbType().isBlank()) {
+                dbType = FieldTypeMeta.getDbType(htmlType, fieldType, browType);
+            } else {
+                throw new ServiceException("数据库字段类型不在白名单内: " + field.getFieldDbType());
+            }
+        }
+        field.setFieldDbType(dbType);
+    }
 
     // ==================== 查询方法 ====================
 
@@ -134,6 +181,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean createFieldWithColumn(FieldDefinition field, FieldExtend fieldExtend, java.util.List<FieldOption> options) {
+        normalizeFieldDefinition(field);
         // 1. 保存字段定义（初始化逻辑删除字段）
         if (field.getIsDeleted() == null) {
             field.setIsDeleted(0);
@@ -155,7 +203,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
             if (tableName != null) {
                 if (dynamicTableService.tableExists(tableName)) {
                     String columnName = field.getFieldDbName();
-                    String columnType = getSqlType(field);
+                    String columnType = FieldTypeMeta.getSqlType(field.getFieldDbType(), field.getFieldLen(), field.getDecimalDigit());
                     Integer length = field.getFieldLen();
 
                     if (!columnExists(tableName, columnName)) {
@@ -217,6 +265,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean updateFieldWithColumn(FieldDefinition field, FieldExtend fieldExtend, java.util.List<FieldOption> options) {
+        normalizeFieldDefinition(field);
         // 1. 更新字段定义
         boolean updated = this.updateById(field);
 
@@ -226,7 +275,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
             if (tableName != null) {
                 String columnName = field.getFieldDbName();
                 if (!columnExists(tableName, columnName)) {
-                    String columnType = getSqlType(field);
+                    String columnType = FieldTypeMeta.getSqlType(field.getFieldDbType(), field.getFieldLen(), field.getDecimalDigit());
                     Integer length = field.getFieldLen();
                     dynamicTableService.addColumnToTable(tableName, columnName, columnType, length);
                 }
@@ -423,45 +472,6 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
             log.warn("查询表单定义失败: billId={}", billId, e);
         }
         return null;
-    }
-
-    /**
-     * 获取字段的 SQL 类型
-     */
-    private String getSqlType(FieldDefinition field) {
-        String fieldDbType = field.getFieldDbType();
-        Integer fieldHtmlType = field.getFieldHtmlType();
-
-        if (fieldDbType == null) {
-            return "VARCHAR(255)";
-        }
-
-        switch (fieldDbType.toLowerCase()) {
-            case "varchar":
-                Integer length = field.getFieldLen();
-                if (length != null && length > 0) {
-                    return "VARCHAR(" + length + ")";
-                }
-                return "VARCHAR(255)";
-            case "int":
-                return "INT";
-            case "bigint":
-                return "BIGINT";
-            case "decimal":
-                return "DECIMAL(10,2)";
-            case "date":
-                return "DATE";
-            case "datetime":
-                return "DATETIME";
-            case "text":
-                return "TEXT";
-            case "float":
-                return "FLOAT";
-            case "double":
-                return "DOUBLE";
-            default:
-                return "VARCHAR(255)";
-        }
     }
 
     /**

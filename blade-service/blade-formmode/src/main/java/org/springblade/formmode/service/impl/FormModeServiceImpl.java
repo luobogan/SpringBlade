@@ -3,6 +3,7 @@ package org.springblade.formmode.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
+import org.springblade.formmode.constant.FieldTypeMeta;
 import org.springblade.formmode.dto.FieldDefinitionDTO;
 import org.springblade.formmode.dto.FormModeDTO;
 import org.springblade.formmode.entity.*;
@@ -56,18 +57,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         if (formModeDTO.getFields() != null) {
             int order = 0;
             for (FieldDefinitionDTO fieldDTO : formModeDTO.getFields()) {
-                WorkflowBillField field = new WorkflowBillField();
-                field.setBillid(billId.longValue());
-                field.setFieldname(fieldDTO.getFieldname());
-                field.setFielddbname("field" + String.format("%04d", ++order));
-                field.setFieldhtmltype(fieldDTO.getFieldhtmltype());
-                field.setFieldtype(fieldDTO.getFieldtype());
-                field.setFieldlen(fieldDTO.getFieldlen());
-                field.setDecimaldigit(fieldDTO.getDecimaldigit());
-                field.setIsnull(fieldDTO.getRequired() ? 1 : 0);
-                field.setDefaultvalue(fieldDTO.getDefaultvalue());
-                field.setDsporder(fieldDTO.getDsporder());
-                field.setSelectitem(fieldDTO.getOptions() != null ? String.join(",", fieldDTO.getOptions()) : null);
+                WorkflowBillField field = toFieldEntity(fieldDTO, billId.longValue(), ++order);
                 fieldEntities.add(field);
                 workflowBillFieldMapper.insert(field);
             }
@@ -117,17 +107,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
             // 插入新字段
             int order = 0;
             for (FieldDefinitionDTO fieldDTO : formModeDTO.getFields()) {
-                WorkflowBillField field = new WorkflowBillField();
-                field.setBillid(modeInfo.getBillid());
-                field.setFieldname(fieldDTO.getFieldname());
-                field.setFielddbname("field" + String.format("%04d", ++order));
-                field.setFieldhtmltype(fieldDTO.getFieldhtmltype());
-                field.setFieldtype(fieldDTO.getFieldtype());
-                field.setFieldlen(fieldDTO.getFieldlen());
-                field.setDecimaldigit(fieldDTO.getDecimaldigit());
-                field.setIsnull(fieldDTO.getRequired() ? 1 : 0);
-                field.setDefaultvalue(fieldDTO.getDefaultvalue());
-                field.setDsporder(fieldDTO.getDsporder());
+                WorkflowBillField field = toFieldEntity(fieldDTO, modeInfo.getBillid(), ++order);
                 workflowBillFieldMapper.insert(field);
             }
         }
@@ -243,6 +223,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
             dto.setRequired(f.getIsnull() != null && f.getIsnull() == 1);
             dto.setDefaultvalue(f.getDefaultvalue());
             dto.setDsporder(f.getDsporder());
+            dto.setBrowtype(f.getBrowtype());
             return dto;
         }).collect(Collectors.toList());
     }
@@ -271,7 +252,11 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         // 添加用户自定义字段
         if (fields != null) {
             for (WorkflowBillField field : fields) {
-                String colType = getColumnType(field);
+                String dbType = field.getFielddbtype();
+                if (dbType == null) {
+                    dbType = FieldTypeMeta.getDbType(field.getFieldhtmltype(), field.getFieldtype(), field.getBrowtype());
+                }
+                String colType = FieldTypeMeta.getSqlType(dbType, field.getFieldlen(), field.getDecimaldigit());
                 sql.append("`").append(field.getFielddbname()).append("` ").append(colType).append(" DEFAULT NULL,");
             }
         }
@@ -294,7 +279,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
     public synchronized Integer generateBillId() {
         // 从 workflow_bill 表中找到最小ID（负数），然后减1。
         // ⚠️ workflow_bill.id 是 bigint：既有迁移数据（雪花ID，正数）也可能存在
-        // 负数自建ID（ecology 机制）。必须用 Long 读取，否则雪花ID 会超出 Integer 范围
+        // 负数自建ID。必须用 Long 读取，否则雪花ID 会超出 Integer 范围
         // 触发 "Value 'xxx' is outside of valid range for type java.lang.Integer" 导致创建模块 500。
         Long minId = jdbcTemplate.queryForObject(
             "SELECT COALESCE(MIN(id), 0) FROM workflow_bill", Long.class
@@ -303,22 +288,24 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         return newId;
     }
 
-    /**
-     * 根据字段定义获取MySQL列类型
-     */
-    private String getColumnType(WorkflowBillField field) {
-        Integer htmlType = field.getFieldhtmltype();
-        if (htmlType == null) htmlType = 1;
-
-        return switch (htmlType) {
-            case 2, 11, 14 -> "TEXT";       // 多行文本、附件、HTML编辑器
-            case 3 ->                       // 数字
-                (field.getDecimaldigit() != null && field.getDecimaldigit() > 0)
-                    ? "DECIMAL(20," + field.getDecimaldigit() + ")"
-                    : "DECIMAL(20,2)";
-            default ->                      // 单行文本、日期、下拉框、复选框等
-                "VARCHAR(" + (field.getFieldlen() != null ? field.getFieldlen() : 100) + ")";
-        };
+    /** 将模块字段 DTO 统一转换为字段定义实体，保留 browType 并按权威口径推导数据库类型。 */
+    private WorkflowBillField toFieldEntity(FieldDefinitionDTO fieldDTO, Long billId, int order) {
+        WorkflowBillField field = new WorkflowBillField();
+        field.setBillid(billId);
+        field.setFieldname(fieldDTO.getFieldname());
+        field.setFielddbname("field" + String.format("%04d", order));
+        field.setFieldhtmltype(fieldDTO.getFieldhtmltype());
+        field.setFieldtype(fieldDTO.getFieldtype());
+        field.setBrowtype(fieldDTO.getBrowtype());
+        field.setFielddbtype(FieldTypeMeta.getDbType(
+            fieldDTO.getFieldhtmltype(), fieldDTO.getFieldtype(), fieldDTO.getBrowtype()));
+        field.setFieldlen(fieldDTO.getFieldlen());
+        field.setDecimaldigit(fieldDTO.getDecimaldigit());
+        field.setIsnull(Boolean.TRUE.equals(fieldDTO.getRequired()) ? 1 : 0);
+        field.setDefaultvalue(fieldDTO.getDefaultvalue());
+        field.setDsporder(fieldDTO.getDsporder());
+        field.setSelectitem(fieldDTO.getOptions() != null ? String.join(",", fieldDTO.getOptions()) : null);
+        return field;
     }
 
 }

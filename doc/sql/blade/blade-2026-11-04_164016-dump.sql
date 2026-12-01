@@ -11792,7 +11792,7 @@ CREATE TABLE `workflow_billfield` (
   `fieldname` varchar(200) DEFAULT NULL COMMENT '字段名',
   `fieldlabel` varchar(500) DEFAULT NULL COMMENT '字段标签（显示名称）',
   `fielddbname` varchar(60) DEFAULT NULL COMMENT '数据库列名',
-  `fieldhtmltype` int DEFAULT '1' COMMENT 'HTML表单元素类型(1文本 2多行 3数字 4日期 5下拉 7复选 8单选 10浏览 11附件 14HTML编辑)',
+  `fieldhtmltype` int DEFAULT '1' COMMENT 'HTML表单元素类型(1文本 2多行文本 3浏览按钮 4选择框 5附件 6复选框 7特殊字段 8布局组件 9正文)',
   `fieldtype` int DEFAULT '0' COMMENT '字段类型',
   `fieldlen` int DEFAULT '100' COMMENT '字段长度',
   `decimaldigit` int DEFAULT '0' COMMENT '小数点位数',

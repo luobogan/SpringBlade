@@ -14,6 +14,11 @@ import java.util.Map;
 public interface IFieldDefinitionService extends IService<FieldDefinition> {
 
     /**
+     * 字段定义创建/更新前的统一归一化与基础校验
+     */
+    void normalizeFieldDefinition(FieldDefinition field);
+
+    /**
      * 根据表单ID获取字段列表（过滤逻辑删除的字段）
      */
     List<FieldDefinition> getByFormId(String billId);

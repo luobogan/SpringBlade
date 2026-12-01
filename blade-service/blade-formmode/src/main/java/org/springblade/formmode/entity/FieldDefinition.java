@@ -14,12 +14,11 @@ import java.io.Serial;
 /**
  * 字段定义实体类
  * 对应数据库表：workflow_billfield
- * 对标泛微E9 workflowBillfield 表
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("workflow_billfield")
-@Schema(name = "字段定义", description = "字段定义实体（对标泛微E9 workflowBillfield）")
+@Schema(name = "字段定义", description = "字段定义实体（workflow_billfield）")
 public class FieldDefinition extends Model<FieldDefinition> {
 
     @Serial
@@ -46,13 +45,12 @@ public class FieldDefinition extends Model<FieldDefinition> {
     private String fieldDbName;
 
     @TableField("fieldhtmltype")
-    @Schema(name = "字段HTML类型（对齐前端 fieldTypes.ts 与 constant.FieldTypeMeta：" +
-        "1文本 2多行文本 3浏览按钮 4选择框 5附件上传 6复选框 7特殊字段 8布局组件 9正文 10位置[预留]）")
+    @Schema(name = "字段HTML类型（权威编码：1文本 2多行文本 3浏览按钮 4选择框 5附件 6复选框 7特殊 8布局 9正文）")
     private Integer fieldHtmlType;
 
     @TableField("fieldtype")
-    @Schema(name = "字段类型（文本、整数、浮点数等）")
-    private String fieldType;
+    @Schema(name = "字段类型（整数编码，可为数字串输入）")
+    private Integer fieldType;
 
     @TableField("fieldlen")
     @Schema(name = "字段长度")
@@ -88,7 +86,7 @@ public class FieldDefinition extends Model<FieldDefinition> {
 
     @TableField("browtype")
     @Schema(name = "浏览按钮类型")
-    private String browType;
+    private Integer browType;
 
     @TableField("browserurlid")
     @Schema(name = "浏览器URL ID")

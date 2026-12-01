@@ -13,6 +13,7 @@ import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springblade.workflow.constant.WorkflowConstant;
 import org.springblade.core.tool.utils.StringUtil;
+import org.springblade.formmode.constant.FieldTypeMeta;
 import org.springblade.formmode.dto.BatchDeleteDTO;
 import org.springblade.formmode.entity.FieldDefinition;
 import org.springblade.formmode.entity.WorkflowBill;
@@ -361,7 +362,7 @@ public class WorkflowBillController extends BladeController {
                     targetTableName = tableName;
                 }
 
-                String sqlType = mapDbTypeToSql(field.getFieldDbType(), field.getFieldLen());
+                String sqlType = FieldTypeMeta.getSqlType(field.getFieldDbType(), field.getFieldLen(), field.getDecimalDigit());
                 // 使用 fieldDbName 作为数据库列名，如果为空则使用 fieldName
                 String columnName = field.getFieldDbName();
                 if (columnName == null || columnName.isEmpty()) {
@@ -457,14 +458,20 @@ public class WorkflowBillController extends BladeController {
                 // 数据库字段名
                 field.setFieldDbName(getStringValue(fieldMap.get("fieldDbName")));
 
-                // HTML类型
-                field.setFieldHtmlType(getIntValue(fieldMap.get("fieldHtmlType")));
+                // HTML类型、字段类型、浏览按钮类型均支持数字串
+                Integer fieldHtmlType = FieldTypeMeta.toInteger(fieldMap.get("fieldHtmlType"));
+                Integer fieldType = FieldTypeMeta.toInteger(fieldMap.get("fieldType"));
+                Integer browType = FieldTypeMeta.toInteger(fieldMap.get("browType"));
+                field.setFieldHtmlType(fieldHtmlType);
+                field.setFieldType(fieldType);
+                field.setBrowType(browType);
 
-                // 字段类型
-                field.setFieldType(getStringValue(fieldMap.get("fieldType")));
-
-                // 数据库类型
-                field.setFieldDbType(getStringValue(fieldMap.get("fieldDbType")));
+                // 数据库类型只接受白名单名称；未提供时按权威类型口径推导
+                String fieldDbType = FieldTypeMeta.normalizeDbType(getStringValue(fieldMap.get("fieldDbType")));
+                if (fieldDbType == null) {
+                    fieldDbType = FieldTypeMeta.getDbType(fieldHtmlType, fieldType, browType);
+                }
+                field.setFieldDbType(fieldDbType);
 
                 // 字段长度
                 field.setFieldLen(getIntValue(fieldMap.get("fieldLength")));
@@ -550,9 +557,6 @@ public class WorkflowBillController extends BladeController {
     }
 
     /**
-     * 将字段数据库类型映射为SQL类型
-     */
-    /**
      * 删除明细表（包括数据库表和字段定义）
      * 只删除指定索引的明细表，不影响其他明细表的索引
      */
@@ -591,39 +595,4 @@ public class WorkflowBillController extends BladeController {
         }
     }
 
-    private String mapDbTypeToSql(String dbType, Integer length) {
-        if (dbType == null) {
-            return "VARCHAR(255)";
-        }
-        // 支持整数类型码（ecology 标准）和字符串类型名
-        String type = dbType.trim().toLowerCase();
-        Map<String, String> typeMap = new HashMap<>();
-        // 整数类型码
-        typeMap.put("1", "VARCHAR");
-        typeMap.put("2", "INT");
-        typeMap.put("3", "DECIMAL");
-        typeMap.put("4", "DATE");
-        typeMap.put("5", "DATETIME");
-        typeMap.put("6", "TEXT");
-        // 字符串类型名
-        typeMap.put("varchar", "VARCHAR");
-        typeMap.put("int", "INT");
-        typeMap.put("decimal", "DECIMAL");
-        typeMap.put("date", "DATE");
-        typeMap.put("datetime", "DATETIME");
-        typeMap.put("text", "TEXT");
-        typeMap.put("longtext", "LONGTEXT");
-
-        String sqlType = typeMap.getOrDefault(type, "VARCHAR");
-        if (sqlType.equals("VARCHAR")) {
-            if (length != null && length > 0) {
-                return sqlType + "(" + Math.min(length, 2000) + ")";
-            }
-            return sqlType + "(255)";
-        }
-        if (sqlType.equals("DECIMAL")) {
-            return "DECIMAL(18,2)";
-        }
-        return sqlType;
-    }
 }

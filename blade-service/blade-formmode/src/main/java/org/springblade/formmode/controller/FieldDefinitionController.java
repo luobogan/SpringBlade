@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springblade.workflow.constant.WorkflowConstant;
@@ -42,7 +43,7 @@ public class FieldDefinitionController {
     }
 
     /**
-     * 获取字段类型列表（HTML类型 + 详细类型，泛微E9标准）
+     * 获取字段类型列表（权威 HTML 类型 + 详细类型）
      */
     @GetMapping("/field-types")
     @Operation(summary = "获取字段类型列表", description = "获取字段HTML类型与详细类型组合")
@@ -76,11 +77,12 @@ public class FieldDefinitionController {
     @PostMapping
     @Operation(summary = "创建字段", description = "创建新的字段定义")
     public R<FieldDefinition> create(@RequestBody FieldDefinition fieldDefinition) {
-        boolean result = fieldDefinitionService.createFieldWithColumn(fieldDefinition);
-        if (result) {
-            return R.data(fieldDefinition, "字段创建成功");
-        } else {
-            return R.fail("字段创建失败");
+        try {
+            fieldDefinitionService.normalizeFieldDefinition(fieldDefinition);
+            boolean result = fieldDefinitionService.createFieldWithColumn(fieldDefinition);
+            return result ? R.data(fieldDefinition, "字段创建成功") : R.fail("字段创建失败");
+        } catch (ServiceException e) {
+            return R.fail(e.getMessage());
         }
     }
 
@@ -93,11 +95,12 @@ public class FieldDefinitionController {
             @Parameter(description = "字段ID") @PathVariable Long id,
             @RequestBody FieldDefinition fieldDefinition) {
         fieldDefinition.setId(id);
-        boolean result = fieldDefinitionService.updateFieldWithColumn(fieldDefinition);
-        if (result) {
-            return R.data(fieldDefinition, "字段更新成功");
-        } else {
-            return R.fail("字段更新失败");
+        try {
+            fieldDefinitionService.normalizeFieldDefinition(fieldDefinition);
+            boolean result = fieldDefinitionService.updateFieldWithColumn(fieldDefinition);
+            return result ? R.data(fieldDefinition, "字段更新成功") : R.fail("字段更新失败");
+        } catch (ServiceException e) {
+            return R.fail(e.getMessage());
         }
     }
 

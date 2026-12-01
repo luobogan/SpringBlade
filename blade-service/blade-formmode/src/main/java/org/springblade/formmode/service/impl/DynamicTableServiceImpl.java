@@ -3,6 +3,7 @@ package org.springblade.formmode.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.formmode.constant.FieldTypeMeta;
 import org.springblade.formmode.entity.FieldDefinition;
 import org.springblade.formmode.service.IDynamicTableService;
 import org.springblade.formmode.service.IFieldDefinitionService;
@@ -363,7 +364,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             }
             addedColumns.add(columnName);
 
-            String sqlType = getSqlType(field);
+            String sqlType = FieldTypeMeta.getSqlType(field.getFieldDbType(), field.getFieldLen(), field.getDecimalDigit());
             sql.append("`").append(columnName).append("` ").append(sqlType).append(" DEFAULT NULL COMMENT '").append(field.getFieldName()).append("',");
             log.info("添加字段到表: {}.{} ({})", tableName, columnName, sqlType);
         }
@@ -564,54 +565,6 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             }
         } catch (Exception e) {
             log.error("[deleteFieldDefinitionsByBillId] 删除表单 {} 的字段定义失败", billId, e);
-        }
-    }
-
-    /**
-     * 将字段定义转换为 SQL 类型
-     */
-    private String getSqlType(FieldDefinition field) {
-        String fieldDbType = field.getFieldDbType();
-        Integer fieldLen = field.getFieldLen();
-        Integer decimalDigit = field.getDecimalDigit();
-
-        if (fieldDbType == null) {
-            return "VARCHAR(255)";
-        }
-
-        // 根据 fieldDbType 返回对应的 SQL 类型
-        switch (fieldDbType.toLowerCase()) {
-            case "int":
-            case "integer":
-                return "INT";
-            case "bigint":
-                return "BIGINT";
-            case "varchar":
-                if (fieldLen != null && fieldLen > 0) {
-                    return "VARCHAR(" + fieldLen + ")";
-                }
-                return "VARCHAR(255)";
-            case "text":
-                return "TEXT";
-            case "decimal": {
-                // fieldLen 对 decimal 表示精度(M)，但前端常把 varchar 的默认长度 255 误传进来；
-                // MySQL DECIMAL 精度(M)上限为 65，非法/超限按 18 处理，scale(D) 不得超过 M，
-                // 否则会生成 DECIMAL(255,0) 这类非法 SQL，导致 CREATE TABLE 报 BadSqlGrammar
-                int precision = (fieldLen != null && fieldLen > 0 && fieldLen <= 65) ? fieldLen : 18;
-                int scale = (decimalDigit != null && decimalDigit >= 0) ? decimalDigit : 2;
-                if (scale > precision) {
-                    scale = precision;
-                }
-                return "DECIMAL(" + precision + "," + scale + ")";
-            }
-            case "date":
-                return "DATE";
-            case "datetime":
-                return "DATETIME";
-            case "timestamp":
-                return "TIMESTAMP";
-            default:
-                return "VARCHAR(255)";
         }
     }
 

@@ -7,6 +7,7 @@
 --              说明：dev 环境下各服务共用 blade 库，workflow_billfield 就在其中
 --              （它未出现在 doc/sql/blade/blade.sql 种子脚本里，但库中实际存在 508 行）。
 -- 执行记录  : 2026-10-21 于 dev 库执行成功 —— 备份 508 行、订正 13 行、校验剩余 0 行。
+-- 执行约束  : 当前工程未启用 Flyway 自动执行，需按本文件说明人工执行并核对执行前后诊断结果。
 -- 影响表    : workflow_billfield
 -- 变更类型  : DML（幂等，可重复执行）
 -- 是否幂等  : 是 —— 订正后原条件不再命中，第二次执行影响 0 行
@@ -18,13 +19,14 @@
 --   字段类型编码曾存在两套解释。唯一权威为前端
 --   src/components/FormMode/fieldTypes.ts（自称「字段类型编码的唯一权威」，
 --   且与后端 EcologyFormImportServiceImpl 的 HTML_* 常量一致）：
---       1文本字段 2多行文本 3浏览按钮 4选择框 5附件上传 6复选框 7特殊字段 8布局组件
+--       1文本 2多行文本 3浏览按钮 4选择框 5附件 6复选框 7特殊字段 8布局组件 9正文
 --   「字段管理」页历史版本用了另一套错位编码（2=浏览按钮、3=选择框、4=附件上传…），
 --   导致经该页面创建的字段把「浏览按钮」错存为 fieldhtmltype=2。
 --   该页面现已改为走权威编码（getFieldHtmlTypeOptions / getFieldTypeOptions），
 --   本脚本订正历史脏数据。
 --
 -- 为什么只订正 (fieldhtmltype=2, fieldtype=2) 这一个组合
+--   本脚本只订正该组合的 fieldhtmltype，不改写 fieldtype、browtype 或任何其他历史数据。
 --   1. 权威编码下 htmlType=2（多行文本）的 fieldtype 只有 1，
 --      故 (2,2) 必然非法 → 一定是脏数据；
 --   2. 导入器 EcologyFormImportServiceImpl.mapType() 对 FIELDHTMLTYPE=2 恒返回 1，
