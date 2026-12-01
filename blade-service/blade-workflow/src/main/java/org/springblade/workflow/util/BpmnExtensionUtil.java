@@ -400,6 +400,10 @@ public final class BpmnExtensionUtil {
 		ext.sortOrder = attr(link, "sortOrder");
 		ext.viaGateway = attr(link, "viaGateway");
 		ext.viaGatewayKey = attr(link, "viaGatewayKey");
+		ext.linkName = attr(link, "linkName");
+		ext.numberRule = attr(link, "numberRule");
+		ext.tip = attr(link, "tip");
+		ext.exportCondition = attr(link, "exportCondition");
 		ExtensionElement extra = firstChild(link, "extraOperations");
 		if (extra != null) {
 			ext.extraOperations = extra.getElementText();
@@ -415,6 +419,10 @@ public final class BpmnExtensionUtil {
 		setAttr(link, "sortOrder", ext.sortOrder);
 		setAttr(link, "viaGateway", ext.viaGateway);
 		setAttr(link, "viaGatewayKey", ext.viaGatewayKey);
+		setAttr(link, "linkName", ext.linkName);
+		setAttr(link, "numberRule", ext.numberRule);
+		setAttr(link, "tip", ext.tip);
+		setAttr(link, "exportCondition", ext.exportCondition);
 		if (ext.extraOperations != null && !ext.extraOperations.isEmpty()) {
 			ExtensionElement e = newElement("extraOperations");
 			e.setElementText(ext.extraOperations);
@@ -535,6 +543,7 @@ public final class BpmnExtensionUtil {
 
 	public static class WfLinkExt {
 		public String isReject, isMustPass, conditionCn, sortOrder, viaGateway, viaGatewayKey, extraOperations;
+		public String linkName, numberRule, tip, exportCondition;
 	}
 
 	// ---------------------------------------------------------- wf:foldedLink 读/写
@@ -559,6 +568,10 @@ public final class BpmnExtensionUtil {
 			f.isMustPass = attr(e, "isMustPass");
 			f.conditionCn = attr(e, "conditionCn");
 			f.sortOrder = attr(e, "sortOrder");
+			f.linkName = attr(e, "linkName");
+			f.numberRule = attr(e, "numberRule");
+			f.tip = attr(e, "tip");
+			f.exportCondition = attr(e, "exportCondition");
 			ExtensionElement extra = firstChild(e, "extraOperations");
 			if (extra != null) {
 				f.extraOperations = extra.getElementText();
@@ -591,6 +604,10 @@ public final class BpmnExtensionUtil {
 			setAttr(e, "isMustPass", f.isMustPass);
 			setAttr(e, "conditionCn", f.conditionCn);
 			setAttr(e, "sortOrder", f.sortOrder);
+			setAttr(e, "linkName", f.linkName);
+			setAttr(e, "numberRule", f.numberRule);
+			setAttr(e, "tip", f.tip);
+			setAttr(e, "exportCondition", f.exportCondition);
 			if (f.extraOperations != null && !f.extraOperations.isEmpty()) {
 				ExtensionElement x = newElement("extraOperations");
 				x.setElementText(f.extraOperations);
@@ -603,6 +620,7 @@ public final class BpmnExtensionUtil {
 	public static class WfFoldedLinkExt {
 		public String from, to, viaGatewayKey;
 		public String isReject, isMustPass, conditionCn, sortOrder, extraOperations;
+		public String linkName, numberRule, tip, exportCondition;
 	}
 
 	public static class WfProcessMetaExt {

@@ -54,13 +54,17 @@ public class WfProcessNoticeListener implements FlowableEventListener {
 	private final WfInstanceMapper instanceMapper;
 	private final WfProcessDefinitionMapper definitionMapper;
 	private final INoticeClient noticeClient;
+	/** 流程级设置统一入口：提醒开关/方式/范围由定义配置决定 */
+	private final org.springblade.workflow.setting.WfProcessFeatureGate featureGate;
 
 	public WfProcessNoticeListener(WfInstanceMapper instanceMapper,
 								   WfProcessDefinitionMapper definitionMapper,
-								   INoticeClient noticeClient) {
+								   INoticeClient noticeClient,
+								   org.springblade.workflow.setting.WfProcessFeatureGate featureGate) {
 		this.instanceMapper = instanceMapper;
 		this.definitionMapper = definitionMapper;
 		this.noticeClient = noticeClient;
+		this.featureGate = featureGate;
 	}
 
 	@Override
@@ -107,6 +111,17 @@ public class WfProcessNoticeListener implements FlowableEventListener {
 					entityEvent.getProcessInstanceId());
 				return;
 			}
+			// 流程级提醒开关：未配置视为开启（保持既有行为），显式关闭后不再发送
+			if (!featureGate.notifyEnabled(instance.getDefId())) {
+				log.debug("[WfNotice] 流程{}关闭流程提醒，跳过待办通知", instance.getDefId());
+				return;
+			}
+			// 归档节点不提醒（E9 stopInChart）
+			if (Boolean.TRUE.equals(featureGate.remind(instance.getDefId()).getStopInChart())
+				&& task.getTaskDefinitionKey() != null
+				&& task.getTaskDefinitionKey().toLowerCase().contains("archiv")) {
+				return;
+			}
 			NoticeSendDTO dto = new NoticeSendDTO();
 			dto.setTenantId(instance.getTenantId());
 			dto.setUserIds(Collections.singletonList(userId));
@@ -141,6 +156,10 @@ public class WfProcessNoticeListener implements FlowableEventListener {
 			// 测试流程不外溢：is_test=1 实例不向发起人发送真实通知（设计文档 P0-4）
 			if (Integer.valueOf(1).equals(instance.getIsTest())) {
 				log.debug("[WfNotice] 测试实例({})不发送真实通知，跳过办结通知", procInstId);
+				return;
+			}
+			if (!featureGate.notifyEnabled(instance.getDefId())) {
+				log.debug("[WfNotice] 流程{}关闭流程提醒，跳过办结通知", instance.getDefId());
 				return;
 			}
 			NoticeSendDTO dto = new NoticeSendDTO();

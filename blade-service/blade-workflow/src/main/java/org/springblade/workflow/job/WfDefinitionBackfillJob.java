@@ -264,6 +264,10 @@ public class WfDefinitionBackfillJob {
 				f.conditionCn = link.getConditionCn();
 				f.sortOrder = str(link.getSortOrder());
 				f.extraOperations = link.getExtraOperations();
+				f.linkName = link.getLinkName();
+				f.numberRule = link.getNumberRule();
+				f.tip = link.getTip();
+				f.exportCondition = link.getExportCondition();
 				folded.add(f);
 				continue;
 			}
@@ -275,6 +279,10 @@ public class WfDefinitionBackfillJob {
 			lext.viaGateway = str(link.getViaGateway());
 			lext.viaGatewayKey = link.getViaGatewayKey();
 			lext.extraOperations = link.getExtraOperations();
+			lext.linkName = link.getLinkName();
+			lext.numberRule = link.getNumberRule();
+			lext.tip = link.getTip();
+			lext.exportCondition = link.getExportCondition();
 			BpmnExtensionUtil.writeLink(flow, lext);
 		}
 		BpmnExtensionUtil.writeFoldedLinks(process, folded);

@@ -59,6 +59,9 @@ public interface IWfTaskService {
      */
     boolean approve(Long taskId, ApproveDTO dto);
 
+    /** 批量同意：返回 total/succeeded/failed/failures，逐条复用 approve 语义。 */
+    java.util.Map<String, Object> batchApprove(java.util.List<Long> taskIds, ApproveDTO dto);
+
     /**
      * 系统自动通过（无用户上下文，供「超时自动通过」定时任务调用）。
      * <p>跳过「操作菜单」校验（否则未开放 submit 的节点无法自动通过），其余逻辑与 {@link #approve} 一致。</p>

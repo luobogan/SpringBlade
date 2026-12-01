@@ -53,4 +53,16 @@ public class WfNodeLink extends TenantEntity {
     @Schema(description = "出口级附加操作脚本（多行，前缀分派；离开本出口时执行，对齐 E9 连线上的附加操作）")
     private String extraOperations;
 
+    @Schema(description = "出口名称（E9 MoreMenu）")
+    private String linkName;
+
+    @Schema(description = "出口生成编号规则（E9 MoreMenu）")
+    private String numberRule;
+
+    @Schema(description = "出口提示信息（E9 MoreMenu）")
+    private String tip;
+
+    @Schema(description = "导出条件设置（E9 MoreMenu）")
+    private String exportCondition;
+
 }

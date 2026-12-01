@@ -12,6 +12,7 @@ import org.springblade.workflow.constant.WorkflowConstant;
 import org.springblade.workflow.dto.AddSignDTO;
 import org.springblade.workflow.dto.WfTaskListFilter;
 import org.springblade.workflow.dto.ApproveDTO;
+import org.springblade.workflow.dto.BatchApproveDTO;
 import org.springblade.workflow.dto.CirculateDTO;
 import org.springblade.workflow.dto.ForwardDTO;
 import org.springblade.workflow.dto.RejectDTO;
@@ -32,6 +33,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 流程任务控制器
@@ -157,6 +159,16 @@ public class WfTaskController {
         try {
             // 把 service 层的非阻断配置提示（如出口条件字段未随提交下发）拼进 msg，前端据此提示用户
             return R.data(taskService.approve(id, dto), WfNoticeContext.join("审批完成"));
+        } finally {
+            WfNoticeContext.clear();
+        }
+    }
+
+    @PostMapping("/batch-approve")
+    @Operation(summary = "批量同意", description = "流程级开启批量提交后可一次审批多条待办；逐条复用单条审批语义，返回成功/失败明细")
+    public R<Map<String, Object>> batchApprove(@RequestBody BatchApproveDTO dto) {
+        try {
+            return R.data(taskService.batchApprove(dto.getTaskIds(), dto.getApprove()), "批量审批完成");
         } finally {
             WfNoticeContext.clear();
         }

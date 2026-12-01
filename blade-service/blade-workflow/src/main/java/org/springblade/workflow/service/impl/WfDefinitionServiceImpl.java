@@ -154,6 +154,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     private boolean multiInstanceEnabled;
     /** 跨服务清理节点布局（form_layout）用 */
     private final IFormmodeClient formmodeClient;
+
+    /** 流程删除时的附件级联清理（provider SPI，默认 no-op） */
+    private final org.springblade.workflow.provider.WfAttachmentCleanupProvider attachmentCleanupProvider;
     /** 流程实例（删除前保护校验：参考 Weaver「有实例禁止删」） */
     private final WfInstanceMapper instanceMapper;
 
@@ -1993,7 +1996,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         } catch (Exception e) {
             log.warn("[blade-workflow] 清理流程布局失败（定义已移除）. defId={}", id, e);
         }
-        // ⑥ 删除定义本身（逻辑删除或物理删除取决于实体 @TableLogic 配置；均会从列表消失）
+        // ⑥ 附件级联清理（best-effort，provider 未实现时 no-op）
+        cleanupAttachments(id, def, nodes);
+        // ⑦ 删除定义本身（逻辑删除或物理删除取决于实体 @TableLogic 配置；均会从列表消失）
         defMapper.deleteById(id);
         return true;
     }
@@ -2051,9 +2056,20 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         } catch (Exception e) {
             log.warn("[blade-workflow] 清理流程布局失败（定义已移除）. defId={}", id, e);
         }
+        cleanupAttachments(id, def, nodes);
         // ⑥ 物理删除定义本身（绕过 @TableLogic，彻底移除行，解除唯一键占用）
         defMapper.physicalDeleteById(id);
         return true;
+    }
+
+    private void cleanupAttachments(Long defId, WfProcessDefinition def, List<WfProcessNode> nodes) {
+        try {
+            List<String> nodeKeys = nodes == null ? List.of()
+                : nodes.stream().map(WfProcessNode::getNodeKey).filter(java.util.Objects::nonNull).toList();
+            attachmentCleanupProvider.cleanupDefinitionAttachments(defId, def == null ? null : def.getFormId(), nodeKeys);
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 附件级联清理失败（忽略）. defId={}", defId, e);
+        }
     }
 
     @Override

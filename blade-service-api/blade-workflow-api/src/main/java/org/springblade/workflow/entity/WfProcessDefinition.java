@@ -161,6 +161,36 @@ public class WfProcessDefinition extends TenantEntity {
     private String recallManage;
 
     /**
+     * 流程功能设置（JSON 串，对齐 ecology baseSet/functionSet）。
+     *
+     * <p>包含标题策略、水印、手机/客户门户、批量提交、共享/转发权限、表单日志、
+     * 文档赋权、Excel/内容导入、自动处理、相关交流、邮件审批等流程级开关。
+     * 解析与默认值由 {@code WfProcessSettingResolver} 统一负责。</p>
+     */
+    @Schema(description = "流程功能设置JSON：标题/水印/批量提交/自动处理/导入/交流/邮件审批等")
+    private String functionSettings;
+
+    /** 流程提醒设置（JSON 串，对齐 ecology baseSet/remindSet）。 */
+    @Schema(description = "流程提醒设置JSON：提醒方式/范围/提交确认/错误提醒人等")
+    private String remindSettings;
+
+    /** 流程附件设置（JSON 串，对齐 ecology baseSet/annexSet）。 */
+    @Schema(description = "流程附件设置JSON：上传/删除/批量下载策略")
+    private String annexSettings;
+
+    /** 流程签字意见设置（JSON 串，对齐 ecology baseSet/signOption）。 */
+    @Schema(description = "流程签字意见设置JSON：显示顺序/来源/关联/附件/插入位置")
+    private String opinionSettings;
+
+    /** 流程自定义页面设置（JSON 串，对齐 ecology baseSet/customPage）。 */
+    @Schema(description = "流程自定义页面设置JSON：地址/启用/资源类型")
+    private String customPageSettings;
+
+    /** 流程高级设置（JSON 串，对齐 ecology advanceSet 及其页签）。 */
+    @Schema(description = "流程高级设置JSON：编号/督办/联动/报表/签批/功能管理等")
+    private String advancedSettings;
+
+    /**
      * 主键以字符串形式序列化。
      *
      * <p>主键为 ASSIGN_ID 雪花 ID（19 位），若以 JSON 数字返回，前端 JS 解析会丢失精度，

@@ -138,6 +138,12 @@ public class WfTaskServiceImpl implements IWfTaskService {
     /** 批次 2：定位加签后新生成的引擎任务（按实例 + 节点 + 办理人） */
     private final org.flowable.engine.TaskService flowableTaskService;
     private final WfInstanceMapper instanceMapper;
+
+    /** 流程级功能设置：批量提交/自动处理等 */
+    private final org.springblade.workflow.setting.WfProcessFeatureGate featureGate;
+
+    /** 流程级外部能力：邮件审批 / SAP / 文档赋权 */
+    private final org.springblade.workflow.provider.WfExternalFeatureExecutor externalFeatureExecutor;
     /** 二期 T9：审批完成后把该待办的流程通知回写「已处理」（失败仅记日志，不影响审批事务） */
     private final INoticeClient noticeClient;
     private final WfProcessNodeMapper nodeMapper;
@@ -268,6 +274,50 @@ public class WfTaskServiceImpl implements IWfTaskService {
     @Transactional(rollbackFor = Exception.class)
     public boolean approve(Long taskId, ApproveDTO dto) {
         return doApprove(taskId, dto, SecureUtil.getUserId(), false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> batchApprove(List<Long> taskIds, ApproveDTO dto) {
+        if (taskIds == null || taskIds.isEmpty()) {
+            throw new ServiceException("请选择要批量审批的任务");
+        }
+        List<String> failures = new ArrayList<>();
+        int succeeded = 0;
+        for (Long taskId : taskIds) {
+            try {
+                WfTask task = taskMapper.selectById(taskId);
+                if (task == null) {
+                    failures.add(taskId + ":任务不存在");
+                    continue;
+                }
+                WfInstance inst = instanceMapper.selectById(task.getInstId());
+                if (inst == null) {
+                    failures.add(taskId + ":流程实例不存在");
+                    continue;
+                }
+                var f = featureGate.function(inst.getDefId());
+                if (!Boolean.TRUE.equals(f.getMultiSubmit())) {
+                    throw new ServiceException("流程未开启批量提交");
+                }
+                // submitType=1 且配置节点清单时，只允许在清单内节点批量提交
+                if (Integer.valueOf(1).equals(f.getSubmitType())
+                    && f.getSubmitNodes() != null && !f.getSubmitNodes().isEmpty()
+                    && !f.getSubmitNodes().contains(task.getNodeKey())) {
+                    throw new ServiceException("当前节点不在批量提交节点范围内");
+                }
+                approve(taskId, dto);
+                succeeded++;
+            } catch (Exception e) {
+                failures.add(taskId + ":" + e.getMessage());
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("total", taskIds.size());
+        result.put("succeeded", succeeded);
+        result.put("failed", failures.size());
+        result.put("failures", failures);
+        return result;
     }
 
     @Override
@@ -551,13 +601,67 @@ public class WfTaskServiceImpl implements IWfTaskService {
         if (!testInst) {
             nodeActionExecutor.execute(inst, node, NodeActionExecutor.PHASE_POST, operator);
             nodeActionExecutor.triggerSubflow(inst, node, NodeActionExecutor.TRIGGER_AFTER_SUBMIT, operator);
+            // 流程级外部能力：邮件审批 / SAP / 文档赋权（provider 缺失时仅告警，不阻断流程）
+            externalFeatureExecutor.executeAfterSubmit(inst, node, testInst);
         }
 
         // 二期 T9（对齐 ecology updateBizState）：待办已办理 → 把 TASK_CREATED 时发的
         // 流程通知（bizRefType=WF_TASK, bizRefId=引擎任务ID）回写为「已处理」，
         // 通知列表不再是永久"待办"。失败仅记日志（尽力而为语义，可补偿），不影响审批事务。
         markNoticeHandled(inst, task);
+        // 流程级自动处理：自动节点 / 无提交菜单的只读节点按配置自动流转
+        autoAdvanceReadOnlyTasks(inst, testInst);
         return true;
+    }
+
+    /**
+     * 流程级自动处理（对齐 ecology functionSet 的 isAutoApprove / isAutoCommit）。
+     *
+     * <p>只处理本次提交后新产生的待办：自动节点(nodeType=6)始终按 isAutoApprove 处理；
+     * 普通节点若未开放 submit 菜单且开启 isAutoCommit，也自动提交。最多连跑 20 步防止配置闭环。</p>
+     */
+    private void autoAdvanceReadOnlyTasks(WfInstance inst, boolean testInst) {
+        if (testInst || inst == null || inst.getId() == null) {
+            return;
+        }
+        var f = featureGate.function(inst.getDefId());
+        boolean autoNodeEnabled = Boolean.TRUE.equals(f.getIsAutoApprove());
+        boolean readOnlyEnabled = Boolean.TRUE.equals(f.getIsAutoCommit());
+        if (!autoNodeEnabled && !readOnlyEnabled) {
+            return;
+        }
+        for (int i = 0; i < 20; i++) {
+            List<WfTask> todos = taskMapper.selectList(Wrappers.<WfTask>lambdaQuery()
+                .eq(WfTask::getInstId, inst.getId())
+                .eq(WfTask::getStatus, WfTask.STATUS_TODO)
+                .orderByAsc(WfTask::getId));
+            if (todos == null || todos.isEmpty()) {
+                return;
+            }
+            WfTask candidate = null;
+            for (WfTask t : todos) {
+                WfProcessNode n = loadNode(inst.getDefId(), t.getNodeKey());
+                boolean autoNode = n != null && n.getNodeType() != null && n.getNodeType() == 6;
+                boolean readOnly = readOnlyEnabled && n != null && !WfNodeSettingsUtil.allowOperate(n, MENU_SUBMIT);
+                if ((autoNodeEnabled && autoNode) || readOnly) {
+                    candidate = t;
+                    break;
+                }
+            }
+            if (candidate == null) {
+                return;
+            }
+            String opinion = Boolean.TRUE.equals(f.getIsAutoRemark())
+                ? "自动处理：" + (candidate.getNodeKey() == null ? "系统自动提交" : candidate.getNodeKey())
+                : AUTO_OPINION;
+            try {
+                autoApprove(candidate.getId(), opinion, AUTO_OPERATOR);
+            } catch (Exception e) {
+                log.warn("[blade-workflow] 流程级自动处理失败，已停止后续自动流转. taskId={}, {}",
+                    candidate.getId(), e.getMessage());
+                return;
+            }
+        }
     }
 
     /**

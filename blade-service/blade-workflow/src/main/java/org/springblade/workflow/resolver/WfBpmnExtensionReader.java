@@ -341,6 +341,10 @@ public class WfBpmnExtensionReader {
                 l.setViaGateway(toInt(ext.viaGateway));
                 l.setViaGatewayKey(ext.viaGatewayKey);
                 l.setExtraOperations(ext.extraOperations);
+                l.setLinkName(ext.linkName);
+                l.setNumberRule(ext.numberRule);
+                l.setTip(ext.tip);
+                l.setExportCondition(ext.exportCondition);
             }
             result.add(l);
         }
@@ -357,6 +361,10 @@ public class WfBpmnExtensionReader {
             l.setConditionCn(f.conditionCn);
             l.setSortOrder(toInt(f.sortOrder));
             l.setExtraOperations(f.extraOperations);
+            l.setLinkName(f.linkName);
+            l.setNumberRule(f.numberRule);
+            l.setTip(f.tip);
+            l.setExportCondition(f.exportCondition);
             result.add(l);
         }
         result.sort(Comparator.comparingInt(l -> l.getSortOrder() == null ? Integer.MAX_VALUE : l.getSortOrder()));

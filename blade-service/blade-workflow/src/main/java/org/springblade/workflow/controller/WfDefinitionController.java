@@ -22,6 +22,8 @@ import org.springblade.workflow.mapper.WfProcessDefinitionMapper;
 import org.springblade.workflow.service.IWfDefinitionPermNormalizeService;
 import org.springblade.workflow.service.IWfDefinitionService;
 import org.springblade.workflow.service.IWfDefinitionRedeployService;
+import org.springblade.workflow.service.IWfProcessSettingService;
+import org.springblade.workflow.setting.WfProcessSettingGroup;
 import org.springblade.workflow.utils.WfNoticeContext;
 import org.springblade.workflow.vo.BrowserOptionVO;
 import org.springblade.workflow.vo.DefinitionKeyTenantVO;
@@ -77,6 +79,8 @@ public class WfDefinitionController {
     private final IWfDefinitionRedeployService redeployService;
     /** 创建节点字段权限归一（去 wf_表 回填把历史只读搬进 BPMN 后的数据修复） */
     private final IWfDefinitionPermNormalizeService permNormalizeService;
+    /** 流程级设置（function/remind/annex/opinion/customPage/advanced） */
+    private final IWfProcessSettingService processSettingService;
     /** 「以 Flowable 为唯一事实源」改造：defId → (procKey,tenantId) 回填查询 */
     private final WfProcessDefinitionMapper defMapper;
 
@@ -367,6 +371,31 @@ public class WfDefinitionController {
         @Parameter(description = "场景：add=新建 edit=编辑") @RequestParam(value = "method", defaultValue = "add") String method,
         @Parameter(description = "编辑时的定义ID") @RequestParam(value = "id", required = false) Long id) {
         return R.data(definitionService.getFormCondition(method, id));
+    }
+
+    @GetMapping("/{id}/settings/{group}")
+    @Operation(summary = "读取流程级设置", description = "group=function/remind/annex/opinion/customPage/advanced；原始JSON键值回显，未知键保留")
+    public R<Map<String, Object>> getProcessSettings(
+        @PathVariable("id") Long id,
+        @PathVariable("group") String groupKey) {
+        WfProcessSettingGroup group = WfProcessSettingGroup.of(groupKey);
+        if (group == null) {
+            return R.fail("未知的流程设置分组");
+        }
+        return R.data(processSettingService.getGroup(id, group));
+    }
+
+    @PutMapping("/{id}/settings/{group}")
+    @Operation(summary = "保存流程级设置", description = "只更新该分组对应列，不影响节点/出口/其它设置组")
+    public R<Boolean> saveProcessSettings(
+        @PathVariable("id") Long id,
+        @PathVariable("group") String groupKey,
+        @RequestBody Map<String, Object> values) {
+        WfProcessSettingGroup group = WfProcessSettingGroup.of(groupKey);
+        if (group == null) {
+            return R.fail("未知的流程设置分组");
+        }
+        return R.data(processSettingService.saveGroup(id, group, values), "保存成功");
     }
 
     @GetMapping("/browser/{type}")

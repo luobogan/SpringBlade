@@ -84,6 +84,8 @@ import org.springblade.workflow.service.helper.WfApprovalLogActReader;
 import org.springblade.workflow.service.helper.ActInstanceConverter;
 import org.springblade.workflow.service.helper.WfTaskActReader;
 import org.springblade.workflow.service.policy.WfArchiveRecallPolicy;
+import org.springblade.workflow.setting.WfProcessFeatureGate;
+import org.springblade.workflow.setting.WfProcessSettings;
 import org.springblade.workflow.utils.WfAuthUtil;
 import org.springblade.workflow.utils.WfNodeSettingsUtil;
 import org.springblade.workflow.config.WfRetirementProperties;
@@ -235,6 +237,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     @Lazy
     @Autowired
     private IWfTimeoutService timeoutService;
+
+    /** 流程级功能设置：标题策略、批量提交、自动处理等统一读取入口 */
+    private final WfProcessFeatureGate featureGate;
 
     /** Flowable 历史服务：强制删除实例时清 ACT_HI_*（运行态由 processService 清） */
     @Autowired
@@ -573,7 +578,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             inst.setDefId(def.getId());
             inst.setFormId(formId);
             inst.setDataId(dataId);
-            inst.setTitle(resolveTitle(dto.getTitle(), def.getName(), def.getId(), firstNodeKey, starter));
+            inst.setTitle(resolveTitle(dto.getTitle(), def.getName(), def.getId(), firstNodeKey, starter, dto.getFieldValues()));
             inst.setBizKey(bizKey);
             inst.setStarter(starter);
             inst.setParentId(dto.getParentId());
@@ -3829,16 +3834,52 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * <p>支持占位符：{@code {流程名称}} / {@code {创建人}} / {@code {发起人}} / {@code {日期}}。
      * ⚠️ 本模块无用户中心 Feign，{@code {创建人}} 只能落到用户ID（待接入用户中心后可换成姓名）。</p>
      */
-    private String resolveTitle(String given, String defName, Long defId, String firstNodeKey, Long starter) {
+    private String resolveTitle(String given, String defName, Long defId, String firstNodeKey,
+                                Long starter, Map<String, Object> fieldValues) {
         if (given != null && !given.isEmpty()) {
             return given;
         }
-        WfProcessNode node = (defId == null || firstNodeKey == null) ? null
-        	: loadNodeReadOnly(defId, firstNodeKey);
-        String tpl = WfNodeSettingsUtil.titleTemplate(node);
+        WfProcessSettings.FunctionSettings f = featureGate.function(defId);
+        // 流程级「使用默认标题」优先于节点模板
+        if (Boolean.TRUE.equals(f.getDefaultName())) {
+            return defName;
+        }
+        // 流程级标题设置：1=标题字段，2=自定义模板
+        Integer titleSet = f.getTitleSet();
+        if (titleSet != null && titleSet == 1 && f.getTitleField() != null && !f.getTitleField().isBlank()) {
+            String title = joinTitleFields(f.getTitleField(), fieldValues);
+            if (!title.isBlank()) {
+                return title;
+            }
+        }
+        String tpl = titleSet != null && titleSet == 2 ? f.getTitlecustemp() : null;
+        if (tpl == null || tpl.isBlank()) {
+            WfProcessNode node = (defId == null || firstNodeKey == null) ? null
+                : loadNodeReadOnly(defId, firstNodeKey);
+            tpl = WfNodeSettingsUtil.titleTemplate(node);
+        }
         if (tpl == null || tpl.isBlank()) {
             return defName;
         }
+        return formatTitleTemplate(tpl, defName, starter);
+    }
+
+    private String joinTitleFields(String fieldKeys, Map<String, Object> fieldValues) {
+        List<String> parts = new ArrayList<>();
+        for (String key : fieldKeys.split("[,，]")) {
+            String k = key.trim();
+            if (k.isEmpty() || fieldValues == null || !fieldValues.containsKey(k)) {
+                continue;
+            }
+            Object v = fieldValues.get(k);
+            if (v != null && !String.valueOf(v).isBlank()) {
+                parts.add(String.valueOf(v).trim());
+            }
+        }
+        return String.join("、", parts);
+    }
+
+    private String formatTitleTemplate(String tpl, String defName, Long starter) {
         String starterText = starter == null ? "" : String.valueOf(starter);
         String title = tpl
             .replace("{流程名称}", defName == null ? "" : defName)
