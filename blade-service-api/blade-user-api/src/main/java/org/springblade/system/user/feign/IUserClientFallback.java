@@ -18,6 +18,7 @@ package org.springblade.system.user.feign;
 import org.springblade.core.tool.api.R;
 import org.springblade.system.user.entity.UserInfo;
 import org.springblade.system.user.entity.UserOauth;
+import org.springblade.system.user.vo.UserVO;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -34,6 +35,11 @@ public class IUserClientFallback implements IUserClient {
 	@Override
 	public R<UserInfo> userInfo(Long userId) {
 		return R.fail("未获取到账号信息");
+	}
+
+	@Override
+	public R<List<UserVO>> names(String ids) {
+		return R.fail("未获取到人员信息");
 	}
 
 	@Override

@@ -1,5 +1,6 @@
 package org.springblade.workflow.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -28,12 +29,24 @@ import java.util.List;
 @Schema(description = "节点操作者情况（已操作/已查看/未操作）")
 public class WfNodeOperatorVO {
 
-    @Schema(description = "已操作人员ID（按发生时间升序、去重）")
+    @JsonIgnore
+    @Schema(description = "已操作人员ID（仅内部解析姓名用，不下发）")
     private List<Long> handled = new ArrayList<>();
 
-    @Schema(description = "已查看未操作人员ID（待办已打开过）")
+    @JsonIgnore
+    @Schema(description = "已查看未操作人员ID（仅内部解析姓名用，不下发）")
     private List<Long> viewed = new ArrayList<>();
 
-    @Schema(description = "未操作人员ID（待办尚未打开）")
+    @JsonIgnore
+    @Schema(description = "未操作人员ID（仅内部解析姓名用，不下发）")
     private List<Long> todo = new ArrayList<>();
+
+    @Schema(description = "已操作人员姓名（按发生时间升序、去重）")
+    private List<String> handledNames = new ArrayList<>();
+
+    @Schema(description = "已查看未操作人员姓名（待办已打开过）")
+    private List<String> viewedNames = new ArrayList<>();
+
+    @Schema(description = "未操作人员姓名（待办尚未打开）")
+    private List<String> todoNames = new ArrayList<>();
 }

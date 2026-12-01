@@ -8,6 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.Date;
 import java.util.Set;
 import java.util.HashSet;
@@ -94,6 +95,7 @@ import org.springblade.workflow.vo.MonitorInstanceQuery;
 import org.springblade.workflow.vo.MonitorBatchResult;
 import org.springblade.workflow.vo.MonitorScopeView;
 import org.springblade.system.user.feign.IUserClient;
+import org.springblade.system.user.vo.UserVO;
 import org.springblade.workflow.vo.InstanceFreshVO;
 import org.springblade.workflow.vo.InstanceVO;
 import org.springblade.workflow.vo.TaskVO;
@@ -1365,7 +1367,112 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             result.add(vo);
         }
         appendArchiveRecord(inst, result);
+        fillApprovalLogNames(result);
         return result;
+    }
+
+    /**
+     * 一次性把流转意见里的操作人/接收人 ID 解析成姓名后下发，并把 ID 字段清空。
+     *
+     * <p>只在 logs 接口调用一次 Feign 批量查询（不是逐条查人），额外开销可忽略；
+     * 这样前端不再需要先渲染裸 ID 再异步补姓名，接口响应本身也不再暴露用户主键。</p>
+     */
+    private void fillApprovalLogNames(List<ApprovalLogVO> result) {
+        if (result == null || result.isEmpty()) {
+            return;
+        }
+        Set<Long> need = new LinkedHashSet<>();
+        for (ApprovalLogVO vo : result) {
+            if (vo.getOperator() != null && vo.getOperator() > 0) {
+                need.add(vo.getOperator());
+            }
+            String ids = vo.getNextHandlerIds();
+            if (ids != null && !ids.trim().isEmpty()) {
+                for (String s : ids.split(",")) {
+                    try {
+                        long id = Long.parseLong(s.trim());
+                        if (id > 0) {
+                            need.add(id);
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // 历史脏数据里可能混有非数字，忽略即可
+                    }
+                }
+            }
+        }
+        Map<Long, UserVO> users = loadUserMap(need);
+
+        for (ApprovalLogVO vo : result) {
+            Long op = vo.getOperator();
+            if (op != null && op == 0L) {
+                vo.setOperatorName("系统");
+            } else {
+                UserVO u = op == null ? null : users.get(op);
+                if (u != null) {
+                    vo.setOperatorName(u.getRealName() != null ? u.getRealName()
+                        : (u.getAccount() != null ? u.getAccount() : "未知人员"));
+                    vo.setOperatorDesc(Stream.of(u.getDeptName(), u.getRoleName())
+                        .filter(s -> s != null && !s.trim().isEmpty())
+                        .distinct()
+                        .collect(Collectors.joining(" · ")));
+                } else {
+                    vo.setOperatorName("未知人员");
+                }
+            }
+            vo.setOperator(null);
+
+            String names = vo.getNextHandlerNames();
+            if ((names == null || names.trim().isEmpty()) && vo.getNextHandlerIds() != null) {
+                List<String> resolved = new ArrayList<>();
+                for (String s : vo.getNextHandlerIds().split(",")) {
+                    try {
+                        UserVO u = users.get(Long.parseLong(s.trim()));
+                        String nm = u == null ? null
+                            : (u.getRealName() != null ? u.getRealName() : u.getAccount());
+                        if (nm != null && !nm.trim().isEmpty()) {
+                            resolved.add(nm.trim());
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // 忽略脏数据
+                    }
+                }
+                names = resolved.isEmpty() ? null : String.join("、", resolved);
+            }
+            vo.setNextHandlerNames(names);
+            vo.setNextHandlerIds(null);
+        }
+    }
+
+    /** 一次 Feign 批量查询：用户ID → 用户展示信息；失败返回空 Map，调用方降级为「未知人员」 */
+    private Map<Long, UserVO> loadUserMap(Set<Long> ids) {
+        Map<Long, UserVO> users = new HashMap<>();
+        if (ids == null || ids.isEmpty()) {
+            return users;
+        }
+        try {
+            String csv = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+            R<List<UserVO>> r = userClient.names(csv);
+            if (r != null && r.isSuccess() && r.getData() != null) {
+                for (UserVO u : r.getData()) {
+                    if (u != null && u.getId() != null) {
+                        users.put(u.getId(), u);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 批量查询用户展示信息失败", e);
+        }
+        return users;
+    }
+
+    /** 用户ID → 展示姓名（查不到时返回「未知人员」，绝不回退成 ID） */
+    private String userNameOf(Long id, Map<Long, UserVO> users) {
+        if (id == null) return "未知人员";
+        UserVO u = users.get(id);
+        if (u == null) return "未知人员";
+        if (u.getRealName() != null && !u.getRealName().trim().isEmpty()) return u.getRealName().trim();
+        if (u.getAccount() != null && !u.getAccount().trim().isEmpty()) return u.getAccount().trim();
+        return "未知人员";
     }
 
     /**
@@ -4459,7 +4566,27 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 vo.getViewed().remove(inst.getStarter());
             }
         }
+        fillNodeOperatorNames(result);
         return result;
+    }
+
+    /** 批量把节点操作者 ID 解析为姓名，ID 列表仍留在内存供内部去重，但不再序列化下发 */
+    private void fillNodeOperatorNames(Map<String, WfNodeOperatorVO> result) {
+        if (result == null || result.isEmpty()) {
+            return;
+        }
+        Set<Long> need = new LinkedHashSet<>();
+        result.values().forEach(vo -> {
+            need.addAll(vo.getHandled());
+            need.addAll(vo.getViewed());
+            need.addAll(vo.getTodo());
+        });
+        Map<Long, UserVO> users = loadUserMap(need);
+        result.values().forEach(vo -> {
+            vo.getHandled().forEach(id -> vo.getHandledNames().add(userNameOf(id, users)));
+            vo.getViewed().forEach(id -> vo.getViewedNames().add(userNameOf(id, users)));
+            vo.getTodo().forEach(id -> vo.getTodoNames().add(userNameOf(id, users)));
+        });
     }
 
     /** 去重追加（保持首次出现顺序） */

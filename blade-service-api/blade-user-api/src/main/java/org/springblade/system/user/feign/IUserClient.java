@@ -20,6 +20,7 @@ import org.springblade.core.launch.constant.AppConstant;
 import org.springblade.core.tool.api.R;
 import org.springblade.system.user.entity.UserInfo;
 import org.springblade.system.user.entity.UserOauth;
+import org.springblade.system.user.vo.UserVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,6 +52,17 @@ public interface IUserClient {
 	 */
 	@GetMapping(API_PREFIX + "/user-info-by-id")
 	R<UserInfo> userInfo(@RequestParam("userId") Long userId);
+
+	/**
+	 * 按主键批量查询用户展示信息（姓名/账号/部门/角色）。
+	 *
+	 * <p>用于流程流转意见等只读场景：后端一次性把人员ID解析为姓名后下发，
+	 * 避免把裸用户ID暴露到前端接口与控制台。</p>
+	 *
+	 * @param ids 逗号分隔的用户主键，如 {@code 3,11,37}
+	 */
+	@GetMapping(API_PREFIX + "/names")
+	R<List<UserVO>> names(@RequestParam("ids") String ids);
 
 	/**
 	 * 获取用户信息
