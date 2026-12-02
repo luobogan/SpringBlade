@@ -93,6 +93,21 @@ public class WorkflowBillServiceImpl extends ServiceImpl<WorkflowBillMapper, Wor
         result.put("tableExists", tableExists);
         result.put("dataCount", tableExists ? countRows(tableName) : 0L);
 
+        // 明细表数据行数（按 _dt{索引} 后缀统计，供前端按明细表锁定字段）
+        Map<String, Object> detailDataCounts = new LinkedHashMap<>();
+        if (tableExists) {
+            List<String> detailTables = jdbcTemplate.queryForList(
+                "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE ?",
+                String.class, tableName + "_dt%");
+            for (String detailTable : detailTables) {
+                java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("_dt(\\d+)$").matcher(detailTable);
+                if (matcher.find()) {
+                    detailDataCounts.put(matcher.group(1), countRows(detailTable));
+                }
+            }
+        }
+        result.put("detailDataCounts", detailDataCounts);
+
         // ---- 流程绑定校验（跨服务） ----
         FormBindingVO binding = fetchBinding(id);
         boolean checkFailed = Boolean.TRUE.equals(binding.getCheckFailed());

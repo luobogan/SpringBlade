@@ -173,13 +173,12 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 rowCount = 0L;
             }
 
-            // 3. 如果存在数据，提示用户清理数据，不执行删表和建表操作，也不删除字段定义
-            if (rowCount != null && rowCount > 0) {
-                result.put("success", false);
-                result.put("msg", "表 " + tableName + " 中已有 " + rowCount + " 条数据，请先清理数据后再执行同步操作");
-                result.put("dataCount", rowCount);
-                log.warn("表 {} 存在数据，同步终止", tableName);
-                return result;
+            // 3. 主表或任一明细表存在数据，只允许新增字段；修改/删除已有字段一律拒绝
+            Map<Integer, Long> detailRowCounts = countDetailTableRows(tableName);
+            long totalRowCount = (rowCount == null ? 0L : rowCount) + detailRowCounts.values().stream().mapToLong(Long::longValue).sum();
+            if (totalRowCount > 0) {
+                warnings.add("主表或明细表已有数据，仅允许新增字段");
+                return syncTableStructureWithData(billId, tableName, fields, totalRowCount, result, executedSql, warnings);
             }
 
             // 4. 如果不存在数据，直接执行删表和创建表操作，无需判断表是否存在
@@ -302,6 +301,192 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         }
 
         return result;
+    }
+
+    /**
+     * 表中已有数据时的增量同步：只允许新增字段，不允许修改/删除已有字段。
+     */
+    private Map<String, Object> syncTableStructureWithData(String billId, String tableName,
+            List<FieldDefinition> fields, Long rowCount, Map<String, Object> result,
+            List<String> executedSql, List<String> warnings) {
+        Map<Long, FieldDefinition> existingById = new HashMap<>();
+        Set<String> existingKeys = new HashSet<>();
+        for (FieldDefinition existing : getFieldDefinitionService().getByFormId(billId)) {
+            if (existing.getId() != null) {
+                existingById.put(existing.getId(), existing);
+            }
+            existingKeys.add(fieldKey(existing));
+        }
+
+        Set<Long> incomingIds = new HashSet<>();
+        List<FieldDefinition> newFields = new ArrayList<>();
+        for (FieldDefinition field : fields) {
+            if (field.getId() != null) {
+                incomingIds.add(field.getId());
+                FieldDefinition existing = existingById.get(field.getId());
+                if (existing == null || structuralChanged(existing, field)) {
+                    return rejectDataChange(result, rowCount,
+                        "表 " + tableName + " 中已有 " + rowCount + " 条数据，仅支持新增字段，不能修改或删除已有字段");
+                }
+            } else {
+                if (existingKeys.contains(fieldKey(field))) {
+                    return rejectDataChange(result, rowCount,
+                        "表 " + tableName + " 中已有同名字段 " + columnName(field) + "，不能重复新增");
+                }
+                newFields.add(field);
+            }
+        }
+        for (Long id : existingById.keySet()) {
+            if (!incomingIds.contains(id)) {
+                return rejectDataChange(result, rowCount,
+                    "表 " + tableName + " 中已有数据，不能删除已有字段");
+            }
+        }
+
+        // 新增主表列
+        Set<String> newKeys = new HashSet<>();
+        List<FieldDefinition> newMainFields = new ArrayList<>();
+        Map<Integer, List<FieldDefinition>> newDetailFields = new HashMap<>();
+        for (FieldDefinition field : newFields) {
+            if (!newKeys.add(fieldKey(field))) {
+                return rejectDataChange(result, rowCount, "新增字段重复: " + columnName(field));
+            }
+            if (isMainField(field)) {
+                newMainFields.add(field);
+            } else {
+                Integer detailIndex = field.getDetailTable() == null ? 1 : field.getDetailTable();
+                newDetailFields.computeIfAbsent(detailIndex, k -> new ArrayList<>()).add(field);
+            }
+        }
+
+        Set<String> mainColumns = existingColumnNames(tableName);
+        for (FieldDefinition field : newMainFields) {
+            addColumnIfMissing(tableName, field, mainColumns, executedSql, warnings);
+        }
+
+        // 新增明细表列；明细表不存在时按现有字段定义创建
+        for (Map.Entry<Integer, List<FieldDefinition>> entry : newDetailFields.entrySet()) {
+            String detailTableName = TableNameUtil.getDetailTableName(tableName, entry.getKey());
+            if (!tableExists(detailTableName)) {
+                List<FieldDefinition> allDetailFields = fields.stream()
+                        .filter(f -> !isMainField(f) && entry.getKey().equals(f.getDetailTable() == null ? 1 : f.getDetailTable()))
+                        .collect(Collectors.toList());
+                createTableWithAllColumns(detailTableName, allDetailFields, executedSql, false);
+                continue;
+            }
+            Set<String> detailColumns = existingColumnNames(detailTableName);
+            for (FieldDefinition field : entry.getValue()) {
+                addColumnIfMissing(detailTableName, field, detailColumns, executedSql, warnings);
+            }
+        }
+
+        // 只保存新增字段定义，已有字段定义保持不变
+        int created = 0;
+        Set<String> savedKeys = new HashSet<>();
+        for (FieldDefinition field : newFields) {
+            if (!savedKeys.add(fieldKey(field))) continue;
+            field.setId(null);
+            field.setBillId(billId);
+            field.setIsDeleted(0);
+            field.setStatus(1);
+            getFieldDefinitionService().save(field);
+            created++;
+        }
+
+        result.put("success", true);
+        result.put("msg", "表中已有数据，仅新增字段，未修改或删除已有字段");
+        result.put("warnings", warnings);
+        result.put("executedSql", executedSql);
+        result.put("createdFieldCount", created);
+        result.put("dataCount", rowCount);
+        log.info("表 {} 存在数据，增量新增 {} 个字段定义", tableName, created);
+        return result;
+    }
+
+    private Map<String, Object> rejectDataChange(Map<String, Object> result, Long rowCount, String msg) {
+        result.put("success", false);
+        result.put("msg", msg);
+        result.put("dataCount", rowCount);
+        log.warn(msg);
+        return result;
+    }
+
+    private boolean isMainField(FieldDefinition field) {
+        return field.getIsMain() == null || field.getIsMain() == 1;
+    }
+
+    private String columnName(FieldDefinition field) {
+        String name = field.getFieldDbName();
+        if (name == null || name.trim().isEmpty()) {
+            name = field.getFieldName();
+        }
+        return name == null ? "" : name.trim();
+    }
+
+    private String fieldKey(FieldDefinition field) {
+        String main = isMainField(field) ? "1" : "0";
+        String detail = "1".equals(main) ? "0" : String.valueOf(field.getDetailTable() == null ? 1 : field.getDetailTable());
+        return columnName(field) + "_" + main + "_" + detail;
+    }
+
+    private boolean structuralChanged(FieldDefinition old, FieldDefinition incoming) {
+        return !sameValue(columnName(old), columnName(incoming))
+                || !sameValue(old.getFieldHtmlType(), incoming.getFieldHtmlType())
+                || !sameValue(old.getFieldType(), incoming.getFieldType())
+                || !sameValue(old.getBrowType(), incoming.getBrowType())
+                || !sameValue(old.getFieldDbType(), incoming.getFieldDbType())
+                || !sameValue(old.getFieldLen(), incoming.getFieldLen())
+                || !sameValue(old.getDecimalDigit(), incoming.getDecimalDigit())
+                || !sameValue(old.getIsMain(), incoming.getIsMain())
+                || !sameValue(old.getDetailTable(), incoming.getDetailTable());
+    }
+
+    private boolean sameValue(Object a, Object b) {
+        if (a == null && b == null) return true;
+        if (a == null || b == null) return false;
+        try {
+            return new java.math.BigDecimal(String.valueOf(a).trim())
+                    .compareTo(new java.math.BigDecimal(String.valueOf(b).trim())) == 0;
+        } catch (Exception ignored) {
+            return String.valueOf(a).trim().equals(String.valueOf(b).trim());
+        }
+    }
+
+    private Map<Integer, Long> countDetailTableRows(String tableName) {
+        Map<Integer, Long> counts = new HashMap<>();
+        try {
+            List<String> detailTables = jdbcTemplate.queryForList(
+                "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE ?",
+                String.class, tableName + "_dt%");
+            for (String detailTable : detailTables) {
+                java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("_dt(\\d+)$").matcher(detailTable);
+                if (!matcher.find()) continue;
+                Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM `" + detailTable + "`", Long.class);
+                if (count != null && count > 0) {
+                    counts.put(Integer.valueOf(matcher.group(1)), count);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("统计明细表数据行数失败: {}", tableName, e);
+        }
+        return counts;
+    }
+
+    private Set<String> existingColumnNames(String tableName) {
+        return getTableColumns(tableName).stream()
+                .map(col -> String.valueOf(col.get("COLUMN_NAME")).toLowerCase())
+                .collect(Collectors.toSet());
+    }
+
+    private void addColumnIfMissing(String tableName, FieldDefinition field, Set<String> columns,
+            List<String> executedSql, List<String> warnings) {
+        String column = columnName(field);
+        if (column.isEmpty() || columns.contains(column.toLowerCase())) return;
+        String sqlType = FieldTypeMeta.getSqlType(field.getFieldDbType(), field.getFieldLen(), field.getDecimalDigit());
+        addColumnToTable(tableName, column, sqlType, null);
+        columns.add(column.toLowerCase());
+        executedSql.add("ALTER TABLE " + tableName + " ADD COLUMN " + column);
+        warnings.add("表中已有数据，已新增字段 " + column + "，历史行该字段为空");
     }
 
     /**
