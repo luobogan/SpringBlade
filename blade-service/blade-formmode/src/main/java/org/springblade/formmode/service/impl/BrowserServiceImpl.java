@@ -150,6 +150,7 @@ public class BrowserServiceImpl implements IBrowserService {
         addType(sysTypes, 103, "区县", "system");
         addType(sysTypes, 104, "年份", "system");
         addType(sysTypes, 105, "语言", "system");
+        addType(sysTypes, 106, "省市区联动", "system");
         category5.put("types", sysTypes);
         result.add(category5);
 
@@ -176,6 +177,7 @@ public class BrowserServiceImpl implements IBrowserService {
         category8.put("categoryId", "asset");
         category8.put("categoryName", "资产");
         List<Map<String, Object>> assetTypes = new ArrayList<>();
+        addType(assetTypes, 7, "资产", "asset");
         addType(assetTypes, 57, "附件", "asset");
         category8.put("types", assetTypes);
         result.add(category8);
@@ -185,7 +187,9 @@ public class BrowserServiceImpl implements IBrowserService {
         category9.put("categoryId", "custom");
         category9.put("categoryName", "自定义");
         List<Map<String, Object>> customTypes = new ArrayList<>();
+        addType(customTypes, 162, "应聘人", "custom");
         addType(customTypes, 164, "自定义浏览按钮", "custom");
+        addType(customTypes, 165, "人力资源条件", "custom");
         addType(customTypes, 256, "自定义树形单选", "custom");
         addType(customTypes, 257, "自定义树形多选", "custom");
         category9.put("types", customTypes);
