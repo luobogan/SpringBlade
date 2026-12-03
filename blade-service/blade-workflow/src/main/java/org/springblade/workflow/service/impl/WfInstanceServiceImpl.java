@@ -270,6 +270,29 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * <p>失败返回 null（由调用方回退占位 dataId）：流程仍可正常发起/审批/归档，只是业务表里
      * 没有对应行，异常记 warn 日志，避免表单建模服务抖动把发起流程一起拖垮。</p>
      */
+    /** 从提交载荷里拆出明细行：detailRows = { "1": [{字段名:值}, ...] }，其余字段留给主表。 */
+    @SuppressWarnings("unchecked")
+    private Map<String, List<Map<String, Object>>> detailRowsOf(Map<String, Object> values) {
+        Object raw = values == null ? null : values.get("detailRows");
+        if (!(raw instanceof Map)) {
+            return null;
+        }
+        Map<String, List<Map<String, Object>>> out = new LinkedHashMap<>();
+        ((Map<?, ?>) raw).forEach((k, v) -> {
+            if (k == null || !String.valueOf(k).matches("\\d+") || !(v instanceof List)) {
+                return;
+            }
+            List<Map<String, Object>> rows = new ArrayList<>();
+            for (Object item : (List<?>) v) {
+                if (item instanceof Map) {
+                    rows.add((Map<String, Object>) item);
+                }
+            }
+            out.put(String.valueOf(k), rows);
+        });
+        return out.isEmpty() ? null : out;
+    }
+
     private Long createBusinessData(WfProcessDefinition def, StartProcessDTO dto) {
         Long formId = resolveFormId(def, dto);
         if (formId == null) {
@@ -287,6 +310,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             FormDataSaveDTO saveDto = new FormDataSaveDTO();
             saveDto.setFormId(formId);
             saveDto.setFieldValues(values);
+            saveDto.setDetailRows(detailRowsOf(values));
             R<Long> r = formmodeClient.saveBusinessData(saveDto);
             if (r != null && r.isSuccess() && r.getData() != null) {
                 log.info("[blade-workflow] 已创建业务数据行. formId={}, dataId={}", formId, r.getData());

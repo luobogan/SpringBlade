@@ -366,6 +366,29 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         return vo;
     }
 
+    /** 从提交载荷里拆出明细行：detailRows = { "1": [{字段名:值}, ...] }，其余字段留给主表。 */
+    @SuppressWarnings("unchecked")
+    private Map<String, List<Map<String, Object>>> detailRowsOf(Map<String, Object> values) {
+        Object raw = values == null ? null : values.get("detailRows");
+        if (!(raw instanceof Map)) {
+            return null;
+        }
+        Map<String, List<Map<String, Object>>> out = new LinkedHashMap<>();
+        ((Map<?, ?>) raw).forEach((k, v) -> {
+            if (k == null || !String.valueOf(k).matches("\\d+") || !(v instanceof List)) {
+                return;
+            }
+            List<Map<String, Object>> rows = new ArrayList<>();
+            for (Object item : (List<?>) v) {
+                if (item instanceof Map) {
+                    rows.add((Map<String, Object>) item);
+                }
+            }
+            out.put(String.valueOf(k), rows);
+        });
+        return out.isEmpty() ? null : out;
+    }
+
     @Override
     public String save(FormSaveDTO dto) {
         if (dto == null) {
@@ -428,6 +451,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             saveDto.setFormId(formId);
             saveDto.setDataId(dto.getDataId());
             saveDto.setFieldValues(fieldValues);
+            saveDto.setDetailRows(detailRowsOf(fieldValues));
             R<Long> r = formmodeClient.saveBusinessData(saveDto);
             if (r == null || !r.isSuccess() || r.getData() == null) {
                 throw new ServiceException("保存业务数据失败：" + (r == null ? "无响应" : r.getMsg()));

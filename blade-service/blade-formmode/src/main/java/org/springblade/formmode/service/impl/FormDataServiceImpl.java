@@ -2042,6 +2042,18 @@ public class FormDataServiceImpl implements IFormDataService {
             args.add(dataId);
             jdbcTemplate.update("UPDATE `" + tableName + "` SET " + setSql + " WHERE id=?", args.toArray());
         }
+        // 明细表：key 为表号（"1"/"2"），物理表 = 主表 + "_dt" + 表号；先删后插，保证与本次提交一致。
+        if (dto.getDetailRows() != null && !dto.getDetailRows().isEmpty()) {
+            Map<String, List<Map<String, Object>>> detailTables = new LinkedHashMap<>();
+            dto.getDetailRows().forEach((k, rows) -> {
+                if (k != null && k.matches("\\d+")) {
+                    detailTables.put(tableName + "_dt" + k, rows);
+                } else {
+                    log.warn("[formmode] 明细表号非法，跳过. formId={}, key={}", dto.getFormId(), k);
+                }
+            });
+            saveDetailData(detailTables, dataId, tableName, Collections.emptyMap());
+        }
         log.info("[formmode] 业务数据已写入. formId={}, table={}, dataId={}, create={}",
             dto.getFormId(), tableName, dataId, create);
         return dataId;

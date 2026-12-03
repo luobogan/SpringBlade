@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -46,5 +47,14 @@ public class FormDataSaveDTO implements Serializable {
      */
     @Schema(description = "字段名 → 值（字段名即业务表列名）")
     private Map<String, Object> fieldValues;
+
+    /**
+     * 明细表行数据：key 为明细表号（如 "1"），物理表名 = 主表名 + "_dt" + key。
+     *
+     * <p>工作流发起/办理提交时，前端把明细行放在 fieldValues.detailRows；blade-workflow
+     * 拆出来放到这里，由 formmode 统一走 saveDetailData 写入 *_dt* 表（先删后插）。</p>
+     */
+    @Schema(description = "明细表号 → 行列表（物理表名 = 主表名_dt{明细表号}）")
+    private Map<String, List<Map<String, Object>>> detailRows;
 
 }
