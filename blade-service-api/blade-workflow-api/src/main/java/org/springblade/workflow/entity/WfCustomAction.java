@@ -30,11 +30,26 @@ public class WfCustomAction extends TenantEntity {
     @Schema(description = "接口动作标识（唯一，节点附加操作按此引用）")
     private String actionKey;
 
-    @Schema(description = "接口动作类文件：类全名，须实现 org.springblade.workflow.action.IWfCustomAction")
+    @Schema(description = "接口动作类文件：类全名，须实现 org.springblade.workflow.spi.IWfCustomAction")
     private String className;
 
     @Schema(description = "参数设置（JSON 数组：[{name,value,isDataSource}]）")
     private String paramsJson;
+
+    @Schema(description = "在线编辑的 Java 源码（开发版热加载；为空表示使用工程内已有类）")
+    private String sourceCode;
+
+    @Schema(description = "源码版本（每次编译保存自增）")
+    private Long sourceVersion;
+
+    @Schema(description = "源码审核状态：APPROVED生效 / PENDING待审核 / REJECTED已驳回")
+    private String sourceStatus;
+
+    @Schema(description = "待审核的 Java 源码（审核通过后转入 source_code）")
+    private String pendingSourceCode;
+
+    @Schema(description = "待审核源码版本（审核通过后成为 source_version）")
+    private Long pendingSourceVersion;
 
     @Schema(description = "备注")
     private String remark;

@@ -20,16 +20,22 @@ import org.springblade.workflow.odoc.entity.WfOdocMouldBookmark;
 import org.springblade.workflow.odoc.entity.WfOdocLayoutFile;
 import org.springblade.workflow.odoc.entity.WfOdocMouldFieldMap;
 import org.springblade.workflow.odoc.entity.WfOdocNumber;
+import org.springblade.workflow.odoc.entity.WfOdocNumberAbbr;
 import org.springblade.workflow.odoc.entity.WfOdocNumberReserved;
+import org.springblade.workflow.odoc.entity.WfOdocNumberSeq;
 import org.springblade.workflow.odoc.entity.WfOdocProcessSet;
 import org.springblade.workflow.odoc.entity.WfOdocSeal;
 import org.springblade.workflow.odoc.gbt.Gbt9704Profile;
+import org.springblade.workflow.odoc.number.IWfNumberFormService;
+import org.springblade.workflow.odoc.number.WfNumberPermissionService;
 import org.springblade.workflow.odoc.service.IWfOdocAiService;
 import org.springblade.workflow.odoc.service.IWfOdocDocService;
 import org.springblade.workflow.odoc.service.IWfOdocFontService;
 import org.springblade.workflow.odoc.service.IWfOdocLayoutService;
 import org.springblade.workflow.odoc.service.IWfOdocMouldService;
+import org.springblade.workflow.odoc.service.IWfOdocNumberAbbrService;
 import org.springblade.workflow.odoc.service.IWfOdocNumberReservedService;
+import org.springblade.workflow.odoc.service.IWfOdocNumberSeqService;
 import org.springblade.workflow.odoc.service.IWfOdocNumberService;
 import org.springblade.workflow.odoc.service.IWfOdocProcessSetService;
 import org.springblade.workflow.odoc.service.IWfOdocSealService;
@@ -89,6 +95,10 @@ public class WfOdocController {
 	private final IWfOdocProcessSetService processSetService;
 	private final IWfOdocNumberService numberService;
 	private final IWfOdocNumberReservedService reservedService;
+	private final IWfOdocNumberSeqService numberSeqService;
+	private final IWfOdocNumberAbbrService numberAbbrService;
+	private final IWfNumberFormService numberFormService;
+	private final WfNumberPermissionService numberPermissionService;
 	private final IWfOdocAiService aiService;
 	private final IWfOdocLayoutService layoutService;
 	private final IWfOdocSealService sealService;
@@ -192,11 +202,101 @@ public class WfOdocController {
 		return R.data(true);
 	}
 
+	// ===================== 编号简称/编码 =====================
+
+	@GetMapping("/number-abbr/list")
+	@Operation(summary = "编号简称/编码列表", description = "按编号规则列出选择框/组织简称配置")
+	public R<List<WfOdocNumberAbbr>> listNumberAbbr(@RequestParam Long numberId) {
+		return R.data(numberAbbrService.listByNumberId(numberId));
+	}
+
+	@PostMapping("/number-abbr")
+	@Operation(summary = "保存编号简称/编码")
+	public R<Boolean> saveNumberAbbr(@RequestBody WfOdocNumberAbbr abbr) {
+		numberAbbrService.save(abbr);
+		return R.data(true);
+	}
+
+	@DeleteMapping("/number-abbr/{id}")
+	@Operation(summary = "删除编号简称/编码")
+	public R<Boolean> removeNumberAbbr(@PathVariable Long id) {
+		numberAbbrService.remove(id);
+		return R.data(true);
+	}
+
+	// ===================== 编号维护权限 =====================
+
+	@GetMapping("/number/permission")
+	@Operation(summary = "编号维护权限级别", description = "-1 无权限 / 0 查看 / 1 编辑 / 2 完全控制")
+	public R<Map<String, Integer>> numberPermissions() {
+		return R.data(numberPermissionService.levels());
+	}
+
+	// ===================== 编号流水计数器 =====================
+
+	@GetMapping("/number-seq/list")
+	@Operation(summary = "编号流水列表", description = "按编号规则列出多维流水计数器")
+	public R<List<WfOdocNumberSeq>> listNumberSeq(@RequestParam Long numberId,
+												  @RequestParam(defaultValue = "false") boolean maintenance) {
+		if (maintenance) {
+			numberPermissionService.requireView(WfNumberPermissionService.START_CODE);
+		}
+		return R.data(numberSeqService.listByNumberId(numberId));
+	}
+
+	@PostMapping("/number-seq/save")
+	@Operation(summary = "保存编号流水计数器", description = "新增或按维度更新起始流水")
+	public R<Boolean> saveNumberSeq(@RequestBody List<WfOdocNumberSeq> rows,
+									@RequestParam(defaultValue = "false") boolean maintenance) {
+		if (maintenance) {
+			numberPermissionService.requireEdit(WfNumberPermissionService.START_CODE);
+		}
+		if (rows != null) {
+			rows.forEach(numberSeqService::save);
+		}
+		return R.data(true);
+	}
+
+	// ===================== 表单侧编号操作 =====================
+
+	@PostMapping("/number/form/assign")
+	@Operation(summary = "表单侧取号", description = "按实例回写编号字段；force=true 时覆盖已有编号")
+	public R<String> assignNumberForForm(@RequestParam Long instanceId,
+										 @RequestParam(defaultValue = "false") boolean force,
+										 @RequestParam(required = false) Long oldReservedId) {
+		return R.data(numberFormService.assignForForm(instanceId, force, oldReservedId));
+	}
+
+	@PostMapping("/number/form/change")
+	@Operation(summary = "表单侧改号", description = "手工改号或选用预留号，并回写业务表")
+	public R<String> changeNumberForForm(@RequestParam Long instanceId,
+										 @RequestParam String number,
+										 @RequestParam(required = false) Long oldReservedId,
+										 @RequestParam(required = false) Long reservedId) {
+		return R.data(numberFormService.changeForForm(instanceId, number, oldReservedId, reservedId));
+	}
+
+	@GetMapping("/number/form/reserved")
+	@Operation(summary = "表单侧可用预留编号")
+	public R<List<WfOdocNumberReserved>> listAvailableReserved(@RequestParam Long defId) {
+		return R.data(numberFormService.listAvailable(defId));
+	}
+
 	// ===================== 文号保留号 =====================
+
+	@GetMapping("/number-reserved/preview")
+	@Operation(summary = "预留编号预览", description = "按流水号串（5,6-10,23）生成完整编号列表，不占用流水")
+	public R<List<String>> previewReserved(@RequestParam Long numberId, @RequestParam String flowCodes) {
+		return R.data(numberService.previewReserved(numberId, flowCodes));
+	}
 
 	@GetMapping("/number-reserved/list")
 	@Operation(summary = "保留号列表", description = "按文号规则列出已保留流水")
-	public R<List<WfOdocNumberReserved>> listReserved(@RequestParam Long numberId) {
+	public R<List<WfOdocNumberReserved>> listReserved(@RequestParam Long numberId,
+													 @RequestParam(defaultValue = "false") boolean maintenance) {
+		if (maintenance) {
+			numberPermissionService.requireView(WfNumberPermissionService.RESERVED_CODE);
+		}
 		return R.data(reservedService.listByNumberId(numberId));
 	}
 
@@ -205,17 +305,26 @@ public class WfOdocController {
 	public R<Integer> reserveNumber(@RequestParam Long numberId,
 								   @RequestParam Integer startSerial,
 								   @RequestParam Integer endSerial,
-								   @RequestParam(required = false) String expireTime) {
+								   @RequestParam(required = false) String expireTime,
+								   @RequestParam(required = false) String description,
+								   @RequestParam(defaultValue = "false") boolean maintenance) {
+		if (maintenance) {
+			numberPermissionService.requireEdit(WfNumberPermissionService.RESERVED_CODE);
+		}
 		LocalDateTime exp = null;
 		if (expireTime != null && !expireTime.isBlank()) {
 			exp = LocalDateTime.parse(expireTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 		}
-		return R.data(reservedService.reserveRange(numberId, startSerial, endSerial, exp));
+		return R.data(reservedService.reserveRange(numberId, startSerial, endSerial, exp, description));
 	}
 
 	@DeleteMapping("/number-reserved/{id}")
 	@Operation(summary = "释放保留号")
-	public R<Boolean> releaseReserved(@PathVariable Long id) {
+	public R<Boolean> releaseReserved(@PathVariable Long id,
+									  @RequestParam(defaultValue = "false") boolean maintenance) {
+		if (maintenance) {
+			numberPermissionService.requireEdit(WfNumberPermissionService.RESERVED_CODE);
+		}
 		return R.data(reservedService.removeReserved(id));
 	}
 

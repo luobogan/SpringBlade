@@ -1,4 +1,4 @@
-package org.springblade.workflow.action;
+package org.springblade.workflow.delegate;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +10,7 @@ import org.flowable.engine.delegate.JavaDelegate;
 import org.springblade.workflow.config.WfFlowtableCompatProperties;
 import org.springblade.workflow.entity.WfInstance;
 import org.springblade.workflow.entity.WfProcessNode;
+import org.springblade.workflow.executor.WfActionExecutor;
 import org.springblade.workflow.mapper.WfInstanceMapper;
 import org.springblade.workflow.util.BpmnExtensionUtil;
 import org.springframework.stereotype.Component;

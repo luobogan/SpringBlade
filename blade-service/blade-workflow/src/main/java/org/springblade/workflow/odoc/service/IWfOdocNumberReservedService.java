@@ -21,8 +21,11 @@ public interface IWfOdocNumberReservedService {
 	List<WfOdocNumberReserved> listByNumberId(Long numberId);
 
 	/** 按 [startSerial,endSerial] 批量保留流水，自动跳过已存在的；返回实际新增条数 */
-	int reserveRange(Long numberId, int startSerial, int endSerial, LocalDateTime expireTime);
+	int reserveRange(Long numberId, int startSerial, int endSerial, LocalDateTime expireTime, String description);
 
 	/** 释放（删除）一条保留号 */
 	boolean removeReserved(Long id);
+
+	/** 表单改号时按预留记录ID翻转占用：旧号归还、新号占用 */
+	void markUsed(Long numberId, Long oldReservedId, Long newReservedId);
 }

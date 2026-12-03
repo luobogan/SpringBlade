@@ -72,22 +72,35 @@ public class WfOdocNumberAssignListener {
 		if (!freeFinalize && (finalizeNodeKey == null || !finalizeNodeKey.equals(node.getNodeKey()))) {
 			return;
 		}
+		assignAndWrite(inst, numberFieldKey);
+	}
+
+	/**
+	 * 取号并回写业务表。节点触发与出口 take 监听器共用，保持同一套幂等口径。
+	 */
+	public void assignAndWrite(WfInstance inst, String numberFieldKey) {
+		if (inst == null || numberFieldKey == null || numberFieldKey.isBlank()) {
+			return;
+		}
 		if (inst.getFormId() == null || inst.getDataId() == null) {
-			log.warn("定稿取号跳过：实例未关联表单/业务数据 instId={}", inst.getId());
+			log.warn("编号跳过：实例未关联表单/业务数据 instId={}", inst.getId());
 			return;
 		}
 
-		// 幂等：业务表文号字段已有值则不再取号
+		// 幂等：业务表编号字段已有值则不再取号
 		R<FormDataVO> cur = formmodeClient.getBusinessData(inst.getFormId(), inst.getDataId());
+		Map<String, Object> currentValues = new HashMap<>();
 		if (cur != null && cur.isSuccess() && cur.getData() != null && cur.getData().getFieldValues() != null) {
-			Object exist = cur.getData().getFieldValues().get(numberFieldKey);
+			currentValues = cur.getData().getFieldValues();
+			Object exist = currentValues.get(numberFieldKey);
 			if (exist != null && !String.valueOf(exist).isBlank()) {
-				log.info("定稿节点文号已存在，跳过取号 instId={} value={}", inst.getId(), exist);
+				log.info("编号已存在，跳过取号 instId={} value={}", inst.getId(), exist);
 				return;
 			}
 		}
 
-		String number = numberService.assign(inst.getDefId());
+		// 取号要用业务表单的运行值（选择框选项值 / 机构ID），否则编号里会出现字段名
+		String number = numberService.assign(inst.getDefId(), currentValues);
 		FormDataSaveDTO dto = new FormDataSaveDTO();
 		dto.setFormId(inst.getFormId());
 		dto.setDataId(inst.getDataId());
@@ -96,8 +109,8 @@ public class WfOdocNumberAssignListener {
 		dto.setFieldValues(fieldValues);
 		R<Long> r = formmodeClient.saveBusinessData(dto);
 		if (r == null || !r.isSuccess()) {
-			throw new RuntimeException("文号回写表单失败: " + (r == null ? "null" : r.getMsg()));
+			throw new RuntimeException("编号回写表单失败: " + (r == null ? "null" : r.getMsg()));
 		}
-		log.info("定稿节点取号并回写完成 instId={} numberFieldKey={} number={}", inst.getId(), numberFieldKey, number);
+		log.info("取号并回写完成 instId={} numberFieldKey={} number={}", inst.getId(), numberFieldKey, number);
 	}
 }

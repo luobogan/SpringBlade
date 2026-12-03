@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.log.exception.ServiceException;
-import org.springblade.workflow.action.NodeActionExecutor;
+import org.springblade.workflow.executor.NodeActionExecutor;
 import org.springblade.workflow.odoc.action.WfNodeMustDoActionExecutor;
 import org.springblade.workflow.odoc.number.WfOdocNumberAssignListener;
 import org.springblade.workflow.odoc.number.WfOdocLayoutAssignListener;
@@ -166,6 +166,14 @@ public class WfTaskServiceImpl implements IWfTaskService {
     private final org.springblade.workflow.odoc.sync.WfOdocRequestSyncListener odocRequestSyncListener;
     /** 公文版式「出口监听」（转版式/定稿节点自动转 PDF/OFD，失败不阻断主干） */
     private final WfOdocLayoutAssignListener odocLayoutAssignListener;
+    /**
+     * 流程督办：按流程级「督办者设置」在每次流转后重算督办人（对应 E9 SuperviseManagerBiz）。
+     *
+     * <p>用 {@code ObjectProvider} 延迟取用以<b>打破 Bean 循环依赖</b>：
+     * 督办服务在执行「督办推进」时需要回调本任务服务，而本服务在提交后置段又需回调督办服务，
+     * 直接互相注入会在启动期触发 circular reference 失败。</p>
+     */
+    private final org.springframework.beans.factory.ObjectProvider<org.springblade.workflow.supervise.service.IWfSuperviseService> superviseServiceProvider;
     /** 节点操作者解析（退回弹窗「操作者」列展示用，解析失败不阻塞） */
     /** 公文用印「出口监听」（签章/定稿节点发起用印：local 同步盖章 / esign 异步发起签署） */
     private final org.springblade.workflow.odoc.sign.WfOdocSignAssignListener odocSignAssignListener;
@@ -603,6 +611,19 @@ public class WfTaskServiceImpl implements IWfTaskService {
             nodeActionExecutor.triggerSubflow(inst, node, NodeActionExecutor.TRIGGER_AFTER_SUBMIT, operator);
             // 流程级外部能力：邮件审批 / SAP / 文档赋权（provider 缺失时仅告警，不阻断流程）
             externalFeatureExecutor.executeAfterSubmit(inst, node, testInst);
+            // 督办人重算：按流程级「督办者设置」重新算出督办人并写入运行表
+            // （对应 E9 SuperviseManagerBiz#setSupervise：每次流转后全量重算）。
+            // 失败仅告警，绝不阻断流转主链路。
+            try {
+                org.springblade.workflow.supervise.service.IWfSuperviseService superviseService =
+                    superviseServiceProvider.getIfAvailable();
+                if (superviseService != null) {
+                    superviseService.refreshSupervisors(inst.getId(), inst.getCurrentNodeKey());
+                }
+            } catch (Exception e) {
+                log.warn("[blade-workflow] 督办人重算失败（忽略，不影响流转）. instId={}, {}",
+                    inst.getId(), e.getMessage());
+            }
         }
 
         // 二期 T9（按updateBizState）：待办已办理 → 把 TASK_CREATED 时发的

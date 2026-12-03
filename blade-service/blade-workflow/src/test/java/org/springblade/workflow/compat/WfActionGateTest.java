@@ -5,7 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springblade.workflow.action.WfActionExecutor;
+import org.springblade.workflow.executor.WfActionExecutor;
 import org.springblade.workflow.config.WfActionProperties;
 import org.springblade.workflow.config.WfFlowtableCompatProperties;
 import org.springblade.workflow.entity.WfInstance;

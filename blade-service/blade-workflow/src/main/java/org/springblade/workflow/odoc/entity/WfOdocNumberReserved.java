@@ -28,6 +28,15 @@ public class WfOdocNumberReserved extends TenantEntity {
     @Schema(description = "保留流水")
     private Integer serial;
 
+    @Schema(description = "预留说明")
+    private String description;
+
+    @Schema(description = "是否已占用")
+    private Integer hasUsed;
+
+    @Schema(description = "是否软删")
+    private Integer hasDeleted;
+
     @Schema(description = "保留人")
     private Long reservedBy;
 

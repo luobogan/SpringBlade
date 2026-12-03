@@ -8,7 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springblade.message.constant.MessageConstant;
 import org.springblade.message.dto.NoticeBizStateDTO;
 import org.springblade.message.feign.INoticeClient;
-import org.springblade.workflow.action.NodeActionExecutor;
+import org.springblade.workflow.executor.NodeActionExecutor;
 import org.springblade.workflow.entity.WfInstance;
 import org.springblade.workflow.entity.WfProcessNode;
 import org.springblade.workflow.entity.WfTask;

@@ -7,6 +7,7 @@ import org.flowable.bpmn.converter.BpmnXMLConverter;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.EndEvent;
 import org.flowable.bpmn.model.FlowElement;
+import org.flowable.bpmn.model.FlowableListener;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.SequenceFlow;
 import org.flowable.bpmn.model.BoundaryEvent;
@@ -497,6 +498,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             validateForDeploy(def);
             // 部署前把「出口条件」注入到对应 sequenceFlow，保证 Flowable 运行时按条件流转
             String deployXml = injectLinkConditions(def.getBpmnXml(), links(defId));
+            // 「生成编号」出口：给勾选的 sequenceFlow 注入 take 监听，真正经过该出口时才取号
+            deployXml = injectNumberTakeListeners(deployXml);
             // 再归一化「引擎无法执行 / 本平台未实现」的元素（如画布「发送通知」sendTask）为自动通过，
             // 否则 Flowable 语义校验在部署期直接拒绝（发送任务缺 flowable:type/operation → 500）
             deployXml = neutralizeForDeploy(deployXml);
@@ -780,8 +783,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             if (from == null || to == null) {
                 continue;
             }
+            BpmnExtensionUtil.WfLinkExt linkExt = BpmnExtensionUtil.readLink(sf);
             outEdges.computeIfAbsent(from, k -> new ArrayList<>())
-                .add(new SeqEdge(to, sf.getConditionExpression()));
+                .add(new SeqEdge(to, sf.getConditionExpression(), linkExt == null ? null : linkExt.numberRule));
         }
         // 边界事件不是独立的流转节点：它附加在宿主上，其出线应视为「宿主的逃逸出口」（超时/异常等），
         // 必须归入宿主，否则——
@@ -836,6 +840,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                     exist.setSortOrder(linkSort++);
                     exist.setViaGateway(0);
                     exist.setViaGatewayKey(null);
+                    if (e.numberRule != null) {
+                        exist.setNumberRule("1".equals(e.numberRule) ? "1" : "");
+                    }
                     // 已存在但没有条件的：优先用 BPMN 上的条件，否则回填旧折叠出口迁移来的
                     // 条件（仅补空，绝不覆盖用户现已配置的条件）
                     if (exist.getConditionExpr() == null || exist.getConditionExpr().isBlank()) {
@@ -854,6 +861,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                     link.setIsMustPass(0);
                     link.setViaGateway(0);
                     link.setViaGatewayKey(null);
+                    if (e.numberRule != null) {
+                        link.setNumberRule("1".equals(e.numberRule) ? "1" : "");
+                    }
                     String c = (cond != null && !cond.isBlank()) ? cond : legacyBranchCond.get(k);
                     if (c != null && !c.isBlank()) {
                         link.setConditionExpr(c);
@@ -2791,6 +2801,51 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     }
 
     /**
+     * 给勾选了「生成编号」的 sequenceFlow 注入 take 执行监听器。
+     * 标志来自 BPMN {@code wf:link@numberRule}，与出口属性面板共用同一字段。
+     */
+    private String injectNumberTakeListeners(String bpmnXml) {
+        if (bpmnXml == null || bpmnXml.isBlank()) {
+            return bpmnXml;
+        }
+        try {
+            BpmnXMLConverter converter = new BpmnXMLConverter();
+            BpmnModel model = converter.convertToBpmnModel(
+                () -> new ByteArrayInputStream(bpmnXml.getBytes(StandardCharsets.UTF_8)), false, false);
+            int injected = 0;
+            for (FlowElement fe : model.getMainProcess().getFlowElements()) {
+                if (!(fe instanceof SequenceFlow flow)) {
+                    continue;
+                }
+                BpmnExtensionUtil.WfLinkExt link = BpmnExtensionUtil.readLink(flow);
+                if (link == null || !"1".equals(link.numberRule)) {
+                    continue;
+                }
+                boolean exists = flow.getExecutionListeners().stream()
+                    .anyMatch(l -> "${wfNumberTakeListener}".equals(l.getImplementation()));
+                if (exists) {
+                    continue;
+                }
+                FlowableListener listener = new FlowableListener();
+                listener.setEvent("take");
+                listener.setImplementationType(ImplementationType.IMPLEMENTATION_TYPE_DELEGATEEXPRESSION);
+                listener.setImplementation("${wfNumberTakeListener}");
+                flow.getExecutionListeners().add(listener);
+                injected++;
+            }
+            if (injected == 0) {
+                return bpmnXml;
+            }
+            byte[] out = converter.convertToXML(model);
+            log.info("[wf-number] 出口取号监听器注入完成 count={}", injected);
+            return new String(out, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            log.warn("[wf-number] 出口取号监听器注入失败，使用原 BPMN 部署: {}", e.getMessage());
+            return bpmnXml;
+        }
+    }
+
+    /**
      * 在 BPMN 出边邻接里，找到「逻辑出口 from→to」对应的实际 sequenceFlow：
      * 优先直接连线（source=from & target=to）；否则从 from 经网关（非 from/to 的中间顶点）穿透 BFS，
      * 命中 target=to 的那条即网关分支末跳线。
@@ -3371,13 +3426,15 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         return WfConditionUtil.eval(expr, formData);
     }
 
-    /** 出口解析 / 条件注入共用的有向边（目标 + 该边条件表达式） */
+    /** 出口解析 / 条件注入共用的有向边（目标 + 条件 + 生成编号标志） */
     private static class SeqEdge {
         final String to;
         final String cond;
-        SeqEdge(String to, String cond) {
+        final String numberRule;
+        SeqEdge(String to, String cond, String numberRule) {
             this.to = to;
             this.cond = cond;
+            this.numberRule = numberRule;
         }
     }
 

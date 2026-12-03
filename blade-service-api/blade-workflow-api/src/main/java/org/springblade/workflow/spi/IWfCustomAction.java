@@ -1,11 +1,13 @@
-package org.springblade.workflow.action;
+package org.springblade.workflow.spi;
+
+import org.springblade.workflow.dto.WfActionRequest;
 
 /**
  * 自定义接口动作（按{@code 外部系统自定义动作接口}）。
  *
  * <p>在「注册自定义接口」里登记的 {@code 接口动作类文件} 必须是**类全名**，
  * 且该类必须实现本接口；节点前后附加操作选用该动作后，流转时由
- * {@link WfActionExecutor} 反射实例化并调用 {@link #execute(WfActionRequest)}。</p>
+ * 工作流执行器反射实例化并调用 {@link #execute(WfActionRequest)}。</p>
  *
  * <p><b>实现约定</b>：</p>
  * <ul>

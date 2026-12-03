@@ -39,6 +39,14 @@ public interface WorkflowConstant {
     String HAS_ROLE_WORKFLOW = "hasRole('" + ROLE_WORKFLOW + "') or hasRole('" + RoleConstant.ADMINISTRATOR + "')";
 
     /**
+     * {@code @PreAuth} 表达式：只要求「流程管理员」角色，不放行 administrator。
+     *
+     * <p>仅用于「在线源码可编译执行」这类高危管理面接口：普通超管不应自动获得在服务端
+     * 执行任意 Java 的能力，必须显式授予 workflow 角色。</p>
+     */
+    String HAS_ROLE_WORKFLOW_ONLY = "hasRole('" + ROLE_WORKFLOW + "')";
+
+    /**
      * {@code @PreAuth} 表达式：只要求「已登录」，不要求任何角色。
      *
      * <p><b>用途</b>：流程中心面向<b>全体员工</b>的接口——发起流程、我的请求、待办/已办、
@@ -56,6 +64,26 @@ public interface WorkflowConstant {
      * 与 {@code AuthAspect} 在注解全为空时的兜底分支同一语义。</p>
      */
     String HAS_AUTH = "hasAuth()";
+
+    /**
+     * 自定义接口动作类允许的包名前缀。
+     *
+     * <p>在线源码会在服务端 JVM 内编译热加载，限制类只能落在工作流动作包及其子包下，
+     * 防止动态类污染其它包的命名空间。工程内静态类同样按此口径校验。</p>
+     */
+    String ACTION_CLASS_PACKAGE_PREFIX = "org.springblade.workflow.action.";
+
+    /** 消息中心的业务引用类型：自定义接口动作源码审核 */
+    String BIZ_REF_TYPE_ACTION_AUDIT = "WF_ACTION_AUDIT";
+
+    /** 自定义接口动作源码生效状态 */
+    String SOURCE_STATUS_APPROVED = "APPROVED";
+
+    /** 自定义接口动作源码待审核状态（未生效） */
+    String SOURCE_STATUS_PENDING = "PENDING";
+
+    /** 自定义接口动作源码已驳回状态（未生效） */
+    String SOURCE_STATUS_REJECTED = "REJECTED";
 
     /**
      * 测试部署的流程 key 后缀：测试态部署用 {@code procKey + "__test"} 作为独立 key。

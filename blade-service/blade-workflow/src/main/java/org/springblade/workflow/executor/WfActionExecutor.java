@@ -1,4 +1,4 @@
-package org.springblade.workflow.action;
+package org.springblade.workflow.executor;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
@@ -6,13 +6,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.jackson.JsonUtil;
 import org.springblade.core.tool.utils.SpringUtil;
+import org.springblade.workflow.spi.IWfCustomAction;
 import org.springblade.workflow.config.WfActionProperties;
 import org.springblade.workflow.config.WfFlowtableCompatProperties;
+import org.springblade.workflow.dto.WfActionRequest;
 import org.springblade.workflow.entity.WfCustomAction;
 import org.springblade.workflow.entity.WfFormSnapshot;
 import org.springblade.workflow.entity.WfInstance;
 import org.springblade.workflow.entity.WfProcessNode;
 import org.springblade.workflow.mapper.WfFormSnapshotMapper;
+import org.springblade.workflow.script.DynamicActionSupport;
 import org.springblade.workflow.service.IWfCustomActionService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -219,7 +222,8 @@ public class WfActionExecutor {
 
         IWfCustomAction bean;
         try {
-            Class<?> clazz = Class.forName(def.getClassName());
+            // 优先使用在线编译热加载类；未热加载过时回落工程 classpath 中的类。
+            Class<?> clazz = DynamicActionSupport.loadClass(def.getClassName());
             // 优先取 Spring 容器里的实例：动作类标 @Component 后即可 @Autowired 注入依赖；
             // 容器里没有（如未加注解）则按无参构造新建——按「类文件 + 无参构造」的约定。
             Object obj = null;
@@ -260,6 +264,11 @@ public class WfActionExecutor {
             log.info("[blade-workflow] 自定义接口动作执行完成. instId={}, nodeKey={}, phase={}, actionKey={}, result={}",
                 req.getInstId(), req.getNodeKey(), phase, actionKey, result);
         } catch (Exception e) {
+            // 业务异常（WfActionMsg / ServiceException）原样返回界面，只显示字段名 + 错误信息；
+            // 非业务异常仍带动作标识，便于排查。
+            if (e instanceof ServiceException) {
+                throw (ServiceException) e;
+            }
             throw new ServiceException("自定义接口动作执行失败：" + actionKey + " - " + e.getMessage());
         }
     }

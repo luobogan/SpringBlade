@@ -1,34 +1,34 @@
 @echo off
 REM ============================================================================
-REM  ä¸€é”®æ‹‰èµ· SpringBlade å…¨å¥—çŽ¯å¢ƒ + å‰ç«¯ï¼ˆåŒå‡»è¿è¡Œï¼Œä¸ä¾èµ–ä»»ä½•å‘½ä»¤ä¼šè¯ï¼‰
+REM  Ò»¼üÀ­Æð SpringBlade È«Ì×»·¾³ + Ç°¶Ë£¨Ë«»÷ÔËÐÐ£¬²»ÒÀÀµÈÎºÎÃüÁî»á»°£©
 REM
-REM  èƒŒæ™¯ï¼šæ­¤å‰ç”¨ PowerShell Start-Process èµ·çš„æœåŠ¡ä¼šéšå‘½ä»¤ä¼šè¯ç»“æŸè¢«å›žæ”¶ï¼Œ
-REM       å¯¼è‡´ blade-system / blade-workflow / blade-message èŽ«åå…¨éƒ¨æ¶ˆå¤±
-REM       ï¼ˆè¡¨çŽ°ï¼šé¡µé¢ 404ã€/param/public-value 404 ç­‰ï¼‰ã€‚
-REM       æœ¬è„šæœ¬æ”¹ä¸ºç”±å„è‡ªç‹¬ç«‹çš„ cmd çª—å£æ‰¿è½½è¿›ç¨‹ï¼ŒåŒå‡»è¿è¡ŒåŽå³å¸¸é©»ã€‚
+REM  ±³¾°£º´ËÇ°ÓÃ PowerShell Start-Process ÆðµÄ·þÎñ»áËæÃüÁî»á»°½áÊø±»»ØÊÕ£¬
+REM       µ¼ÖÂ blade-system / blade-workflow / blade-message ÄªÃûÈ«²¿ÏûÊ§
+REM       £¨±íÏÖ£ºÒ³Ãæ 404¡¢/param/public-value 404 µÈ£©¡£
+REM       ±¾½Å±¾¸ÄÎªÓÉ¸÷×Ô¶ÀÁ¢µÄ cmd ´°¿Ú³ÐÔØ½ø³Ì£¬Ë«»÷ÔËÐÐºó¼´³£×¤¡£
 REM
-REM  å¯åŠ¨é¡ºåºï¼ˆä¾èµ–æ¬¡åºï¼Œä¸å¯é¢ å€’ï¼‰ï¼š
-REM     1) Nacos(8848)  â€”â€” æ³¨å†Œä¸­å¿ƒ/é…ç½®ä¸­å¿ƒï¼Œå¿…é¡»æœ€å…ˆå°±ç»ª
-REM     2) Redis(6379)  â€”â€” ç¼“å­˜
-REM     3) åŽç«¯å¾®æœåŠ¡   â€”â€” blade-auth / gateway / system / workflow / message / formmode / portal / resource(8010,å¯¹è±¡å­˜å‚¨)
-REM     4) å‰ç«¯(8000)   â€”â€” é‡å¯ï¼ˆå…ˆæ€æŽ‰å ç”¨ 8000 çš„æ—§è¿›ç¨‹å†æ‹‰èµ·ï¼‰
+REM  Æô¶¯Ë³Ðò£¨ÒÀÀµ´ÎÐò£¬²»¿Éµßµ¹£©£º
+REM     1) Nacos(8848)  ¡ª¡ª ×¢²áÖÐÐÄ/ÅäÖÃÖÐÐÄ£¬±ØÐë×îÏÈ¾ÍÐ÷
+REM     2) Redis(6379)  ¡ª¡ª »º´æ
+REM     3) ºó¶ËÎ¢·þÎñ   ¡ª¡ª blade-auth / gateway / system / workflow / message / formmode / portal / resource(8010,¶ÔÏó´æ´¢)
+REM     4) Ç°¶Ë(8000)   ¡ª¡ª ÖØÆô£¨ÏÈÉ±µôÕ¼ÓÃ 8000 µÄ¾É½ø³ÌÔÙÀ­Æð£©
 REM
-REM  è¡Œä¸ºï¼šå¯åŠ¨å‰å…ˆæŽ¢ç«¯å£ â€”â€” å·²åœ¨ç›‘å¬çš„ç»„ä»¶ç›´æŽ¥è·³è¿‡ï¼Œä¸ä¼šé‡å¤å¯åŠ¨/ç«¯å£å†²çªã€‚
-REM       æ‰€æœ‰æ—¥å¿—ï¼ˆåŽç«¯å„æœåŠ¡ + å‰ç«¯ + Nacosï¼‰ç»Ÿä¸€è½åˆ° D:\workproject\springbladeandreact\logã€‚
+REM  ÐÐÎª£ºÆô¶¯Ç°ÏÈÌ½¶Ë¿Ú ¡ª¡ª ÒÑÔÚ¼àÌýµÄ×é¼þÖ±½ÓÌø¹ý£¬²»»áÖØ¸´Æô¶¯/¶Ë¿Ú³åÍ»¡£
+REM       ËùÓÐÈÕÖ¾£¨ºó¶Ë¸÷·þÎñ + Ç°¶Ë + Nacos£©Í³Ò»Âäµ½ D:\workproject\springbladeandreact\log¡£
 REM ============================================================================
 setlocal EnableDelayedExpansion
 
 set "JAVA=D:\project\weaver\jdk21\bin\java.exe"
-REM Maven æž„å»ºç»Ÿä¸€å›ºå®š JDK21ï¼ˆç³»ç»Ÿå…¨å±€ JAVA_HOME=jdk25 å¯¹ Maven æ— æ•ˆï¼Œé¿å…åŒå‡»è¿è¡Œæ—¶çŽ¯å¢ƒå·®å¼‚å¯¼è‡´æž„å»ºå¤±è´¥ï¼‰
+REM Maven ¹¹½¨Í³Ò»¹Ì¶¨ JDK21£¨ÏµÍ³È«¾Ö JAVA_HOME=jdk25 ¶Ô Maven ÎÞÐ§£¬±ÜÃâË«»÷ÔËÐÐÊ±»·¾³²îÒìµ¼ÖÂ¹¹½¨Ê§°Ü£©
 set "JAVA_HOME=D:\project\weaver\jdk21"
 set "ROOT=D:\workproject\springbladeandreact\springBlade"
 
-REM ---- ä¸­é—´ä»¶ä¸Žå‰ç«¯è·¯å¾„ ----
+REM ---- ÖÐ¼ä¼þÓëÇ°¶ËÂ·¾¶ ----
 set "NACOS_JAVA_HOME=D:\project\weaver\JDK17"
 set "NACOS_BIN=D:\project\nacos\bin"
 set "REDIS_DIR=D:\project\Redis-x64-3.2.100"
 set "FRONTEND_DIR=D:\workproject\springbladeandreact\ant-design-pro"
-REM ---- ç»Ÿä¸€æ—¥å¿—ç›®å½•ï¼ˆåŽç«¯å„æœåŠ¡ + å‰ç«¯ + Nacos å…¨éƒ¨è½è¿™é‡Œï¼‰----
+REM ---- Í³Ò»ÈÕÖ¾Ä¿Â¼£¨ºó¶Ë¸÷·þÎñ + Ç°¶Ë + Nacos È«²¿ÂäÕâÀï£©----
 set "LOG_DIR=D:\workproject\springbladeandreact\log"
 set "FRONTEND_LOG=%LOG_DIR%\frontend.log"
 
@@ -39,11 +39,11 @@ REM   BUILD_MODULES  modules to build (nested blade-service modules use / )
 set "DO_BUILD=1"
 set "MVN_OPTS=-B -DskipTests"
 set "BUILD_MODULES=blade-auth,blade-gateway,blade-service/blade-system,blade-service/blade-workflow,blade-service/blade-message,blade-service/blade-formmode,blade-service/blade-portal,blade-service/blade-doc,blade-ops/blade-resource"
-REM ---- core/starter æºå¤´ä»“ï¼ˆorg.springblade.core.* æž„ä»¶æ¥æºï¼Œå« blade-core-bootï¼‰----
-REM   blade-tool æ˜¯ç‹¬ç«‹çš„ Maven å·¥ç¨‹ï¼Œå¿…é¡»å…ˆ clean install è¿›æœ¬åœ°ä»“åº“å†æž„å»ºæœ¬å·¥ç¨‹ï¼š
-REM   å¦åˆ™ .m2 é‡Œçš„ blade-core-boot è‹¥æ˜¯æ—§æž„å»ºï¼Œä¼šç¼º org.springblade.core.boot.file.service/dto/vo
-REM   ç­‰æ–°ç±»ï¼Œblade-portal/blade-workflow ç¼–è¯‘å³æŠ¥ã€Œç¨‹åºåŒ… org.springblade.core.boot.file.service
-REM   ä¸å­˜åœ¨ / æ‰¾ä¸åˆ°ç¬¦å· IFileStorageServiceã€ã€‚
+REM ---- core/starter Ô´Í·²Ö£¨org.springblade.core.* ¹¹¼þÀ´Ô´£¬º¬ blade-core-boot£©----
+REM   blade-tool ÊÇ¶ÀÁ¢µÄ Maven ¹¤³Ì£¬±ØÐëÏÈ clean install ½ø±¾µØ²Ö¿âÔÙ¹¹½¨±¾¹¤³Ì£º
+REM   ·ñÔò .m2 ÀïµÄ blade-core-boot ÈôÊÇ¾É¹¹½¨£¬»áÈ± org.springblade.core.boot.file.service/dto/vo
+REM   µÈÐÂÀà£¬blade-portal/blade-workflow ±àÒë¼´±¨¡¸³ÌÐò°ü org.springblade.core.boot.file.service
+REM   ²»´æÔÚ / ÕÒ²»µ½·ûºÅ IFileStorageService¡¹¡£
 set "TOOL_ROOT=D:\workproject\blade-tool"
 
 if not exist "%JAVA%" (
@@ -58,9 +58,9 @@ echo ===== SpringBlade full startup =====
 echo.
 
 REM ============================================================================
-REM 1) Nacosï¼ˆstandaloneï¼‰â€”â€” éœ€ JDK17ï¼Œå°±ç»ªåŽæ‰ç»§ç»­ï¼ˆå¦åˆ™å¾®æœåŠ¡æ³¨å†Œ/æ‹‰é…ç½®ä¼šå¤±è´¥ï¼‰
+REM 1) Nacos£¨standalone£©¡ª¡ª Ðè JDK17£¬¾ÍÐ÷ºó²Å¼ÌÐø£¨·ñÔòÎ¢·þÎñ×¢²á/À­ÅäÖÃ»áÊ§°Ü£©
 REM ============================================================================
-REM [ä¸´æ—¶ç¦ç”¨] Nacos å¯åŠ¨æ®µ â€”â€” æ¢å¤æ–¹æ³•ï¼šåŽ»æŽ‰ä¸‹é¢å„è¡Œè¡Œé¦–çš„ "REM " å³å¯
+REM [ÁÙÊ±½ûÓÃ] Nacos Æô¶¯¶Î ¡ª¡ª »Ö¸´·½·¨£ºÈ¥µôÏÂÃæ¸÷ÐÐÐÐÊ×µÄ "REM " ¼´¿É
 REM echo ---- [1/4] Nacos ----
 REM netstat -ano | findstr "LISTENING" | findstr /C:":8848 " >nul
 REM if %errorlevel%==0 (
@@ -71,9 +71,9 @@ REM     echo [nacos] startup.cmd NOT found: %NACOS_BIN%\startup.cmd
 REM     echo [nacos] WARNING: Nacos not started, later services may fail to register.
 REM   ) else (
 REM     echo [nacos] starting standalone with JAVA_HOME=%NACOS_JAVA_HOME% ...
-REM     REM JAVA_HOME å¿…é¡»è®¾åœ¨ã€Œæœ¬è„šæœ¬ã€çŽ¯å¢ƒé‡Œè®©å­ cmd ç»§æ‰¿ï¼š
-REM     REM è‹¥å†™æˆ start ... cmd /c "set JAVA_HOME=... && startup.cmd"ï¼Œå­è¿›ç¨‹çš„ %JAVA_HOME% å±•å¼€ä¸åˆ°ï¼Œ
-REM     REM startup.cmd ä¼šç›´æŽ¥æŠ¥ "Please set the JAVA_HOME variable" å¹¶é€€å‡ºã€‚
+REM     REM JAVA_HOME ±ØÐëÉèÔÚ¡¸±¾½Å±¾¡¹»·¾³ÀïÈÃ×Ó cmd ¼Ì³Ð£º
+REM     REM ÈôÐ´³É start ... cmd /c "set JAVA_HOME=... && startup.cmd"£¬×Ó½ø³ÌµÄ %JAVA_HOME% Õ¹¿ª²»µ½£¬
+REM     REM startup.cmd »áÖ±½Ó±¨ "Please set the JAVA_HOME variable" ²¢ÍË³ö¡£
 REM     set "JAVA_HOME=%NACOS_JAVA_HOME%"
 REM     start "nacos" /min cmd /c "cd /d %NACOS_BIN% && startup.cmd -m standalone > %LOG_DIR%\nacos_start.log 2>&1"
 REM     echo [nacos] waiting for 8848 to be ready ^(max ~60s^) ...
@@ -96,7 +96,7 @@ echo.
 REM ============================================================================
 REM 2) Redis
 REM ============================================================================
-REM [ä¸´æ—¶ç¦ç”¨] Redis å¯åŠ¨æ®µ â€”â€” æ¢å¤æ–¹æ³•ï¼šåŽ»æŽ‰ä¸‹é¢å„è¡Œè¡Œé¦–çš„ "REM " å³å¯
+REM [ÁÙÊ±½ûÓÃ] Redis Æô¶¯¶Î ¡ª¡ª »Ö¸´·½·¨£ºÈ¥µôÏÂÃæ¸÷ÐÐÐÐÊ×µÄ "REM " ¼´¿É
 REM echo ---- [2/4] Redis ----
 REM netstat -ano | findstr "LISTENING" | findstr /C:":6379 " >nul
 REM if %errorlevel%==0 (
@@ -113,37 +113,37 @@ REM )
 echo.
 
 REM ============================================================================
-REM 3) åŽç«¯å¾®æœåŠ¡
+REM 3) ºó¶ËÎ¢·þÎñ
 REM ============================================================================
 echo ---- [3/4] backend services ----
 REM rebuild before start if DO_BUILD=1 (see switch at top)
 if "%DO_BUILD%"=="1" (
   call :stop
   if !errorlevel! neq 0 (
-    echo [ERROR] æž„å»ºä¸­æ­¢ï¼šæœåŠ¡è¿›ç¨‹æœªèƒ½åœæ­¢ï¼Œjar ä»è¢«å ç”¨ã€‚è¯·æ‰‹åŠ¨ç»“æŸåŽé‡è¯•ã€‚
+    echo [ERROR] ¹¹½¨ÖÐÖ¹£º·þÎñ½ø³ÌÎ´ÄÜÍ£Ö¹£¬jar ÈÔ±»Õ¼ÓÃ¡£ÇëÊÖ¶¯½áÊøºóÖØÊÔ¡£
     pause
     exit /b 1
   )
   call :checkjars
   if !errorlevel! neq 0 (
-    echo [ERROR] æž„å»ºä¸­æ­¢ï¼šä»æœ‰è¿›ç¨‹æŒæœ‰æœåŠ¡ jarã€‚è¯·ç»“æŸåŽé‡è¯•ã€‚
+    echo [ERROR] ¹¹½¨ÖÐÖ¹£ºÈÔÓÐ½ø³Ì³ÖÓÐ·þÎñ jar¡£Çë½áÊøºóÖØÊÔ¡£
     pause
     exit /b 1
   )
   call :buildtool
   if !errorlevel! neq 0 (
-    echo [ERROR] æž„å»ºä¸­æ­¢ï¼šblade-tool^(core/starter^) æž„å»ºå¤±è´¥ï¼Œ.m2 ä¸­çš„æ ¸å¿ƒæž„ä»¶ä¸æ˜¯æœ€æ–°ï¼Œä¸å¯åŠ¨æœåŠ¡ã€‚
+    echo [ERROR] ¹¹½¨ÖÐÖ¹£ºblade-tool^(core/starter^) ¹¹½¨Ê§°Ü£¬.m2 ÖÐµÄºËÐÄ¹¹¼þ²»ÊÇ×îÐÂ£¬²»Æô¶¯·þÎñ¡£
     pause
     exit /b 1
   )
   call :build
   if !errorlevel! neq 0 (
-    echo [ERROR] æž„å»ºä¸­æ­¢ï¼šMaven æž„å»ºå¤±è´¥ï¼Œä¸å¯åŠ¨æœåŠ¡ï¼ˆé¿å…æ—§ jar å†’å……æˆåŠŸï¼‰ã€‚
+    echo [ERROR] ¹¹½¨ÖÐÖ¹£ºMaven ¹¹½¨Ê§°Ü£¬²»Æô¶¯·þÎñ£¨±ÜÃâ¾É jar Ã°³ä³É¹¦£©¡£
     pause
     exit /b 1
   )
 )
-REM           åç§°            ç«¯å£   jar è·¯å¾„                                    æ—¥å¿—è·¯å¾„(ç»Ÿä¸€åˆ° %LOG_DIR%)
+REM           Ãû³Æ            ¶Ë¿Ú   jar Â·¾¶                                    ÈÕÖ¾Â·¾¶(Í³Ò»µ½ %LOG_DIR%)
 call :start blade-auth      8100  "%ROOT%\blade-auth\target\blade-auth.jar"                    "%LOG_DIR%\blade-auth.log"
 call :start blade-gateway    81   "%ROOT%\blade-gateway\target\blade-gateway.jar"              "%LOG_DIR%\blade-gateway.log"
 call :start blade-system    8106  "%ROOT%\blade-service\blade-system\target\blade-system.jar" "%LOG_DIR%\blade-system.log"
@@ -156,14 +156,14 @@ call :start blade-doc       8120  "%ROOT%\blade-service\blade-doc\target\blade-d
 
 echo.
 echo ===== waiting for backend startup ^(45s^) =====
-REM ç”¨ ping åšç­‰å¾…è€Œéž timeoutï¼šåŽè€…åœ¨ stdin è¢«é‡å®šå‘æ—¶ä¼šç›´æŽ¥
-REM "Input redirection is not supported" é€€å‡ºï¼Œå¯¼è‡´çœ‹ä¸åˆ°æœ«å°¾çš„ç«¯å£æ ¸éªŒç»“æžœã€‚
+REM ÓÃ ping ×öµÈ´ý¶ø·Ç timeout£ººóÕßÔÚ stdin ±»ÖØ¶¨ÏòÊ±»áÖ±½Ó
+REM "Input redirection is not supported" ÍË³ö£¬µ¼ÖÂ¿´²»µ½Ä©Î²µÄ¶Ë¿ÚºËÑé½á¹û¡£
 ping -n 46 127.0.0.1 >nul
 
 REM ============================================================================
-REM 4) å‰ç«¯ï¼ˆé‡å¯ï¼šå…ˆæ€æŽ‰å ç”¨ 8000 çš„æ—§è¿›ç¨‹ï¼‰
+REM 4) Ç°¶Ë£¨ÖØÆô£ºÏÈÉ±µôÕ¼ÓÃ 8000 µÄ¾É½ø³Ì£©
 REM ============================================================================
-REM [ä¸´æ—¶ç¦ç”¨] å‰ç«¯é‡å¯æ®µ â€”â€” æ¢å¤æ–¹æ³•ï¼šåŽ»æŽ‰ä¸‹é¢å„è¡Œè¡Œé¦–çš„ "REM " å³å¯
+REM [ÁÙÊ±½ûÓÃ] Ç°¶ËÖØÆô¶Î ¡ª¡ª »Ö¸´·½·¨£ºÈ¥µôÏÂÃæ¸÷ÐÐÐÐÊ×µÄ "REM " ¼´¿É
 REM echo.
 REM echo ---- [4/4] frontend restart ----
 REM set "FE_PID="
@@ -197,33 +197,33 @@ exit /b 0
 REM ---------------------------------------------------------------------------
 :stop
 echo [stop] stopping running backend services to release jar locks before build ...
-REM 1) æŒ‰ç«¯å£æ€ï¼ˆå¿«é€Ÿè·¯å¾„ï¼‰
+REM 1) °´¶Ë¿ÚÉ±£¨¿ìËÙÂ·¾¶£©
 for %%p in (8100 81 8106 8111 8130 8140 8400 8010 8120) do (
   for /f "tokens=5" %%a in ('netstat -ano ^| findstr "LISTENING" ^| findstr /C:":%%p "') do (
     echo [stop] killing PID %%a on port %%p
     taskkill /F /T /PID %%a >nul 2>&1
   )
 )
-REM 2) å…œåº• + ç­‰å¾…ï¼šæ€æŽ‰æ‰€æœ‰ä»æŒæœ‰æœåŠ¡ jar çš„ java è¿›ç¨‹ï¼Œå¹¶ç­‰åˆ°å®ƒä»¬çœŸæ­£é€€å‡ºã€‚
-REM    åªå‘ taskkill ä¸å¤Ÿ â€”â€” JVM è¢«å¼ºæ€åŽæ–‡ä»¶å¥æŸ„é‡Šæ”¾æœ‰å»¶è¿Ÿï¼Œmaven repackage ç´§æŽ¥ç€
-REM    å°±ä¼šæ’žä¸Š "Unable to rename ...jar to ...jar.original"ï¼Œå¯¼è‡´æ•´ä¸ªæž„å»ºå¤±è´¥ã€‚
-REM    è¿™é‡Œé™å®š springBlade è·¯å¾„ä¸‹çš„ blade-*.jarï¼Œä¸ä¼šè¯¯æ€ Nacos/å…¶å®ƒ javaã€‚
+REM 2) ¶µµ× + µÈ´ý£ºÉ±µôËùÓÐÈÔ³ÖÓÐ·þÎñ jar µÄ java ½ø³Ì£¬²¢µÈµ½ËüÃÇÕæÕýÍË³ö¡£
+REM    Ö»·¢ taskkill ²»¹» ¡ª¡ª JVM ±»Ç¿É±ºóÎÄ¼þ¾ä±úÊÍ·ÅÓÐÑÓ³Ù£¬maven repackage ½ô½Ó×Å
+REM    ¾Í»á×²ÉÏ "Unable to rename ...jar to ...jar.original"£¬µ¼ÖÂÕû¸ö¹¹½¨Ê§°Ü¡£
+REM    ÕâÀïÏÞ¶¨ springBlade Â·¾¶ÏÂµÄ blade-*.jar£¬²»»áÎóÉ± Nacos/ÆäËü java¡£
 powershell -NoProfile -Command "$m={ $_.Name -eq 'java.exe' -and $_.CommandLine -match 'springBlade' -and $_.CommandLine -match 'blade-[a-zA-Z-]+\.jar' }; $p=Get-CimInstance Win32_Process | Where-Object $m; if($p){ $p | ForEach-Object { Write-Host ('[stop] killing stale java PID ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }; $dl=(Get-Date).AddSeconds(30); while((Get-Date) -lt $dl){ $p=Get-CimInstance Win32_Process | Where-Object $m; if(-not $p){break}; Start-Sleep -Milliseconds 1500 }; if($p){ $p | ForEach-Object { Write-Host ('[stop] STILL RUNNING PID ' + $_.ProcessId) }; exit 1 }; Write-Host '[stop] all service java processes exited, jar handles released.'"
 exit /b %errorlevel%
 
 REM ---------------------------------------------------------------------------
 :checkjars
-REM é¢„æ£€ï¼šæ˜¯å¦ä»æœ‰è¿›ç¨‹æŒæœ‰æœåŠ¡ jarï¼ˆå­˜åœ¨åˆ™ maven repackage å¿…ç„¶é”æ­»ï¼‰ã€‚
+REM Ô¤¼ì£ºÊÇ·ñÈÔÓÐ½ø³Ì³ÖÓÐ·þÎñ jar£¨´æÔÚÔò maven repackage ±ØÈ»ËøËÀ£©¡£
 echo [check] verifying no process holds service jars ...
 powershell -NoProfile -Command "$m={ $_.Name -eq 'java.exe' -and $_.CommandLine -match 'springBlade' -and $_.CommandLine -match 'blade-[a-zA-Z-]+\.jar' }; $p=Get-CimInstance Win32_Process | Where-Object $m; if($p){ $p | ForEach-Object { Write-Host ('[check] LOCKED: PID ' + $_.ProcessId + ' -> ' + $_.CommandLine) }; exit 1 }; Write-Host '[check] OK: no process holds service jars.'"
 exit /b %errorlevel%
 
 REM ---------------------------------------------------------------------------
 :buildtool
-REM core/starter æºå¤´ä»“ï¼ˆblade-core-boot / blade-core-tool / blade-starter-* ç­‰ï¼‰ï¼š
-REM å¿…é¡» clean install è¿›æœ¬åœ°ä»“åº“ï¼Œæœ¬å·¥ç¨‹æ‰èƒ½è§£æžåˆ°æœ€æ–°çš„ org.springblade.core.* æž„ä»¶ã€‚
-REM å…¸åž‹æ•…éšœï¼š.m2 çš„ blade-core-boot æ˜¯æ—§ jarï¼Œç¼º org.springblade.core.boot.file.service ç­‰åŒ…ï¼Œ
-REM blade-portal ç¼–è¯‘æŠ¥ã€Œç¨‹åºåŒ…ä¸å­˜åœ¨ / æ‰¾ä¸åˆ°ç¬¦å· IFileStorageServiceã€ã€‚
+REM core/starter Ô´Í·²Ö£¨blade-core-boot / blade-core-tool / blade-starter-* µÈ£©£º
+REM ±ØÐë clean install ½ø±¾µØ²Ö¿â£¬±¾¹¤³Ì²ÅÄÜ½âÎöµ½×îÐÂµÄ org.springblade.core.* ¹¹¼þ¡£
+REM µäÐÍ¹ÊÕÏ£º.m2 µÄ blade-core-boot ÊÇ¾É jar£¬È± org.springblade.core.boot.file.service µÈ°ü£¬
+REM blade-portal ±àÒë±¨¡¸³ÌÐò°ü²»´æÔÚ / ÕÒ²»µ½·ûºÅ IFileStorageService¡¹¡£
 if not exist "%TOOL_ROOT%\pom.xml" (
   echo [buildtool] ERROR: blade-tool pom not found: %TOOL_ROOT%\pom.xml
   exit /b 1
@@ -238,7 +238,7 @@ echo [buildtool] installing blade-tool ^(core/starter^) into local repo ...
 pushd "%TOOL_ROOT%"
 echo [buildtool] cmd: %MAVEN% %MVN_OPTS% clean install
 echo [buildtool] maven output: %LOG_DIR%\maven-tool-build.log
-REM åŒæ ·å¿…é¡»ç”¨ callï¼šmvn æ˜¯ mvn.cmdï¼ˆæ‰¹å¤„ç†ï¼‰ï¼Œç›´æŽ¥è°ƒç”¨ä¼šç ´å call æ ˆã€‚
+REM Í¬Ñù±ØÐëÓÃ call£ºmvn ÊÇ mvn.cmd£¨Åú´¦Àí£©£¬Ö±½Óµ÷ÓÃ»áÆÆ»µ call Õ»¡£
 call "%MAVEN%" %MVN_OPTS% clean install > "%LOG_DIR%\maven-tool-build.log" 2>&1
 set "TOOL_RC=%errorlevel%"
 popd
@@ -252,9 +252,9 @@ exit /b 0
 REM ---------------------------------------------------------------------------
 :build
 echo [build] rebuilding backend jars via Maven ^(DO_BUILD=1^) ...
-REM å¿…é¡»å– where mvn è¿”å›žçš„å®Œæ•´è·¯å¾„ï¼šè‹¥ç›´æŽ¥ set MAVEN=mvnï¼Œä¸‹é¢ call "%MAVEN%" ä¼šå˜æˆ
-REM call "mvn"ï¼Œè€Œ cmd å¯¹å¸¦å¼•å·çš„åå­—ä¸åš PATHEXT æ‰©å±•ï¼Œæ‰¾ä¸åˆ° mvn.cmdï¼Œ
-REM å¯¼è‡´æž„å»ºé™é»˜å¤±è´¥ï¼ˆrc=1ã€æ— ä»»ä½•è¾“å‡ºã€æŠ¥é”™ä¿¡æ¯ç»•è¿‡é‡å®šå‘ï¼‰ï¼Œæ—§ jar è¢«ç»§ç»­ä½¿ç”¨ã€‚
+REM ±ØÐëÈ¡ where mvn ·µ»ØµÄÍêÕûÂ·¾¶£ºÈôÖ±½Ó set MAVEN=mvn£¬ÏÂÃæ call "%MAVEN%" »á±ä³É
+REM call "mvn"£¬¶ø cmd ¶Ô´øÒýºÅµÄÃû×Ö²»×ö PATHEXT À©Õ¹£¬ÕÒ²»µ½ mvn.cmd£¬
+REM µ¼ÖÂ¹¹½¨¾²Ä¬Ê§°Ü£¨rc=1¡¢ÎÞÈÎºÎÊä³ö¡¢±¨´íÐÅÏ¢ÈÆ¹ýÖØ¶¨Ïò£©£¬¾É jar ±»¼ÌÐøÊ¹ÓÃ¡£
 set "MAVEN="
 for /f "delims=" %%i in ('where mvn 2^>nul') do set "MAVEN=%%i"
 if not defined MAVEN (

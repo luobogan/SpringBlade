@@ -5,9 +5,12 @@ import org.springblade.workflow.odoc.entity.WfOdocDict;
 import org.springblade.workflow.odoc.entity.WfOdocNumber;
 import org.springblade.workflow.odoc.mapper.WfOdocDictMapper;
 import org.springblade.workflow.odoc.mapper.WfOdocNumberMapper;
+import org.springblade.workflow.odoc.service.IWfOdocNumberAbbrService;
 import org.springblade.workflow.odoc.service.IWfOdocNumberReservedService;
+import org.springblade.workflow.odoc.service.IWfOdocNumberSeqService;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,11 +41,15 @@ class WfOdocNumberFormatTest {
 		WfOdocNumberMapper numberMapper = mock(WfOdocNumberMapper.class);
 		WfOdocDictMapper dictMapper = mock(WfOdocDictMapper.class);
 		IWfOdocNumberReservedService reserved = mock(IWfOdocNumberReservedService.class);
+		IWfOdocNumberSeqService seq = mock(IWfOdocNumberSeqService.class);
+		IWfOdocNumberAbbrService abbr = mock(IWfOdocNumberAbbrService.class);
 		when(numberMapper.selectList(any())).thenReturn(List.of(rule));
+		when(reserved.activeSerialSet(any())).thenReturn(Set.of());
+		when(seq.previewSerial(any(), any())).thenReturn(1);
 		if (abbrDict != null) {
 			when(dictMapper.selectById(abbrDict.getId())).thenReturn(abbrDict);
 		}
-		return new WfOdocNumberServiceImpl(numberMapper, reserved, dictMapper);
+		return new WfOdocNumberServiceImpl(numberMapper, reserved, dictMapper, seq, abbr);
 	}
 
 	@Test

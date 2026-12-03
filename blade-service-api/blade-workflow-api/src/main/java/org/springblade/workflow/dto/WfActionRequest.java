@@ -1,6 +1,7 @@
-package org.springblade.workflow.action;
+package org.springblade.workflow.dto;
 
 import lombok.Data;
+import org.springblade.workflow.spi.IWfCustomAction;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -8,7 +9,7 @@ import java.util.Map;
 /**
  * 自定义接口动作的执行上下文（按{@code RequestInfo}）。
  *
- * <p>由 {@link WfActionExecutor} 组装后传给 {@link IWfCustomAction#execute(WfActionRequest)}。</p>
+ * <p>由工作流执行器组装后传给 {@link IWfCustomAction#execute(WfActionRequest)}。</p>
  */
 @Data
 public class WfActionRequest {

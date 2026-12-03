@@ -140,6 +140,35 @@ public class WfOperatorResolver {
     }
 
     /**
+     * 按<b>调用方给定</b>的操作者集合解析办理人（不读 {@code wf_node_operator} 表）。
+     *
+     * <p>用于「督办者设置」这类<b>流程级</b>配置：督办者类型与节点操作者同源
+     * （E9 的督办类型下拉即复用「节点操作者设置」那套 {@code OperatorItemType}），
+     * 因此直接复用本解析器，避免第二套类型解析逻辑。</p>
+     *
+     * @param operators       操作者集合（opType/objId/bhxj/matrixJson 会被读取）
+     * @param formData        表单数据（供「字段-人员」类与矩阵条件取值）
+     * @param starter         流程发起人（供「创建人」类）
+     * @param currentOperator 到达当前节点的办理人（供「本部门(19)」类）
+     * @return 人员ID集合（已去重、已剔除无效人员）；为空表示无法解析
+     */
+    public List<Long> resolveOperators(List<WfNodeOperator> operators,
+                                        Map<String, Object> formData,
+                                        Long starter, Long currentOperator) {
+        if (operators == null || operators.isEmpty()) {
+            return List.of();
+        }
+        if (formData == null) {
+            formData = Map.of();
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (WfNodeOperator op : operators) {
+            ids.addAll(resolveByType(op, starter, currentOperator, formData));
+        }
+        return new ArrayList<>(filterActive(ids));
+    }
+
+    /**
      * 同 {@link #resolve}，但表单数据由调用方直接传入。
      *
      * <p>供「流程测试」使用：测试走的是<b>配置走查</b>，没有真实实例与表单快照，

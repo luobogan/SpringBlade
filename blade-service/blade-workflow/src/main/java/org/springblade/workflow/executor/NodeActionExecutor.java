@@ -1,4 +1,4 @@
-package org.springblade.workflow.action;
+package org.springblade.workflow.executor;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.extern.slf4j.Slf4j;
@@ -111,6 +111,10 @@ public class NodeActionExecutor {
             doExecute(inst, node, phase, script, operator);
         } catch (Exception e) {
             if ("stop".equals(WfNodeSettingsUtil.exceptionMode(node))) {
+                // 业务异常原样抛给界面，不加「节点附加操作」等内部文案
+                if (e instanceof ServiceException) {
+                    throw (ServiceException) e;
+                }
                 throw new ServiceException("节点附加操作执行失败（流程异常处理=中断）：" + e.getMessage());
             }
             log.warn("[blade-workflow] 节点附加操作执行失败，按「继续」跳过. instId={}, nodeKey={}, phase={}",

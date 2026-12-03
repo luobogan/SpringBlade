@@ -1,8 +1,8 @@
 package org.springblade.workflow.action.demo;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springblade.workflow.action.IWfCustomAction;
-import org.springblade.workflow.action.WfActionRequest;
+import org.springblade.workflow.spi.IWfCustomAction;
+import org.springblade.workflow.dto.WfActionRequest;
 import org.springframework.stereotype.Component;
 
 /**

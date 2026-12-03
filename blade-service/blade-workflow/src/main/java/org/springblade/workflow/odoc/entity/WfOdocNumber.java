@@ -62,6 +62,15 @@ public class WfOdocNumber extends TenantEntity {
     @Schema(description = "绑定套红模板(文号型 select_value=-{id}-100)")
     private String mouldIds;
 
+    @Schema(description = "编号组成 JSON（分段：固定字符串/年/月/流水/表单字段）")
+    private String composeJson;
+
+    @Schema(description = "流水规则 JSON（流程/日期独立流水、年或月、对应字段）")
+    private String serialRuleJson;
+
+    @Schema(description = "起始编号 JSON（按年/月设置起始流水）")
+    private String startSerialJson;
+
     @Schema(description = "是否启用")
     private Integer isOpen;
 

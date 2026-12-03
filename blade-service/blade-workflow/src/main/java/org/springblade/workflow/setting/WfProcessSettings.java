@@ -135,8 +135,6 @@ public class WfProcessSettings {
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class AdvancedSettings {
-        private Boolean forceRecallEnabled;
-        private Boolean forceInterveneEnabled;
         private Map<String, Object> specialOperates = new HashMap<>();
         private Map<String, Object> plan = new HashMap<>();
         private Map<String, Object> number = new HashMap<>();

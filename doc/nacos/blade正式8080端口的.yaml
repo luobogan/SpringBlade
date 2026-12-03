@@ -156,6 +156,8 @@ blade:
       - /definition/**
       # blade-workflow：自定义操作（意见文本）
       - /custom-operation/**
+      # blade-workflow：自定义接口动作的在线 Java 源码（含 && < >，被转义成 &amp; 后无法编译）
+      - /custom-action/**
       # blade-workflow：子流程操作（说明文本）
       - /subflow/**
   secure:

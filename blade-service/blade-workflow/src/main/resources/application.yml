@@ -50,6 +50,15 @@ blade:
     # 开启前须满足方案C三项兜底：strict-event-fail=false + drift-reconcile-enabled=true + deadletter-alarm-enabled=true。
     async-executor-enabled: false
   workflow:
+    # 自定义接口动作的在线 Java 源码编译（dev 已显式开启；生产请保持关闭）：
+    # 开启等于允许「流程管理员」角色在服务端执行任意 Java；开启后仍需审核通过才热加载生效。
+    # 注意：若 Nacos 的 blade-workflow-dev.yaml 也配了 blade.workflow.dynamic-action，以 Nacos 为准。
+    dynamic-action:
+      enabled: true
+      approval-required: true
+      # 源码待审核通知接收人（blade_user.id）；审核人在消息中心预览代码并通过/驳回
+      auditor-user-ids:
+        - 676
     # 待办/已办读源（注意：是【直接值】，不是 .enabled —— WfTaskActReader 读 ${blade.workflow.task-read-source}）：
     #   wf  = wf_task（默认，零行为变化）
     #   act = ACT_RU_TASK / ACT_HI_TASKINST（去 wf_ 表）
