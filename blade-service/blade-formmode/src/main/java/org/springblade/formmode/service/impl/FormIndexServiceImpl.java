@@ -7,9 +7,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.formmode.entity.FormIndex;
+import org.springblade.formmode.entity.WorkflowBill;
 import org.springblade.formmode.mapper.FormIndexMapper;
 import org.springblade.formmode.service.IDynamicTableService;
 import org.springblade.formmode.service.IFormIndexService;
+import org.springblade.formmode.service.IWorkflowBillService;
 import org.springblade.formmode.utils.TableNameUtil;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -42,10 +44,13 @@ public class FormIndexServiceImpl extends ServiceImpl<FormIndexMapper, FormIndex
 
     private final JdbcTemplate jdbcTemplate;
     private final IDynamicTableService dynamicTableService;
+    private final IWorkflowBillService workflowBillService;
 
-    public FormIndexServiceImpl(JdbcTemplate jdbcTemplate, IDynamicTableService dynamicTableService) {
+    public FormIndexServiceImpl(JdbcTemplate jdbcTemplate, IDynamicTableService dynamicTableService,
+                                IWorkflowBillService workflowBillService) {
         this.jdbcTemplate = jdbcTemplate;
         this.dynamicTableService = dynamicTableService;
+        this.workflowBillService = workflowBillService;
     }
 
     @Override
@@ -186,9 +191,9 @@ public class FormIndexServiceImpl extends ServiceImpl<FormIndexMapper, FormIndex
     }
 
     private String resolveTable(String formId, Integer detailTable) {
-        // billId 与物理表名不一定同号（如 billId=4 -> formtable_main_5），必须以 workflow_bill.table_name 为准
-        String mainTable = jdbcTemplate.queryForObject(
-                "SELECT table_name FROM workflow_bill WHERE id = ?", String.class, Long.valueOf(formId));
+        // billId 与物理表名不一定同号（如 billId=4 -> formtable_main_5），必须以表单定义的 tableName 为准
+        WorkflowBill bill = workflowBillService.getById(Long.valueOf(formId));
+        String mainTable = bill == null ? null : bill.getTableName();
         if (StringUtil.isBlank(mainTable)) {
             return null;
         }
