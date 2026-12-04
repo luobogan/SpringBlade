@@ -58,10 +58,23 @@ public interface IWfSuperviseService {
 	/**
 	 * 督办列表（对应 E9 督办中心列表）。
 	 *
-	 * @param superviseType 页签：0全部 1未督办 2已督办 3我被督办
+	 * @param superviseType 页签：0全部 1未督办 2已督办 3我的关注（E9 tabid=3，在「我作为督办人」内按关注表再筛）
 	 * @param title         流程标题模糊过滤
 	 */
 	IPage<SuperviseVO> page(Integer superviseType, String title, int current, int size);
+
+	/**
+	 * 关注/取消关注某条督办实例（E9 workflow_attention 增删语义，切换式）。
+	 *
+	 * @param instId 流程实例ID
+	 * @return true=已关注，false=已取消关注
+	 */
+	boolean toggleAttention(Long instId);
+
+	/**
+	 * 查询我关注了哪些实例（供列表批量打星标）。
+	 */
+	java.util.Set<Long> listMyAttentionIds();
 
 	/**
 	 * 我作为督办人的未办结数量（角标）。

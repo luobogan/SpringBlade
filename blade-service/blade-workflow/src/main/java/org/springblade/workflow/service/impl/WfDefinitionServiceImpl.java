@@ -350,6 +350,16 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         return new ArrayList<>();
     }
 
+    @Override
+    public List<WfProcessNode> loadDraftNodes(Long defId) {
+        List<WfProcessNode> fromDraft = draftNodes(defId);
+        if (!fromDraft.isEmpty()) {
+            return fromDraft;
+        }
+        // 草稿为空（极端：新建定义还没画完）时回退统一读源，避免设计器白屏。
+        return loadNodes(defId);
+    }
+
     /**
      * 读「草稿」BPMN（{@code wf_process_definition.bpmn_xml}）里的节点列表，供<b>未部署</b>定义在
      * 设计期展示/配置节点使用（{@link #loadNodes} 的兜底分支）。

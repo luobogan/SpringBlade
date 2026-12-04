@@ -63,6 +63,14 @@ public interface IWfDefinitionService {
     List<WfProcessNode> loadNodes(Long defId);
 
     /**
+     * 设计态节点列表：只读草稿 BPMN（不锚定已部署 procDefId）。
+     *
+     * <p>设计器保存只写草稿 bpmn_xml；若仍按 procDefId 读已部署模型，
+     * 右侧配置面板与画布角标会回退到旧数字。设计态专用，运行期勿调用。</p>
+     */
+    List<WfProcessNode> loadDraftNodes(Long defId);
+
+    /**
      * 配置节点操作者（整体覆盖）
      */
     boolean configOperator(Long defId, String nodeKey, List<WfNodeOperator> operators);

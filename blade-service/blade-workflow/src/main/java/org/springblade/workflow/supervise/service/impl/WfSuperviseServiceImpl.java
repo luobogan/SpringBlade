@@ -2,6 +2,7 @@ package org.springblade.workflow.supervise.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +30,10 @@ import org.springblade.workflow.service.IWfTaskService;
 import org.springblade.workflow.service.helper.WfTaskActReader;
 import org.springblade.workflow.supervise.entity.WfSuperviseConfig;
 import org.springblade.workflow.supervise.entity.WfSuperviseOperator;
+import org.springblade.workflow.supervise.entity.WfWorkflowAttention;
 import org.springblade.workflow.supervise.mapper.WfSuperviseConfigMapper;
 import org.springblade.workflow.supervise.mapper.WfSuperviseOperatorMapper;
+import org.springblade.workflow.supervise.mapper.WfWorkflowAttentionMapper;
 import org.springblade.workflow.supervise.service.IWfSuperviseService;
 import org.springblade.workflow.supervise.vo.SuperviseConfigVO;
 import org.springblade.workflow.supervise.vo.SuperviseVO;
@@ -81,6 +84,7 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 
 	private final WfSuperviseConfigMapper configMapper;
 	private final WfSuperviseOperatorMapper operatorMapper;
+	private final WfWorkflowAttentionMapper attentionMapper;
 	private final WfInstanceMapper instanceMapper;
 	private final WfTaskMapper taskMapper;
 	private final WfProcessNodeMapper nodeMapper;
@@ -360,24 +364,27 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 	@Override
 	public IPage<SuperviseVO> page(Integer superviseType, String title, int current, int size) {
 		Long me = SecureUtil.getUserId();
-		// superviseType 口径（对齐 E9 督办中心页签）：
+		// superviseType 口径（对齐 E9 督办中心页签 GetTreeCmd）：
 		//   0 全部（我作为督办人的全部记录）
 		//   1 未督办（log_type != 's'）
 		//   2 已督办（log_type = 's'）
-		//   3 我被督办（starter_id = 我，即别人在督我的单）
+		//   3 我的关注（E9 tabid=3：仍以「我作为督办人」为基础，再按 workflow_attention 过滤）
 		int tab = superviseType == null ? 0 : superviseType;
+		Set<Long> myAttentionIds = (tab == 3) ? listMyAttentionIds() : Collections.emptySet();
+		if (tab == 3 && myAttentionIds.isEmpty()) {
+			// 没有任何关注 → 直接返回空页，避免 in(空集) 的 SQL 方言问题
+			return new Page<>(current < 1 ? 1 : current, size < 1 ? 10 : size, 0);
+		}
 		LambdaQueryWrapper<WfSuperviseOperator> qw = Wrappers.<WfSuperviseOperator>lambdaQuery()
-			.eq(WfSuperviseOperator::getIsTest, 0);
+			.eq(WfSuperviseOperator::getIsTest, 0)
+			.eq(WfSuperviseOperator::getSupervisorId, me);
 		if (tab == 3) {
-			qw.eq(WfSuperviseOperator::getStarterId, me);
-		} else {
-			qw.eq(WfSuperviseOperator::getSupervisorId, me);
-			if (tab == 1) {
-				qw.and(w -> w.isNull(WfSuperviseOperator::getLogType)
-					.or().ne(WfSuperviseOperator::getLogType, WfSuperviseOperator.LOG_TYPE_SUPERVISED));
-			} else if (tab == 2) {
-				qw.eq(WfSuperviseOperator::getLogType, WfSuperviseOperator.LOG_TYPE_SUPERVISED);
-			}
+			qw.in(WfSuperviseOperator::getInstanceId, myAttentionIds);
+		} else if (tab == 1) {
+			qw.and(w -> w.isNull(WfSuperviseOperator::getLogType)
+				.or().ne(WfSuperviseOperator::getLogType, WfSuperviseOperator.LOG_TYPE_SUPERVISED));
+		} else if (tab == 2) {
+			qw.eq(WfSuperviseOperator::getLogType, WfSuperviseOperator.LOG_TYPE_SUPERVISED);
 		}
 		qw.orderByDesc(WfSuperviseOperator::getCreateTime);
 		Page<WfSuperviseOperator> page = operatorMapper.selectPage(
@@ -405,6 +412,26 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 			}
 		});
 		Map<Long, String> userNames = userNames(allUserIds);
+		// 「我的关注」星标：非第4页签也要回显，故统一查一次
+		Set<Long> attentionIds = (tab == 3) ? myAttentionIds : listMyAttentionIds();
+		// 「未操作者」：当前节点尚未办理的人（E9 getUnoperatorNew 同语义）
+		Map<Long, String> unoperatorNamesMap = new LinkedHashMap<>();
+		if (taskActReader.actRead()) {
+			for (Long instId : instIds) {
+				List<WfTask> actTasks = taskActReader.activeTasksFromAct(instId, null, null, false);
+				if (actTasks.isEmpty()) {
+					continue;
+				}
+				Set<Long> uids = actTasks.stream().map(WfTask::getAssignee)
+					.filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
+				if (!uids.isEmpty()) {
+					Map<Long, String> names = userNames(uids);
+					String joined = uids.stream().map(u -> names.getOrDefault(u, String.valueOf(u)))
+						.collect(Collectors.joining("，"));
+					unoperatorNamesMap.put(instId, joined);
+				}
+			}
+		}
 
 		List<SuperviseVO> rows = new ArrayList<>(records.size());
 		for (WfSuperviseOperator s : records) {
@@ -415,11 +442,56 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 					continue;
 				}
 			}
-			rows.add(toSuperviseVO(s, inst, defNames, userNames));
+			rows.add(toSuperviseVO(s, inst, defNames, userNames, attentionIds, unoperatorNamesMap));
 		}
 		Page<SuperviseVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
 		voPage.setRecords(rows);
 		return voPage;
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public boolean toggleAttention(Long instId) {
+		Long me = SecureUtil.getUserId();
+		if (instId == null || me == null) {
+			throw new ServiceException("参数不完整，无法关注");
+		}
+		WfWorkflowAttention exists = attentionMapper.selectOne(
+			Wrappers.<WfWorkflowAttention>lambdaQuery()
+				.eq(WfWorkflowAttention::getInstId, instId)
+				.eq(WfWorkflowAttention::getUserId, me)
+				.last("LIMIT 1"));
+		if (exists != null) {
+			// 物理删除：唯一键 (inst_id,user_id) 不含 is_deleted，取关后可再次关注
+			attentionMapper.deleteById(exists.getId());
+			return false;
+		}
+		WfWorkflowAttention row = new WfWorkflowAttention();
+		row.setId(IdWorker.getId());
+		row.setInstId(instId);
+		row.setUserId(me);
+		row.setUserType(0);
+		LocalDateTime now = LocalDateTime.now();
+		row.setOperateDate(now);
+		row.setOperateTime(now);
+		row.setCreateTime(new Date());
+		row.setUpdateTime(new Date());
+		attentionMapper.insert(row);
+		return true;
+	}
+
+	@Override
+	public Set<Long> listMyAttentionIds() {
+		Long me = SecureUtil.getUserId();
+		if (me == null) {
+			return Collections.emptySet();
+		}
+		List<WfWorkflowAttention> rows = attentionMapper.selectList(
+			Wrappers.<WfWorkflowAttention>lambdaQuery()
+				.eq(WfWorkflowAttention::getUserId, me)
+				.select(WfWorkflowAttention::getInstId));
+		return rows.stream().map(WfWorkflowAttention::getInstId)
+			.filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	@Override
@@ -732,7 +804,8 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 	}
 
 	private SuperviseVO toSuperviseVO(WfSuperviseOperator s, WfInstance inst,
-									  Map<Long, String> defNames, Map<Long, String> userNames) {
+									  Map<Long, String> defNames, Map<Long, String> userNames,
+									  Set<Long> attentionIds, Map<Long, String> unoperatorNamesMap) {
 		SuperviseVO vo = new SuperviseVO();
 		vo.setId(s.getId());
 		vo.setInstanceId(s.getInstanceId());
@@ -743,6 +816,8 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 		vo.setCurrentNodeName(nodeName(inst == null ? null : inst.getDefId(), inst == null ? null : inst.getCurrentNodeKey()));
 		vo.setSupervisorId(s.getSupervisorId());
 		vo.setSupervisorName(s.getSupervisorId() == null ? null : userNames.get(s.getSupervisorId()));
+		vo.setUnoperatorNames(unoperatorNamesMap.get(s.getInstanceId()));
+		vo.setAttended(s.getInstanceId() != null && attentionIds.contains(s.getInstanceId()));
 		vo.setStarterId(s.getStarterId());
 		vo.setStarterName(s.getStarterId() == null ? null : userNames.get(s.getStarterId()));
 		vo.setCreateTime(s.getCreateTime());

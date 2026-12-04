@@ -74,6 +74,18 @@ public class WfSuperviseController {
 		return R.data(superviseService.doSupervise(id, opinion));
 	}
 
+	@PostMapping("/{id}/attention")
+	@Operation(summary = "关注/取消关注", description = "E9 workflow_attention 语义；返回 true=已关注 false=已取消")
+	public R<Boolean> toggleAttention(@PathVariable Long id) {
+		return R.data(superviseService.toggleAttention(id));
+	}
+
+	@GetMapping("/attention/ids")
+	@Operation(summary = "我关注的实例ID列表", description = "供督办列表打星标")
+	public R<List<Long>> attentionIds() {
+		return R.data(new java.util.ArrayList<>(superviseService.listMyAttentionIds()));
+	}
+
 	@PostMapping("/{id}/remind")
 	@Operation(summary = "催办提醒", description = "推送消息中心给被督办人")
 	public R<Boolean> remind(@PathVariable Long id,

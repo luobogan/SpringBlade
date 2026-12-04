@@ -43,6 +43,14 @@ public class SuperviseVO {
     @Schema(description = "督办人姓名")
     private String supervisorName;
 
+    /** E9 督办中心「未操作者」列：当前节点尚未办理的人员姓名（逗号分隔） */
+    @Schema(description = "未操作者（当前节点尚未办理的人，对应 E9 第6列）")
+    private String unoperatorNames;
+
+    /** 我是否关注了本实例（对应 E9 workflow_attention，用于第4页签与星标） */
+    @Schema(description = "是否已关注")
+    private Boolean attended;
+
     @Schema(description = "被督办人（流程发起人）ID")
     private Long starterId;
 

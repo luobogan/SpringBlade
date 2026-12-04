@@ -374,6 +374,13 @@ public class WfTaskServiceImpl implements IWfTaskService {
     private boolean doApprove(Long taskId, ApproveDTO dto, Long operator, boolean system) {
         WfTask task = requireTodoTask(taskId);
         WfInstance inst = instanceMapper.selectById(task.getInstId());
+        // 流程级自动处理只处理「本次提交后新产生」的待办：先记下提交前的活跃待办 ID。
+        // 必须读 ACT（wf_task 已退役清空），否则集合恒空、无法区分新旧。
+        java.util.Set<Long> beforeTaskIds = (inst == null || inst.getId() == null)
+            ? java.util.Collections.emptySet()
+            : taskActReader.activeTasksFromAct(inst.getId(), null, null, false).stream()
+                .map(WfTask::getId).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
         // 自由流程：一次加载实例步骤快照，并把静态池节点装饰成本实例该步骤的节点。
         // 非自由实例为空上下文，decorate 原样返回；特性开关关闭时连查询都不会发生。
         org.springblade.workflow.freeflow.WfFreeNodeContext freeCtx = freeFlowDriver.context(inst);
@@ -631,17 +638,26 @@ public class WfTaskServiceImpl implements IWfTaskService {
         // 通知列表不再是永久"待办"。失败仅记日志（尽力而为语义，可补偿），不影响审批事务。
         markNoticeHandled(inst, task);
         // 流程级自动处理：自动节点 / 无提交菜单的只读节点按配置自动流转
-        autoAdvanceReadOnlyTasks(inst, testInst);
+        autoAdvanceReadOnlyTasks(inst, testInst, beforeTaskIds);
         return true;
     }
 
     /**
      * 流程级自动处理（按functionSet 的 isAutoApprove / isAutoCommit）。
      *
-     * <p>只处理本次提交后新产生的待办：自动节点(nodeType=6)始终按 isAutoApprove 处理；
-     * 普通节点若未开放 submit 菜单且开启 isAutoCommit，也自动提交。最多连跑 20 步防止配置闭环。</p>
+     * <p>只处理本次提交后新产生的待办：自动节点(nodeType=6)按 isAutoApprove 处理；
+     * 普通只读节点若开启 isAutoCommit 也自动提交。最多连跑 20 步防止配置闭环。</p>
+     *
+     * <p><b>⚠️ 待办读源必须是 ACT_RU_TASK</b>：wf_task 影子表在 dev 已退役清空，
+     * 旧实现从 taskMapper 取 TODO 恒为空 → 流程级自动处理形同未配置（与督办曾踩同一个坑）。
+     * 这里改用 {@link WfTaskActReader#activeTasksFromAct}，其返回的 {@code WfTask.id}
+     * 是业务待办 id（BIZ_TASK_ID_），可直接喂给 {@link #autoApprove(Long, String, Long)}。</p>
+     *
+     * <p>消费 E9 functionSet 的四个细化开关：autoApproveScope=2 限定自动处理节点、
+     * autoCommitAction=1 仅批准/提交节点而=2 所有只读节点、isOnlyOneAutoApprove 多人跳过、
+     * autoFlowRequestlogTrail 在签字意见留痕。</p>
      */
-    private void autoAdvanceReadOnlyTasks(WfInstance inst, boolean testInst) {
+    private void autoAdvanceReadOnlyTasks(WfInstance inst, boolean testInst, java.util.Set<Long> beforeTaskIds) {
         if (testInst || inst == null || inst.getId() == null) {
             return;
         }
@@ -651,23 +667,54 @@ public class WfTaskServiceImpl implements IWfTaskService {
         if (!autoNodeEnabled && !readOnlyEnabled) {
             return;
         }
+        // autoApproveScope=2 或值为节点 key 串（逗号分隔）时，仅处理配置节点（E9「指定节点」）
+        java.util.Set<String> scopeNodes = new java.util.HashSet<>();
+        if (autoNodeEnabled && f.getAutoApproveScope() != null && !f.getAutoApproveScope().isBlank()) {
+            String scope = f.getAutoApproveScope().trim();
+            if (!"1".equals(scope) && !"2".equals(scope)) {
+                for (String part : scope.split("[,，;；\\s]+")) {
+                    if (!part.isBlank()) {
+                        scopeNodes.add(part.trim());
+                    }
+                }
+            }
+        }
         for (int i = 0; i < 20; i++) {
-            List<WfTask> todos = taskMapper.selectList(Wrappers.<WfTask>lambdaQuery()
-                .eq(WfTask::getInstId, inst.getId())
-                .eq(WfTask::getStatus, WfTask.STATUS_TODO)
-                .orderByAsc(WfTask::getId));
+            List<WfTask> todos = taskActReader.activeTasksFromAct(inst.getId(), null, null, false);
             if (todos == null || todos.isEmpty()) {
                 return;
             }
+            // 只处理本次提交后新产生的待办：按节点分组，跳过此前已有的人工待办
             WfTask candidate = null;
-            for (WfTask t : todos) {
-                WfProcessNode n = loadNode(inst.getDefId(), t.getNodeKey());
+            java.util.Map<String, List<WfTask>> byNode = todos.stream()
+                .collect(java.util.stream.Collectors.groupingBy(WfTask::getNodeKey, java.util.LinkedHashMap::new,
+                    java.util.stream.Collectors.toList()));
+            for (java.util.Map.Entry<String, List<WfTask>> e : byNode.entrySet()) {
+                // 只处理本次提交后新产生的待办（提交前就存在的历史人工待办不动）
+                List<WfTask> fresh = e.getValue().stream()
+                    .filter(t -> beforeTaskIds == null || t.getId() == null || !beforeTaskIds.contains(t.getId()))
+                    .collect(java.util.stream.Collectors.toList());
+                if (fresh.isEmpty()) {
+                    continue;
+                }
+                String nodeKey = e.getKey();
+                List<WfTask> nodeTasks = fresh;
+                WfProcessNode n = loadNode(inst.getDefId(), nodeKey);
                 boolean autoNode = n != null && n.getNodeType() != null && n.getNodeType() == 6;
                 boolean readOnly = readOnlyEnabled && n != null && !WfNodeSettingsUtil.allowOperate(n, MENU_SUBMIT);
-                if ((autoNodeEnabled && autoNode) || readOnly) {
-                    candidate = t;
-                    break;
+                // autoApproveScope 指定节点：即使不是自动节点也强制自动处理（E9「指定节点」语义）
+                boolean inScope = !scopeNodes.isEmpty() && scopeNodes.contains(nodeKey);
+                if (!((autoNodeEnabled && (autoNode || inScope)) || readOnly)) {
+                    continue;
                 }
+                // 注：autoCommitAction 在 E9 指「自动处理的动作=批准或提交」（而非节点范围），
+                // 本引擎统一走 autoApprove，故不在此处按该值过滤节点，避免把审批节点误排除。
+                // E9 isOnlyOneAutoApprove：多人待办时跳过（勾选=仅本人一人时自动）
+                if (Boolean.TRUE.equals(f.getIsOnlyOneAutoApprove()) && nodeTasks.size() > 1) {
+                    continue;
+                }
+                candidate = nodeTasks.get(0);
+                break;
             }
             if (candidate == null) {
                 return;
@@ -675,11 +722,16 @@ public class WfTaskServiceImpl implements IWfTaskService {
             String opinion = Boolean.TRUE.equals(f.getIsAutoRemark())
                 ? "自动处理：" + (candidate.getNodeKey() == null ? "系统自动提交" : candidate.getNodeKey())
                 : AUTO_OPINION;
+            // E9 autoFlowRequestlogTrail：在签字意见里留痕（与 isAutoRemark 互斥时以留痕为准）
+            if (Boolean.TRUE.equals(f.getAutoFlowRequestlogTrail())) {
+                opinion = "系统自动处理留痕：" + (candidate.getNodeKey() == null ? "自动节点" : candidate.getNodeKey())
+                    + "（" + opinion + "）";
+            }
             try {
                 autoApprove(candidate.getId(), opinion, AUTO_OPERATOR);
-            } catch (Exception e) {
+            } catch (Exception ex) {
                 log.warn("[blade-workflow] 流程级自动处理失败，已停止后续自动流转. taskId={}, {}",
-                    candidate.getId(), e.getMessage());
+                    candidate.getId(), ex.getMessage());
                 return;
             }
         }

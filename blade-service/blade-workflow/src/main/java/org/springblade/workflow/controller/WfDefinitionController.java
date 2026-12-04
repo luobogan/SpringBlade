@@ -269,8 +269,11 @@ public class WfDefinitionController {
     @PreAuth(WorkflowConstant.HAS_AUTH)
     @Operation(summary = "节点列表", description = "发起页据 nodeType=0 定位开始节点；只读，登录即可。"
         + "开关 blade.workflow.definition-from-bpmn.enabled 开启时读 BPMN wf:node 扩展（草稿/未部署自动回退 wf_process_node）")
-    public R<List<WfProcessNode>> nodes(@PathVariable("id") Long id) {
-        return R.data(definitionService.loadNodes(id));
+    public R<List<WfProcessNode>> nodes(
+        @PathVariable("id") Long id,
+        @RequestParam(value = "design", required = false, defaultValue = "false") boolean design) {
+        // 设计器专用：保存只写草稿 bpmn_xml，必须读草稿，否则配置面板/角标会回退到旧部署的数字。
+        return R.data(design ? definitionService.loadDraftNodes(id) : definitionService.loadNodes(id));
     }
 
     @GetMapping("/{id}/links")
