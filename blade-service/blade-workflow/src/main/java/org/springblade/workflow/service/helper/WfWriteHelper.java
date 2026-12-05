@@ -277,6 +277,12 @@ public class WfWriteHelper {
      */
     public void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
                           String logType, String opinion) {
+        appendLog(instId, taskId, nodeKey, operator, logType, opinion, null);
+    }
+
+    /** 带网关路由决策说明的流转记录；决策说明经 ACT_HI_COMMENT JSON 传递 */
+    public void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
+                          String logType, String opinion, String routeDecision) {
         WfApprovalLog log = new WfApprovalLog();
         log.setInstId(instId);
         log.setTaskId(taskId);
@@ -284,10 +290,11 @@ public class WfWriteHelper {
         log.setOperator(operator);
         log.setLogType(logType);
         log.setOpinion(opinion == null ? "" : opinion);
+        log.setRouteDecision(routeDecision);
         log.setOperateTime(new Date());
         boolean actOk = false;
         if (approvalCommentEnabled) {
-            actOk = syncCommentToEngine(instId, taskId, nodeKey, operator, logType, opinion);
+            actOk = syncCommentToEngine(instId, taskId, nodeKey, operator, logType, opinion, routeDecision);
         }
         // P6 停写策略：默认(开关开)仍双写 wf_approval_log；开关关时仅在 ACT 同步失败
         // （归档/挂起等 AddCommentCmd 硬校验场景）保留 wf 行作读源=act 的兜底填充，避免意见丢失。
@@ -308,6 +315,11 @@ public class WfWriteHelper {
      */
     private boolean syncCommentToEngine(Long instId, Long wfTaskId, String nodeKey, Long operator,
                                      String logType, String opinion) {
+        return syncCommentToEngine(instId, wfTaskId, nodeKey, operator, logType, opinion, null);
+    }
+
+    private boolean syncCommentToEngine(Long instId, Long wfTaskId, String nodeKey, Long operator,
+                                     String logType, String opinion, String routeDecision) {
         try {
             WfInstance inst = instanceMapper.selectById(instId);
             if (inst == null || inst.getEngineInstId() == null) {
@@ -342,6 +354,9 @@ public class WfWriteHelper {
             payload.put("operator", operator == null ? 0L : operator);
             payload.put("wfTaskId", wfTaskId == null ? 0L : wfTaskId);
             payload.put("opinion", opinion == null ? "" : opinion);
+            if (routeDecision != null && !routeDecision.isBlank()) {
+                payload.put("routeDecision", routeDecision);
+            }
             payload.put("ts", System.currentTimeMillis());
             String message = COMMENT_MAPPER.writeValueAsString(payload);
             processService.addComment(engineTaskId, procInstId, logType, message);

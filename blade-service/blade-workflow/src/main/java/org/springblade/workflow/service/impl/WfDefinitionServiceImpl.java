@@ -27,6 +27,9 @@ import org.flowable.bpmn.model.EventDefinition;
 import org.flowable.bpmn.model.ManualTask;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.bpmn.model.Gateway;
+import org.flowable.bpmn.model.ComplexGateway;
+import org.flowable.bpmn.model.EventBasedGateway;
+import org.flowable.bpmn.model.ParallelGateway;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.formmode.feign.IFormmodeClient;
 import org.springblade.workflow.constant.WorkflowConstant;
@@ -782,6 +785,13 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         for (WfNodeLink l : links(defId)) {
             existLinks.putIfAbsent(linkKey(l.getFromNodeKey(), l.getToNodeKey()), l);
         }
+        // 网关 default 属性是默认出口的事实源
+        Set<String> defaultFlowIds = new HashSet<>();
+        for (FlowElement fe : process.getFlowElements()) {
+            if (fe instanceof Gateway gw && gw.getDefault() != null && gw.getDefault().getId() != null) {
+                defaultFlowIds.add(gw.getDefault().getId());
+            }
+        }
         // 全量出边（含网关端点），按物理连线建出口；cond 取 BPMN sequenceFlow 条件（设计期多为空，以库里为准）
         Map<String, List<SeqEdge>> outEdges = new LinkedHashMap<>();
         for (FlowElement fe : new ArrayList<>(process.getFlowElements())) {
@@ -795,7 +805,11 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             }
             BpmnExtensionUtil.WfLinkExt linkExt = BpmnExtensionUtil.readLink(sf);
             outEdges.computeIfAbsent(from, k -> new ArrayList<>())
-                .add(new SeqEdge(to, sf.getConditionExpression(), linkExt == null ? null : linkExt.numberRule));
+                .add(new SeqEdge(
+                    to,
+                    sf.getConditionExpression(),
+                    linkExt == null ? null : linkExt.numberRule,
+                    defaultFlowIds.contains(sf.getId())));
         }
         // 边界事件不是独立的流转节点：它附加在宿主上，其出线应视为「宿主的逃逸出口」（超时/异常等），
         // 必须归入宿主，否则——
@@ -850,6 +864,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                     exist.setSortOrder(linkSort++);
                     exist.setViaGateway(0);
                     exist.setViaGatewayKey(null);
+                    exist.setIsDefault(e.isDefault ? 1 : 0);
                     if (e.numberRule != null) {
                         exist.setNumberRule("1".equals(e.numberRule) ? "1" : "");
                     }
@@ -869,6 +884,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                     link.setToNodeKey(to);
                     link.setIsReject(0);
                     link.setIsMustPass(0);
+                    link.setIsDefault(e.isDefault ? 1 : 0);
                     link.setViaGateway(0);
                     link.setViaGatewayKey(null);
                     if (e.numberRule != null) {
@@ -2658,8 +2674,56 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         // ⑤ 出口条件变量「配置完整性」非阻断提示（既有规范 口径：配置问题靠提示，不靠静默兜底/硬拦）。
         //    真实运行期用 Flowable UEL，缺变量会抛 Unknown property 让提交失败；此处提前把
         //    「条件引用了没配置 / 非必填的字段」暴露给管理员，由其检查配置，不阻断发布。
+        // ⑥ 网关体检（非阻断提示）：把隐式兜底、事件/复杂网关支持度等问题前置暴露给管理员
+        inspectGateways(process);
         warnConditionFields(def, process);
         log.info("[blade-workflow] 发布门禁通过(结构级). defId={}, bpmnNodes={}", def.getId(), bpmnNodeKeys.size());
+    }
+
+    /** 网关配置体检；提示经 {@link WfNoticeContext} 拼进发布接口 msg，不阻断发布 */
+    private void inspectGateways(Process process) {
+        for (Gateway gw : process.findFlowElementsOfType(Gateway.class, true)) {
+            String label = (gw.getName() == null || gw.getName().isBlank())
+                ? gw.getId() : (gw.getName() + "(" + gw.getId() + ")");
+            boolean routeGateway = !(gw instanceof ParallelGateway)
+                && !(gw instanceof EventBasedGateway)
+                && !(gw instanceof ComplexGateway);
+            if (routeGateway && gw.getOutgoingFlows().size() > 1) {
+                long noCond = gw.getOutgoingFlows().stream()
+                    .filter(f -> f.getConditionExpression() == null || f.getConditionExpression().isBlank())
+                    .count();
+                if (gw.getDefault() == null && noCond == 0) {
+                    WfNoticeContext.add("网关【" + label + "】多条出口都有条件但没有默认出口，条件都不成立时流程会找不到路径");
+                }
+                if (gw.getDefault() == null && noCond > 1) {
+                    WfNoticeContext.add("网关【" + label + "】存在多条无条件出口且未标记默认出口，可能意外分流");
+                }
+                if (gw.getDefault() != null
+                    && gw.getDefault().getConditionExpression() != null
+                    && !gw.getDefault().getConditionExpression().isBlank()) {
+                    WfNoticeContext.add("网关【" + label + "】默认出口带有条件，发布时将自动剥离该条件");
+                }
+            }
+            if (gw instanceof EventBasedGateway) {
+                boolean hasCatch = gw.getOutgoingFlows().stream()
+                    .filter(f -> f.getTargetRef() != null)
+                    .anyMatch(f -> f.getTargetRef() instanceof IntermediateCatchEvent
+                        || f.getTargetRef() instanceof ReceiveTask);
+                if (!hasCatch) {
+                    WfNoticeContext.add("事件网关【" + label + "】后面没有中间捕获事件/接收任务，无法确定触发事件");
+                }
+            }
+            if (gw instanceof ComplexGateway) {
+                WfNoticeContext.add("复杂网关【" + label + "】的 activationCondition 当前 Flowable 不消费，不会影响路由");
+            }
+        }
+        boolean hasParallelFork = process.findFlowElementsOfType(ParallelGateway.class, true).stream()
+            .anyMatch(g -> g.getOutgoingFlows().size() > 1);
+        boolean hasParallelJoin = process.findFlowElementsOfType(ParallelGateway.class, true).stream()
+            .anyMatch(g -> g.getIncomingFlows().size() > 1);
+        if (hasParallelFork && !hasParallelJoin) {
+            WfNoticeContext.add("流程中存在并行网关分叉但找不到汇聚网关，分支可能悬挂");
+        }
     }
 
     /**
@@ -2769,6 +2833,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         }
         Map<String, String> condMap = new LinkedHashMap<>();
         for (WfNodeLink l : links) {
+            if (Integer.valueOf(1).equals(l.getIsDefault())) {
+                continue;
+            }
             if (l.getConditionExpr() != null && !l.getConditionExpr().isBlank()) {
                 condMap.putIfAbsent(linkKey(l.getFromNodeKey(), l.getToNodeKey()), l.getConditionExpr());
             }
@@ -2785,9 +2852,15 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             // 映射到实际 sequenceFlow：直接连线对 source=from&target=to；网关分支则取
             // from 经网关穿透、末跳进入 to 的那条（即网关分支判别条件应挂的线）。
             Map<String, List<SequenceFlow>> outFlows = new LinkedHashMap<>();
+            // 默认出口是 Flowable 原生 default 语义，不能再注入 conditionExpression，
+            // 否则发布前刚剥离、发布时又写回。wf_node_link.is_default 仅作旧数据兜底。
+            Set<String> defaultFlowIds = new HashSet<>();
             for (FlowElement fe : new ArrayList<>(process.getFlowElements())) {
                 if (fe instanceof SequenceFlow sf && sf.getSourceRef() != null && sf.getTargetRef() != null) {
                     outFlows.computeIfAbsent(sf.getSourceRef(), k -> new ArrayList<>()).add(sf);
+                }
+                if (fe instanceof Gateway gw && gw.getDefault() != null && gw.getDefault().getId() != null) {
+                    defaultFlowIds.add(gw.getDefault().getId());
                 }
             }
             for (Map.Entry<String, String> en : condMap.entrySet()) {
@@ -2798,7 +2871,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 String from = pair[0];
                 String to = pair[1];
                 SequenceFlow target = findBranchFlow(outFlows, from, to);
-                if (target != null) {
+                if (target != null && !defaultFlowIds.contains(target.getId())) {
                     target.setConditionExpression(en.getValue());
                 }
             }
@@ -3080,6 +3153,20 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             }
         }
 
+        // 网关子类型从草稿 BPMN 读取（wf_process_node 只有统一 nodeType=7）
+        Map<String, String> gatewayTypes = new HashMap<>();
+        try {
+            BpmnModel simModel = new BpmnXMLConverter().convertToBpmnModel(
+                () -> new ByteArrayInputStream(def.getBpmnXml().getBytes(StandardCharsets.UTF_8)), false, false);
+            if (simModel != null && simModel.getMainProcess() != null) {
+                for (Gateway gw : simModel.getMainProcess().findFlowElementsOfType(Gateway.class, true)) {
+                    gatewayTypes.put(gw.getId(), gw.getClass().getSimpleName());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 模拟运行读取网关类型失败，按通用分支处理. defId={}, err={}", defId, e.getMessage());
+        }
+
         Set<String> visitedNodes = new HashSet<>();
         int[] steps = {0};
         final int MAX_STEPS = 500;
@@ -3091,7 +3178,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         boolean[] billGenerated = {false};
         boolean[] firstSubmitDone = {false};
         WalkCtx ctx = new WalkCtx(defId, nodeMap, outLinks, formData, nodeStatus, nodeMsg, path, full,
-            fieldPermNodeKeys, logLines, base, dtf, clock, nameCache, billGenerated, firstSubmitDone);
+            fieldPermNodeKeys, gatewayTypes, logLines, base, dtf, clock, nameCache, billGenerated, firstSubmitDone);
         if (startKey != null) {
             walkNode(startKey, visitedNodes, steps, MAX_STEPS, ctx);
         }
@@ -3168,6 +3255,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         final boolean full;
         /** 已配置「表单内容（字段权限）」的节点 key 集合（创建/归档节点据此校验） */
         final Set<String> fieldPermNodeKeys;
+        /** nodeKey → 网关 BPMN 类型（排他/包容/并行/事件/复杂） */
+        final Map<String, String> gatewayTypes;
         /** 可读时间线日志（逐事件一行，带时间戳） */
         final List<String> log;
         /** 模拟开始基准时刻（纳秒清零） */
@@ -3185,11 +3274,12 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         WalkCtx(Long defId, Map<String, WfProcessNode> nodeMap, Map<String, List<WfNodeLink>> outLinks,
                 Map<String, Object> formData, Map<String, Integer> nodeStatus,
                 Map<String, String> nodeMsg, List<SimulateResultVO.PathStep> path, boolean full,
-                Set<String> fieldPermNodeKeys, List<String> log, LocalDateTime base,
-                DateTimeFormatter dtf, long[] clock, Map<Long, String> nameCache,
-                boolean[] billGenerated, boolean[] firstSubmitDone) {
+                Set<String> fieldPermNodeKeys, Map<String, String> gatewayTypes, List<String> log,
+                LocalDateTime base, DateTimeFormatter dtf, long[] clock,
+                Map<Long, String> nameCache, boolean[] billGenerated, boolean[] firstSubmitDone) {
             this.defId = defId;
             this.fieldPermNodeKeys = fieldPermNodeKeys;
+            this.gatewayTypes = gatewayTypes;
             this.nodeMap = nodeMap;
             this.outLinks = outLinks;
             this.formData = formData;
@@ -3229,19 +3319,26 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         }
         String nodeName = node.getNodeName() == null ? nodeKey : node.getNodeName();
         Integer nodeType = node.getNodeType();
-        // —— 到达节点 + 操作者 ——
-        ctx.log.add(fmtTs(ctx) + " 到达节点\"" + nodeName + "\"，操作者\"" + operatorDisplay(ctx, nodeKey) + "\"");
-        // —— 节点前附加操作 ——
-        ctx.log.add(fmtTs(ctx) + " 执行节点\"" + nodeName + "\"的节点前附加操作");
-        // —— 开始自动测试（全局仅一次）——
-        if (!ctx.firstSubmitDone[0]) {
-            ctx.firstSubmitDone[0] = true;
-            ctx.log.add(fmtTs(ctx) + " 开始自动测试");
+        boolean isGateway = nodeType != null && nodeType == 7;
+        if (isGateway) {
+            // 网关不生成任务，不能套用「操作者/提交/通过」等任务语义日志
+            String gwType = ctx.gatewayTypes.getOrDefault(nodeKey, "网关");
+            ctx.log.add(fmtTs(ctx) + " 网关\"" + nodeName + "\"（" + gwType + "）自动流转");
+        } else {
+            // —— 到达节点 + 操作者 ——
+            ctx.log.add(fmtTs(ctx) + " 到达节点\"" + nodeName + "\"，操作者\"" + operatorDisplay(ctx, nodeKey) + "\"");
+            // —— 节点前附加操作 ——
+            ctx.log.add(fmtTs(ctx) + " 执行节点\"" + nodeName + "\"的节点前附加操作");
+            // —— 开始自动测试（全局仅一次）——
+            if (!ctx.firstSubmitDone[0]) {
+                ctx.firstSubmitDone[0] = true;
+                ctx.log.add(fmtTs(ctx) + " 开始自动测试");
+            }
+            // —— 操作者提交 ——
+            ctx.log.add(fmtTs(ctx) + " 操作者\"" + submitterDisplay(ctx, nodeKey) + "\"提交");
+            // —— 通过节点 ——
+            ctx.log.add(fmtTs(ctx) + " 通过节点\"" + nodeName + "\"");
         }
-        // —— 操作者提交 ——
-        ctx.log.add(fmtTs(ctx) + " 操作者\"" + submitterDisplay(ctx, nodeKey) + "\"提交");
-        // —— 通过节点 ——
-        ctx.log.add(fmtTs(ctx) + " 通过节点\"" + nodeName + "\"");
 
         // 归档节点：终点
         if (nodeType != null && nodeType == 3) {
@@ -3256,15 +3353,42 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         } else {
             List<WfNodeLink> matched = new ArrayList<>();
             List<WfNodeLink> noCond = new ArrayList<>();
+            List<WfNodeLink> defaults = new ArrayList<>();
             for (WfNodeLink l : outs) {
-                boolean blank = l.getConditionExpr() == null || l.getConditionExpr().isBlank();
-                if (blank) {
+                if (Integer.valueOf(1).equals(l.getIsDefault())) {
+                    defaults.add(l);
+                } else if (l.getConditionExpr() == null || l.getConditionExpr().isBlank()) {
                     noCond.add(l);
                 } else if (evalCondition(l.getConditionExpr(), ctx.formData)) {
                     matched.add(l);
                 }
             }
-            taken = matched.isEmpty() ? noCond : matched;
+            String gwType = ctx.gatewayTypes.getOrDefault(nodeKey, "");
+            if (gwType.contains("ExclusiveGateway")) {
+                // 排他网关：第一条命中的出口；全不命中走显式默认出口
+                if (!matched.isEmpty()) {
+                    taken = Collections.singletonList(matched.get(0));
+                } else {
+                    taken = defaults.isEmpty() ? noCond : Collections.singletonList(defaults.get(0));
+                }
+            } else if (gwType.contains("InclusiveGateway")) {
+                // 包容网关：所有命中的出口同时走；全不命中走显式默认出口
+                if (!matched.isEmpty()) {
+                    taken = matched;
+                } else {
+                    taken = defaults.isEmpty() ? noCond : defaults;
+                }
+            } else if (gwType.contains("ParallelGateway")) {
+                taken = outs;
+            } else if (gwType.contains("EventBasedGateway") || gwType.contains("ComplexGateway")) {
+                taken = defaults.isEmpty() ? noCond : defaults;
+                ctx.log.add(fmtTs(ctx) + " 该类网关由引擎原生语义决定，模拟仅验证可达性");
+            } else {
+                taken = matched.isEmpty() ? (defaults.isEmpty() ? noCond : defaults) : matched;
+            }
+            if (matched.isEmpty() && !defaults.isEmpty()) {
+                ctx.log.add(fmtTs(ctx) + " 未命中任何条件，走默认出口\"" + defaults.get(0).getConditionCn() + "\"");
+            }
         }
         if (taken.isEmpty()) {
             // 非归档节点却无后续出口 → 死路（线可能画错，或漏连出口）
@@ -3441,10 +3565,12 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         final String to;
         final String cond;
         final String numberRule;
-        SeqEdge(String to, String cond, String numberRule) {
+        final boolean isDefault;
+        SeqEdge(String to, String cond, String numberRule, boolean isDefault) {
             this.to = to;
             this.cond = cond;
             this.numberRule = numberRule;
+            this.isDefault = isDefault;
         }
     }
 

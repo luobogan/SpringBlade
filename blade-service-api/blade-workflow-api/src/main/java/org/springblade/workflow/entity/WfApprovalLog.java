@@ -64,6 +64,9 @@ public class WfApprovalLog extends TenantEntity {
     @Schema(description = "审批意见")
     private String opinion;
 
+    @Schema(description = "网关路由决策说明（经 ACT_HI_COMMENT JSON 传递，不落 wf_approval_log 列）")
+    private String routeDecision;
+
     @DateTimeFormat(pattern = DateUtil.PATTERN_DATETIME)
     @JsonFormat(pattern = DateUtil.PATTERN_DATETIME)
     @Schema(description = "操作时间（分区列）")

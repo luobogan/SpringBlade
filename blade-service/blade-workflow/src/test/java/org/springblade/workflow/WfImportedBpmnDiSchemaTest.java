@@ -81,6 +81,24 @@ class WfImportedBpmnDiSchemaTest {
 		</definitions>
 		""";
 
+	/** 设计器导出形态：bpmn: 命名空间前缀 + 单引号属性 + 默认流带冗余条件 */
+	private static final String PREFIXED_DEFAULT_BPMN = """
+		<?xml version="1.0" encoding="UTF-8"?>
+		<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+		             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		             targetNamespace="http://springblade.workflow" id="defs_prefixed">
+		    <process id="prefixedApproval" isExecutable="true">
+		        <bpmn:exclusiveGateway id="gw" default='f_default'/>
+		        <bpmn:sequenceFlow id='f_default' sourceRef='gw' targetRef='end'>
+		            <bpmn:conditionExpression xsi:type="tFormalExpression">${amount &gt; 5000}</bpmn:conditionExpression>
+		        </bpmn:sequenceFlow>
+		        <bpmn:sequenceFlow id='f_other' sourceRef='gw' targetRef='task'>
+		            <bpmn:conditionExpression xsi:type="tFormalExpression">${amount &lt;= 5000}</bpmn:conditionExpression>
+		        </bpmn:sequenceFlow>
+		    </process>
+		</definitions>
+		""";
+
 	private static final String KEY = "compApprovalRepro";
 
 	@Autowired
@@ -142,6 +160,16 @@ class WfImportedBpmnDiSchemaTest {
 		// 幂等/无害：无 strokeWidth、无 default= 的 XML 原样返回（同一引用）
 		assertThat(ProcessServiceImpl.sanitizeForDeploy("<a/>")).isSameAs("<a/>");
 		assertThat(ProcessServiceImpl.sanitizeForDeploy(null)).isNull();
+	}
+
+	/** 设计器导出的 bpmn: 前缀 + 单引号属性也必须剥离默认流冗余条件 */
+	@Test
+	void sanitize_shouldStripDefaultFlowCondition_withNamespacePrefixAndSingleQuotes() {
+		String cleaned = ProcessServiceImpl.sanitizeForDeploy(PREFIXED_DEFAULT_BPMN);
+		assertThat(cleaned).contains("default='f_default'");
+		assertThat(cleaned).contains("${amount &lt;= 5000}");
+		assertThat(cleaned).doesNotContain("${amount &gt; 5000}");
+		assertThat(countOccurrences(cleaned, "conditionExpression")).isEqualTo(2);
 	}
 
 	/** 消毒后的流程语义不变：金额分支按条件正确路由并驱动到归档 */

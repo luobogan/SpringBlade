@@ -35,6 +35,9 @@ public class WfNodeLink extends TenantEntity {
     @Schema(description = "分叉必经分支")
     private Integer isMustPass;
 
+    @Schema(description = "是否默认出口 1=是（事实源为 BPMN gateway.default）")
+    private Integer isDefault;
+
     @Schema(description = "条件表达式")
     private String conditionExpr;
 

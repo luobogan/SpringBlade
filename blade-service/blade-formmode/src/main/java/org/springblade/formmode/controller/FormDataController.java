@@ -9,6 +9,7 @@ import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.workflow.constant.WorkflowConstant;
 import org.springblade.formmode.dto.FieldDefinitionDTO;
 import org.springblade.formmode.dto.FormDataDTO;
@@ -23,6 +24,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -153,7 +155,9 @@ public class FormDataController extends BladeController {
         assertModeRight(formRightService.resolveModeIdByFormId(formId), RightType.CREATE, writeRightEnforce);
         FormDataSaveDTO dto = new FormDataSaveDTO();
         dto.setFormId(formId);
-        dto.setFieldValues(fieldValues);
+        // ⚠️ 前端 buildSubmitValues 把明细行放在 body.detailRows；必须拆出来设为 DTO 字段，
+        // 否则 detailRows 会被当成主表字段忽略、明细表永远不落库。
+        dto.setFieldValues(stripDetailRows(fieldValues, dto));
         Long dataId = formDataService.saveBusinessData(dto);
         return R.data(dataId, "业务数据新增成功");
     }
@@ -174,7 +178,7 @@ public class FormDataController extends BladeController {
         FormDataSaveDTO dto = new FormDataSaveDTO();
         dto.setFormId(formId);
         dto.setDataId(dataId);
-        dto.setFieldValues(fieldValues);
+        dto.setFieldValues(stripDetailRows(fieldValues, dto));
         Long id = formDataService.saveBusinessData(dto);
         return R.data(id, "业务数据更新成功");
     }
@@ -380,6 +384,57 @@ public class FormDataController extends BladeController {
     public R<List<FieldDefinitionDTO>> getFieldsByForm(@PathVariable Long formId) {
         List<FieldDefinitionDTO> fields = formModeService.getFieldDefinitions(formId);
         return R.data(fields);
+    }
+
+    /**
+     * 从请求 Map 中拆出 detailRows 到 DTO，避免明细行被当作主表字段忽略。
+     * 支持前端两种传法：顶层 detailRows，或嵌在 fieldValues.detailRows（历史行为）。
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> stripDetailRows(Map<String, Object> body, FormDataSaveDTO dto) {
+        Map<String, Object> fields = new java.util.LinkedHashMap<>(body == null ? java.util.Collections.emptyMap() : body);
+        Object dr = fields.remove("detailRows");
+        if (dr instanceof Map) {
+            dto.setDetailRows((Map<String, List<Map<String, Object>>>) dr);
+        }
+        return fields;
+    }
+
+    /**
+     * Excel 批量导入预览（不落库）：解析表头→字段映射、按流程级无需导入字段过滤。
+     * skipFields 由调用方从 workflow 流程级 function_settings.fieldNotImport 读取后传入。
+     */
+    @PostMapping(value = "/{formId}/excel-import", consumes = "multipart/form-data")
+    @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
+    public R<org.springblade.formmode.dto.ExcelImportPreviewDTO> previewExcelImport(
+        @PathVariable Long formId,
+        @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+        @RequestParam(value = "skipFields", required = false) String skipFields,
+        @RequestParam(value = "detailTable", required = false) Integer detailTable) {
+        try {
+            List<String> skips = new ArrayList<>();
+            if (StringUtil.isNotBlank(skipFields)) {
+                for (String s : skipFields.split("[,，;；\\s]+")) {
+                    if (StringUtil.isNotBlank(s)) {
+                        skips.add(s.trim());
+                    }
+                }
+            }
+            return R.data(formDataService.previewExcelImport(formId, file.getBytes(), skips, detailTable));
+        } catch (org.springblade.core.log.exception.ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new org.springblade.core.log.exception.ServiceException("解析 Excel 失败: " + e.getMessage());
+        }
+    }
+
+    /** 确认导入：把预览的行数据批量写入业务表 */
+    @PostMapping("/{formId}/excel-import/confirm")
+    @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
+    public R<Integer> confirmExcelImport(
+        @PathVariable Long formId,
+        @RequestBody java.util.List<java.util.Map<String, Object>> rows) {
+        return R.data(formDataService.confirmExcelImport(formId, rows));
     }
 
 }

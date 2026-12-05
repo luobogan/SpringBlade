@@ -245,9 +245,17 @@ public class ProcessServiceImpl implements IProcessService {
         return stripDefaultFlowCondition(sanitizeBpmnDiForSchema(bpmnXml));
     }
 
+    /** 命名空间前缀兼容：设计器导出的 BPMN 带 bpmn: 前缀 */
+    private static final String NS_PREFIX = "(?:[\\w.-]+:)?";
+
+    /** default 属性探测（兼容单/双引号，避免提前返回漏掉单引号 XML） */
+    private static final java.util.regex.Pattern DEFAULT_ATTR = java.util.regex.Pattern.compile(
+        "\\bdefault\\s*=\\s*[\"']");
+
     /** 网关标签（含 default 属性）：exclusive / inclusive 两种，标签可自闭合 */
     private static final java.util.regex.Pattern GATEWAY_WITH_DEFAULT = java.util.regex.Pattern.compile(
-        "<(exclusiveGateway|inclusiveGateway)\\b[^>]*\\bdefault=\"([^\"]+)\"[^>]*/?>");
+        "<" + NS_PREFIX + "(exclusiveGateway|inclusiveGateway)\\b[^>]*"
+            + "\\bdefault\\s*=\\s*(?:[\"'])([^\"']+)(?:[\"'])[^>]*/?>");
 
     /**
      * 剔除「网关 default 流」上的 {@code conditionExpression}。
@@ -264,7 +272,7 @@ public class ProcessServiceImpl implements IProcessService {
      * （{@code (?!</sequenceFlow>).}）确保条件一定取自该流自身块内，绝不越界误删相邻流的条件。</p>
      */
     static String stripDefaultFlowCondition(String bpmnXml) {
-        if (bpmnXml == null || !bpmnXml.contains("default=")) {
+        if (bpmnXml == null || !DEFAULT_ATTR.matcher(bpmnXml).find()) {
             return bpmnXml;
         }
         java.util.LinkedHashSet<String> defaultFlowIds = new java.util.LinkedHashSet<>();
@@ -275,10 +283,12 @@ public class ProcessServiceImpl implements IProcessService {
         String result = bpmnXml;
         for (String flowId : defaultFlowIds) {
             java.util.regex.Pattern p = java.util.regex.Pattern.compile(
-                "(?s)(<sequenceFlow\\b[^>]*\\bid=\"" + java.util.regex.Pattern.quote(flowId)
-                    + "\"[^>]*>(?:(?!</sequenceFlow>).)*?)"
-                    + "<conditionExpression\\b[^>]*>.*?</conditionExpression>"
-                    + "(.*?</sequenceFlow>)");
+                "(?s)(<" + NS_PREFIX + "sequenceFlow\\b[^>]*\\bid\\s*=\\s*(?:[\"'])"
+                    + java.util.regex.Pattern.quote(flowId) + "(?:[\"'])[^>]*>"
+                    + "(?:(?!</" + NS_PREFIX + "sequenceFlow>).)*?)"
+                    + "<" + NS_PREFIX + "conditionExpression\\b[^>]*>.*?"
+                    + "</" + NS_PREFIX + "conditionExpression>"
+                    + "(.*?</" + NS_PREFIX + "sequenceFlow>)");
             java.util.regex.Matcher m = p.matcher(result);
             if (m.find()) {
                 result = m.replaceAll("$1$2");

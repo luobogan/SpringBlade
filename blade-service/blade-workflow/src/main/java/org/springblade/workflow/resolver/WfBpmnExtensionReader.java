@@ -34,8 +34,10 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -322,6 +324,13 @@ public class WfBpmnExtensionReader {
             return result;
         }
         Process process = model.getMainProcess();
+        // 网关原生 default 是默认出口的唯一事实源；wf:link@isDefault 仅作旧数据兜底
+        Set<String> defaultFlowIds = new HashSet<>();
+        for (FlowElement fe : process.getFlowElements()) {
+            if (fe instanceof Gateway gw && gw.getDefault() != null && gw.getDefault().getId() != null) {
+                defaultFlowIds.add(gw.getDefault().getId());
+            }
+        }
         // ① 真实 sequenceFlow
         for (FlowElement fe : process.getFlowElements()) {
             if (!(fe instanceof SequenceFlow flow)) {
@@ -333,7 +342,11 @@ public class WfBpmnExtensionReader {
             l.setToNodeKey(flow.getTargetRef());
             l.setConditionExpr(flow.getConditionExpression());
             BpmnExtensionUtil.WfLinkExt ext = BpmnExtensionUtil.readLink(flow);
+            l.setIsDefault(defaultFlowIds.contains(flow.getId()) ? 1 : 0);
             if (ext != null) {
+                if (l.getIsDefault() != 1) {
+                    l.setIsDefault(toInt(ext.isDefault));
+                }
                 l.setIsReject(toInt(ext.isReject));
                 l.setIsMustPass(toInt(ext.isMustPass));
                 l.setConditionCn(ext.conditionCn);

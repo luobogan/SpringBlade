@@ -396,6 +396,7 @@ public final class BpmnExtensionUtil {
 		WfLinkExt ext = new WfLinkExt();
 		ext.isReject = attr(link, "isReject");
 		ext.isMustPass = attr(link, "isMustPass");
+		ext.isDefault = attr(link, "isDefault");
 		ext.conditionCn = attr(link, "conditionCn");
 		ext.sortOrder = attr(link, "sortOrder");
 		ext.viaGateway = attr(link, "viaGateway");
@@ -415,6 +416,7 @@ public final class BpmnExtensionUtil {
 		ExtensionElement link = ensureFirstExt(flow, "link");
 		setAttr(link, "isReject", ext.isReject);
 		setAttr(link, "isMustPass", ext.isMustPass);
+		setAttr(link, "isDefault", ext.isDefault);
 		setAttr(link, "conditionCn", ext.conditionCn);
 		setAttr(link, "sortOrder", ext.sortOrder);
 		setAttr(link, "viaGateway", ext.viaGateway);
@@ -542,7 +544,7 @@ public final class BpmnExtensionUtil {
 	}
 
 	public static class WfLinkExt {
-		public String isReject, isMustPass, conditionCn, sortOrder, viaGateway, viaGatewayKey, extraOperations;
+		public String isReject, isMustPass, isDefault, conditionCn, sortOrder, viaGateway, viaGatewayKey, extraOperations;
 		public String linkName, numberRule, tip, exportCondition;
 	}
 

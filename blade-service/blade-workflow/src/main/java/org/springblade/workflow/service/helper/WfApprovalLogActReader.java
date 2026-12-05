@@ -154,6 +154,7 @@ public class WfApprovalLogActReader {
         l.setOperator(toLong(p.get("operator")));
         l.setLogType(type);
         l.setOpinion(p.get("opinion") == null ? "" : String.valueOf(p.get("opinion")));
+        l.setRouteDecision(p.get("routeDecision") == null ? null : String.valueOf(p.get("routeDecision")));
         l.setOperateTime(time);
         return l;
     }

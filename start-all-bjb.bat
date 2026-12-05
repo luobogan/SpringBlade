@@ -1,34 +1,34 @@
 @echo off
 REM ============================================================================
-REM  ä¸€é”®æ‹‰èµ· SpringBlade å…¨å¥—çŽ¯å¢ƒ + å‰ç«¯ï¼ˆåŒå‡»è¿è¡Œï¼Œä¸ä¾èµ–ä»»ä½•å‘½ä»¤ä¼šè¯ï¼‰
+REM  Ò»¼üÀ­Æð SpringBlade È«Ì×»·¾³ + Ç°¶Ë£¨Ë«»÷ÔËÐÐ£¬²»ÒÀÀµÈÎºÎÃüÁî»á»°£©
 REM
-REM  èƒŒæ™¯ï¼šæ­¤å‰ç”¨ PowerShell Start-Process èµ·çš„æœåŠ¡ä¼šéšå‘½ä»¤ä¼šè¯ç»“æŸè¢«å›žæ”¶ï¼Œ
-REM       å¯¼è‡´ blade-system / blade-workflow / blade-message èŽ«åå…¨éƒ¨æ¶ˆå¤±
-REM       ï¼ˆè¡¨çŽ°ï¼šé¡µé¢ 404ã€/param/public-value 404 ç­‰ï¼‰ã€‚
-REM       æœ¬è„šæœ¬æ”¹ä¸ºç”±å„è‡ªç‹¬ç«‹çš„ cmd çª—å£æ‰¿è½½è¿›ç¨‹ï¼ŒåŒå‡»è¿è¡ŒåŽå³å¸¸é©»ã€‚
+REM  ±³¾°£º´ËÇ°ÓÃ PowerShell Start-Process ÆðµÄ·þÎñ»áËæÃüÁî»á»°½áÊø±»»ØÊÕ£¬
+REM       µ¼ÖÂ blade-system / blade-workflow / blade-message ÄªÃûÈ«²¿ÏûÊ§
+REM       £¨±íÏÖ£ºÒ³Ãæ 404¡¢/param/public-value 404 µÈ£©¡£
+REM       ±¾½Å±¾¸ÄÎªÓÉ¸÷×Ô¶ÀÁ¢µÄ cmd ´°¿Ú³ÐÔØ½ø³Ì£¬Ë«»÷ÔËÐÐºó¼´³£×¤¡£
 REM
-REM  å¯åŠ¨é¡ºåºï¼ˆä¾èµ–æ¬¡åºï¼Œä¸å¯é¢ å€’ï¼‰ï¼š
-REM     1) Nacos(8848)  â€”â€” æ³¨å†Œä¸­å¿ƒ/é…ç½®ä¸­å¿ƒï¼Œå¿…é¡»æœ€å…ˆå°±ç»ª
-REM     2) Redis(6379)  â€”â€” ç¼“å­˜
-REM     3) åŽç«¯å¾®æœåŠ¡   â€”â€” blade-auth / gateway / resource / system / workflow / message / formmode / portal / doc
-REM     4) å‰ç«¯(8000)   â€”â€” é‡å¯ï¼ˆå…ˆæ€æŽ‰å ç”¨ 8000 çš„æ—§è¿›ç¨‹å†æ‹‰èµ·ï¼‰
+REM  Æô¶¯Ë³Ðò£¨ÒÀÀµ´ÎÐò£¬²»¿Éµßµ¹£©£º
+REM     1) Nacos(8848)  ¡ª¡ª ×¢²áÖÐÐÄ/ÅäÖÃÖÐÐÄ£¬±ØÐë×îÏÈ¾ÍÐ÷
+REM     2) Redis(6379)  ¡ª¡ª »º´æ
+REM     3) ºó¶ËÎ¢·þÎñ   ¡ª¡ª blade-auth / gateway / resource / system / workflow / message / formmode / portal / doc
+REM     4) Ç°¶Ë(8000)   ¡ª¡ª ÖØÆô£¨ÏÈÉ±µôÕ¼ÓÃ 8000 µÄ¾É½ø³ÌÔÙÀ­Æð£©
 REM
-REM  è¡Œä¸ºï¼šå¯åŠ¨å‰å…ˆæŽ¢ç«¯å£ â€”â€” å·²åœ¨ç›‘å¬çš„ç»„ä»¶ç›´æŽ¥è·³è¿‡ï¼Œä¸ä¼šé‡å¤å¯åŠ¨/ç«¯å£å†²çªã€‚
-REM       æ‰€æœ‰æ—¥å¿—ï¼ˆåŽç«¯å„æœåŠ¡ + å‰ç«¯ + Nacosï¼‰ç»Ÿä¸€è½åˆ° D:\project\springbladeandreact\logã€‚
+REM  ÐÐÎª£ºÆô¶¯Ç°ÏÈÌ½¶Ë¿Ú ¡ª¡ª ÒÑÔÚ¼àÌýµÄ×é¼þÖ±½ÓÌø¹ý£¬²»»áÖØ¸´Æô¶¯/¶Ë¿Ú³åÍ»¡£
+REM       ËùÓÐÈÕÖ¾£¨ºó¶Ë¸÷·þÎñ + Ç°¶Ë + Nacos£©Í³Ò»Âäµ½ D:\project\springbladeandreact\log¡£
 REM ============================================================================
 setlocal EnableDelayedExpansion
 
 set "JAVA=D:\project\weaver\jdk-21.0.12.1\bin\java.exe"
-REM ä¾› maven æž„å»ºä½¿ç”¨åŒä¸€ JDKï¼ˆå¦åˆ™å¯èƒ½ç”¨é”™ JDK å¯¼è‡´å­—èŠ‚ç ç‰ˆæœ¬ä¸åŒ¹é…ï¼‰
+REM ¹© maven ¹¹½¨Ê¹ÓÃÍ¬Ò» JDK£¨·ñÔò¿ÉÄÜÓÃ´í JDK µ¼ÖÂ×Ö½ÚÂë°æ±¾²»Æ¥Åä£©
 set "JAVA_HOME=D:\project\weaver\jdk-21.0.12.1"
 set "ROOT=D:\project\springbladeandreact\SpringBlade"
 
-REM ---- ä¸­é—´ä»¶ä¸Žå‰ç«¯è·¯å¾„ ----
+REM ---- ÖÐ¼ä¼þÓëÇ°¶ËÂ·¾¶ ----
 set "NACOS_JAVA_HOME=D:\project\weaver\JDK17"
 set "NACOS_BIN=D:\project\nacos\bin"
 set "REDIS_DIR=D:\project\Redis-x64-3.2.100"
 set "FRONTEND_DIR=D:\project\springbladeandreact\ant-design-pro"
-REM ---- ç»Ÿä¸€æ—¥å¿—ç›®å½•ï¼ˆåŽç«¯å„æœåŠ¡ + å‰ç«¯ + Nacos å…¨éƒ¨è½è¿™é‡Œï¼‰----
+REM ---- Í³Ò»ÈÕÖ¾Ä¿Â¼£¨ºó¶Ë¸÷·þÎñ + Ç°¶Ë + Nacos È«²¿ÂäÕâÀï£©----
 set "LOG_DIR=D:\project\springbladeandreact\log"
 set "FRONTEND_LOG=%LOG_DIR%\frontend.log"
 
@@ -52,9 +52,9 @@ echo ===== SpringBlade full startup =====
 echo.
 
 REM ============================================================================
-REM 1) Nacosï¼ˆstandaloneï¼‰â€”â€” éœ€ JDK17ï¼Œå°±ç»ªåŽæ‰ç»§ç»­ï¼ˆå¦åˆ™å¾®æœåŠ¡æ³¨å†Œ/æ‹‰é…ç½®ä¼šå¤±è´¥ï¼‰
+REM 1) Nacos£¨standalone£©¡ª¡ª Ðè JDK17£¬¾ÍÐ÷ºó²Å¼ÌÐø£¨·ñÔòÎ¢·þÎñ×¢²á/À­ÅäÖÃ»áÊ§°Ü£©
 REM ============================================================================
-REM [ä¸´æ—¶ç¦ç”¨] Nacos å¯åŠ¨æ®µ â€”â€” æ¢å¤æ–¹æ³•ï¼šåŽ»æŽ‰ä¸‹é¢å„è¡Œè¡Œé¦–çš„ "REM " å³å¯
+REM [ÁÙÊ±½ûÓÃ] Nacos Æô¶¯¶Î ¡ª¡ª »Ö¸´·½·¨£ºÈ¥µôÏÂÃæ¸÷ÐÐÐÐÊ×µÄ "REM " ¼´¿É
 REM echo ---- [1/4] Nacos ----
 REM netstat -ano | findstr "LISTENING" | findstr /C:":8848 " >nul
 REM if %errorlevel%==0 (
@@ -65,9 +65,9 @@ REM     echo [nacos] startup.cmd NOT found: %NACOS_BIN%\startup.cmd
 REM     echo [nacos] WARNING: Nacos not started, later services may fail to register.
 REM   ) else (
 REM     echo [nacos] starting standalone with JAVA_HOME=%NACOS_JAVA_HOME% ...
-REM     REM JAVA_HOME å¿…é¡»è®¾åœ¨ã€Œæœ¬è„šæœ¬ã€çŽ¯å¢ƒé‡Œè®©å­ cmd ç»§æ‰¿ï¼š
-REM     REM è‹¥å†™æˆ start ... cmd /c "set JAVA_HOME=... && startup.cmd"ï¼Œå­è¿›ç¨‹çš„ %JAVA_HOME% å±•å¼€ä¸åˆ°ï¼Œ
-REM     REM startup.cmd ä¼šç›´æŽ¥æŠ¥ "Please set the JAVA_HOME variable" å¹¶é€€å‡ºã€‚
+REM     REM JAVA_HOME ±ØÐëÉèÔÚ¡¸±¾½Å±¾¡¹»·¾³ÀïÈÃ×Ó cmd ¼Ì³Ð£º
+REM     REM ÈôÐ´³É start ... cmd /c "set JAVA_HOME=... && startup.cmd"£¬×Ó½ø³ÌµÄ %JAVA_HOME% Õ¹¿ª²»µ½£¬
+REM     REM startup.cmd »áÖ±½Ó±¨ "Please set the JAVA_HOME variable" ²¢ÍË³ö¡£
 REM     set "JAVA_HOME=%NACOS_JAVA_HOME%"
 REM     start "nacos" /min cmd /c "cd /d %NACOS_BIN% && startup.cmd -m standalone > %LOG_DIR%\nacos_start.log 2>&1"
 REM     echo [nacos] waiting for 8848 to be ready ^(max ~60s^) ...
@@ -90,7 +90,7 @@ echo.
 REM ============================================================================
 REM 2) Redis
 REM ============================================================================
-REM [ä¸´æ—¶ç¦ç”¨] Redis å¯åŠ¨æ®µ â€”â€” æ¢å¤æ–¹æ³•ï¼šåŽ»æŽ‰ä¸‹é¢å„è¡Œè¡Œé¦–çš„ "REM " å³å¯
+REM [ÁÙÊ±½ûÓÃ] Redis Æô¶¯¶Î ¡ª¡ª »Ö¸´·½·¨£ºÈ¥µôÏÂÃæ¸÷ÐÐÐÐÊ×µÄ "REM " ¼´¿É
 REM echo ---- [2/4] Redis ----
 REM netstat -ano | findstr "LISTENING" | findstr /C:":6379 " >nul
 REM if %errorlevel%==0 (
@@ -107,7 +107,7 @@ REM )
 echo.
 
 REM ============================================================================
-REM 3) åŽç«¯å¾®æœåŠ¡
+REM 3) ºó¶ËÎ¢·þÎñ
 REM ============================================================================
 echo ---- [3/4] backend services ----
 REM rebuild before start if DO_BUILD=1 (see switch at top)
@@ -115,7 +115,7 @@ if "%DO_BUILD%"=="1" (
   call :stop
   call :build
 )
-REM           åç§°            ç«¯å£   jar è·¯å¾„                                    æ—¥å¿—è·¯å¾„(ç»Ÿä¸€åˆ° %LOG_DIR%)
+REM           Ãû³Æ            ¶Ë¿Ú   jar Â·¾¶                                    ÈÕÖ¾Â·¾¶(Í³Ò»µ½ %LOG_DIR%)
 call :start blade-auth      8100  "%ROOT%\blade-auth\target\blade-auth.jar"                    "%LOG_DIR%\blade-auth.log"
 call :start blade-gateway    81   "%ROOT%\blade-gateway\target\blade-gateway.jar"              "%LOG_DIR%\blade-gateway.log"
 call :start blade-system    8106  "%ROOT%\blade-service\blade-system\target\blade-system.jar" "%LOG_DIR%\blade-system.log"
@@ -128,14 +128,14 @@ call :start blade-doc       8120  "%ROOT%\blade-service\blade-doc\target\blade-d
 
 echo.
 echo ===== waiting for backend startup ^(45s^) =====
-REM ç”¨ ping åšç­‰å¾…è€Œéž timeoutï¼šåŽè€…åœ¨ stdin è¢«é‡å®šå‘æ—¶ä¼šç›´æŽ¥
-REM "Input redirection is not supported" é€€å‡ºï¼Œå¯¼è‡´çœ‹ä¸åˆ°æœ«å°¾çš„ç«¯å£æ ¸éªŒç»“æžœã€‚
+REM ÓÃ ping ×öµÈ´ý¶ø·Ç timeout£ººóÕßÔÚ stdin ±»ÖØ¶¨ÏòÊ±»áÖ±½Ó
+REM "Input redirection is not supported" ÍË³ö£¬µ¼ÖÂ¿´²»µ½Ä©Î²µÄ¶Ë¿ÚºËÑé½á¹û¡£
 ping -n 46 127.0.0.1 >nul
 
 REM ============================================================================
-REM 4) å‰ç«¯ï¼ˆé‡å¯ï¼šå…ˆæ€æŽ‰å ç”¨ 8000 çš„æ—§è¿›ç¨‹ï¼‰
+REM 4) Ç°¶Ë£¨ÖØÆô£ºÏÈÉ±µôÕ¼ÓÃ 8000 µÄ¾É½ø³Ì£©
 REM ============================================================================
-REM [ä¸´æ—¶ç¦ç”¨] å‰ç«¯é‡å¯æ®µ â€”â€” æ¢å¤æ–¹æ³•ï¼šåŽ»æŽ‰ä¸‹é¢å„è¡Œè¡Œé¦–çš„ "REM " å³å¯
+REM [ÁÙÊ±½ûÓÃ] Ç°¶ËÖØÆô¶Î ¡ª¡ª »Ö¸´·½·¨£ºÈ¥µôÏÂÃæ¸÷ÐÐÐÐÊ×µÄ "REM " ¼´¿É
 REM echo.
 REM echo ---- [4/4] frontend restart ----
 REM set "FE_PID="

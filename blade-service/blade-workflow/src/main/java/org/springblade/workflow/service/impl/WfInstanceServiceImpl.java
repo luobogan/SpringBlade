@@ -1317,6 +1317,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             vo.setOperator(l.getOperator());
             vo.setLogType(l.getLogType());
             vo.setOpinion(l.getOpinion());
+            vo.setRouteDecision(l.getRouteDecision());
             vo.setOperateTime(l.getOperateTime());
             // 正常流转仅 提交(2)/通过(0) 视为一次「签」：先累计本条操作人，供会签节点算「还有谁没签」
             if (l.getNodeKey() != null && l.getOperator() != null
@@ -3252,6 +3253,40 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * <p>{@code fallbackVisited} 记录「因异常兜底被自动跳过」的节点 Key，用于防止
      * 多个节点连续无操作者时无限递归：同一节点只兜底一次，二次命中直接回退原有行为。</p>
      */
+    /** 跨网关流转时生成可读路由说明，写入流转意见的 routeDecision 字段 */
+    private String describeGatewayRoute(Long defId, String from, String to) {
+        if (defId == null || from == null || to == null) {
+            return null;
+        }
+        List<WfProcessNode> nodes = loadNodes(defId);
+        List<WfNodeLink> links = loadLinks(defId);
+        for (WfProcessNode gw : nodes) {
+            if (!Integer.valueOf(7).equals(gw.getNodeType())) {
+                continue;
+            }
+            boolean incoming = links.stream().anyMatch(l -> from.equals(l.getFromNodeKey())
+                && gw.getNodeKey().equals(l.getToNodeKey()));
+            if (!incoming) {
+                continue;
+            }
+            WfNodeLink chosen = links.stream()
+                .filter(l -> gw.getNodeKey().equals(l.getFromNodeKey()) && to.equals(l.getToNodeKey()))
+                .findFirst().orElse(null);
+            if (chosen == null) {
+                continue;
+            }
+            String label = gw.getNodeName() == null || gw.getNodeName().isBlank()
+                ? gw.getNodeKey() : gw.getNodeName();
+            String outlet = (chosen.getConditionCn() != null && !chosen.getConditionCn().isBlank())
+                ? chosen.getConditionCn()
+                : ((chosen.getConditionExpr() != null && !chosen.getConditionExpr().isBlank())
+                    ? chosen.getConditionExpr() : "无条件");
+            return "网关【" + label + "】→ 出口【" + outlet + "】"
+                + (Integer.valueOf(1).equals(chosen.getIsDefault()) ? "（默认出口）" : "");
+        }
+        return null;
+    }
+
     private void advanceInternal(Long instId, Long currentOperator, String overrideNodeKey,
                                  Long overrideAssignee, Map<String, Long> overrideAssignees,
                                  AdvanceSrc src, Set<String> fallbackVisited, boolean runPreOperate) {
@@ -3323,6 +3358,13 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 closeCoadjutantTasks(instId, oldNodeKey);
                 // 出口级附加操作：离开 oldNode → 进入 nodeKey 时执行（按连线附加操作）
                 nodeActionExecutor.executeLink(inst, inst.getDefId(), oldNodeKey, nodeKey, inst.getStarter());
+                // 网关跨节点流转留痕：把命中的出口/默认出口写入流转意见，便于解释"为什么走这里"
+                String routeDecision = describeGatewayRoute(inst.getDefId(), oldNodeKey, nodeKey);
+                if (routeDecision != null) {
+                    Long logOperator = currentOperator != null ? currentOperator : inst.getStarter();
+                    writeHelper.appendLog(instId, null, nodeKey, logOperator,
+                        WfApprovalLog.LOG_COMMENT, routeDecision, routeDecision);
+                }
             }
             // 新节点激活 → 执行「节点前附加操作」（受「流程异常处理」策略保护）
             // 测试态：跳过附加操作副作用；runPreOperate=false（如监控退回到指定节点时关闭）可跳过，
@@ -4354,7 +4396,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                     String type = hai.getActivityType();
                     if (type == null || "startEvent".equals(type) || "sequenceFlow".equals(type)
                         || "exclusiveGateway".equals(type) || "parallelGateway".equals(type)
-                        || "inclusiveGateway".equals(type)) {
+                        || "inclusiveGateway".equals(type) || "eventBasedGateway".equals(type)
+                        || "complexGateway".equals(type)) {
                         continue;
                     }
                     Date end = hai.getEndTime();

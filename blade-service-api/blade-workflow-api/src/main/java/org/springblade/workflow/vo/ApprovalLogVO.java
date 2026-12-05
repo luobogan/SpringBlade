@@ -46,6 +46,9 @@ public class ApprovalLogVO implements Serializable {
     @Schema(description = "审批意见")
     private String opinion;
 
+    @Schema(description = "网关路由决策说明（命中条件/默认出口）")
+    private String routeDecision;
+
     @JsonIgnore
     @Schema(description = "下一节点办理人用户ID（仅用于后端解析姓名，不下发ID）")
     private String nextHandlerIds;

@@ -2199,4 +2199,229 @@ public class FormDataServiceImpl implements IFormDataService {
             || "lastModTime".equalsIgnoreCase(fieldName);
     }
 
+    // ------------------------------------------------------------ Excel 批量导入
+
+    @Override
+    public org.springblade.formmode.dto.ExcelImportPreviewDTO previewExcelImport(
+        Long formId, byte[] bytes, List<String> skipFields, Integer detailTable) {
+        if (formId == null || bytes == null || bytes.length == 0) {
+            throw new RuntimeException("表单ID或Excel文件不能为空");
+        }
+        org.springblade.formmode.dto.ExcelImportPreviewDTO out =
+            new org.springblade.formmode.dto.ExcelImportPreviewDTO();
+        out.setHeaderMapping(new LinkedHashMap<>());
+        out.setSkippedFields(new ArrayList<>());
+        out.setRows(new ArrayList<>());
+        out.setErrors(new LinkedHashMap<>());
+
+        // 字段定义：fieldName / fieldDbName（大小写不敏感）→ 真实 DB 列名
+        // 主表字段 detailtable=-1（或 null/0），明细表字段 detailtable=表号（1/2...）
+        Map<String, String> fieldMap = new LinkedHashMap<>();
+        for (WorkflowBillField f : loadFieldsForUniqueCheck(formId)) {
+            Integer ft = f.getDetailtable();
+            boolean isMainField = ft == null || ft <= 0;
+            boolean wanted = (detailTable == null || detailTable <= 0)
+                ? isMainField : (!isMainField && ft.intValue() == detailTable.intValue());
+            if (!wanted) {
+                continue;
+            }
+            if (f.getFielddbname() == null || f.getFielddbname().isBlank()) {
+                continue;
+            }
+            fieldMap.putIfAbsent(f.getFielddbname().trim().toLowerCase(), f.getFielddbname());
+            if (f.getFieldname() != null && !f.getFieldname().isBlank()) {
+                fieldMap.putIfAbsent(f.getFieldname().trim().toLowerCase(), f.getFielddbname());
+            }
+        }
+        if (fieldMap.isEmpty()) {
+            throw new RuntimeException("表单未配置字段，无法导入");
+        }
+        Set<String> skipped = new HashSet<>();
+        if (skipFields != null) {
+            skipFields.stream().filter(StringUtil::isNotBlank)
+                .forEach(s -> skipped.add(s.trim().toLowerCase()));
+        }
+        // 不可编辑字段（字段权限）同样跳过，防越权写入
+        try {
+            loadNonEditableFields(formId).forEach(skipped::add);
+        } catch (Exception e) {
+            log.warn("[formmode] Excel 导入加载不可编辑字段失败（忽略）. formId={}, {}", formId, e.getMessage());
+        }
+
+        // ⚠️ 不用 POI：运行时 classpath 的 commons-io 版本过旧，POI 5.x 的
+        // BoundedInputStream.builder() 会 NoSuchMethodError（formmode 实测）。
+        // xlsx 本身就是 ZIP+OOXML，用 JDK 自带 ZipInputStream + DOM 解析即可，零额外依赖。
+        List<List<String>> sheetRows = parseXlsxSheet1(bytes);
+        if (sheetRows.isEmpty()) {
+            throw new RuntimeException("Excel 首行为空，无法读取表头");
+        }
+        List<String> headers = sheetRows.get(0);
+        for (String h : headers) {
+            String col = fieldMap.get(h.toLowerCase());
+            if (col == null) {
+                out.getHeaderMapping().put(h, null); // 未知列：预览展示但不导入
+            } else if (skipped.contains(col.toLowerCase()) || skipped.contains(h.toLowerCase())) {
+                out.getHeaderMapping().put(h, null);
+                out.getSkippedFields().add(h);
+            } else {
+                out.getHeaderMapping().put(h, col);
+            }
+        }
+        int rowCount = 0;
+        for (int r = 1; r < sheetRows.size(); r++) {
+            List<String> cells = sheetRows.get(r);
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (int c = 0; c < headers.size() && c < cells.size(); c++) {
+                String col = out.getHeaderMapping().get(headers.get(c));
+                if (col != null) {
+                    values.put(col, cells.get(c));
+                }
+            }
+            if (values.isEmpty()) {
+                continue;
+            }
+            values.put("_excelRow", r + 1);
+            out.getRows().add(values);
+            rowCount++;
+        }
+        out.setTotal(rowCount);
+        return out;
+    }
+
+    /** 解析 xlsx 第一个工作表的单元格文本（支持 inlineStr 与 sharedStrings），零第三方依赖 */
+    private List<List<String>> parseXlsxSheet1(byte[] bytes) {
+        List<List<String>> rows = new ArrayList<>();
+        try {
+            Map<Integer, String> shared = new LinkedHashMap<>();
+            javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            dbf.setNamespaceAware(false);
+            // 防 XXE
+            dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            javax.xml.parsers.DocumentBuilder db = dbf.newDocumentBuilder();
+            try (java.util.zip.ZipInputStream zis =
+                     new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+                java.util.zip.ZipEntry e;
+                byte[] sheetXml = null;
+                while ((e = zis.getNextEntry()) != null) {
+                    if ("xl/sharedStrings.xml".equals(e.getName())) {
+                        org.w3c.dom.Document doc = db.parse(zis);
+                        org.w3c.dom.NodeList si = doc.getElementsByTagName("si");
+                        for (int i = 0; i < si.getLength(); i++) {
+                            shared.put(i, textOf(si.item(i)));
+                        }
+                    } else if ("xl/worksheets/sheet1.xml".equals(e.getName())) {
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = zis.read(buf)) > 0) {
+                            bos.write(buf, 0, n);
+                        }
+                        sheetXml = bos.toByteArray();
+                    }
+                }
+                if (sheetXml == null) {
+                    throw new RuntimeException("Excel 缺少 sheet1.xml（仅支持 xlsx）");
+                }
+                org.w3c.dom.Document doc = db.parse(new java.io.ByteArrayInputStream(sheetXml));
+                org.w3c.dom.NodeList rowNodes = doc.getElementsByTagName("row");
+                for (int i = 0; i < rowNodes.getLength(); i++) {
+                    org.w3c.dom.NodeList cs = ((org.w3c.dom.Element) rowNodes.item(i)).getElementsByTagName("c");
+                    List<String> row = new ArrayList<>();
+                    for (int j = 0; j < cs.getLength(); j++) {
+                        org.w3c.dom.Element c = (org.w3c.dom.Element) cs.item(j);
+                        // 按单元格坐标 r（A1/B1…）定位列，空单元格被跳过时不错位
+                        int idx = j;
+                        String ref = c.getAttribute("r");
+                        if (ref != null && !ref.isEmpty()) {
+                            int p = 0;
+                            while (p < ref.length() && Character.isLetter(ref.charAt(p))) {
+                                p++;
+                            }
+                            if (p > 0 && p < ref.length()) {
+                                idx = columnIndex(ref.substring(0, p));
+                            }
+                        }
+                        while (row.size() <= idx) {
+                            row.add("");
+                        }
+                        String type = c.getAttribute("t");
+                        String v = "";
+                        if ("inlineStr".equals(type)) {
+                            v = textOf(c);
+                        } else {
+                            org.w3c.dom.NodeList vs = c.getElementsByTagName("v");
+                            if (vs.getLength() > 0) {
+                                v = textOf(vs.item(0));
+                                if ("s".equals(type)) {
+                                    try {
+                                        v = shared.getOrDefault(Integer.parseInt(v), v);
+                                    } catch (NumberFormatException ignore) {
+                                        // 非数字索引：保留原值
+                                    }
+                                }
+                            }
+                        }
+                        row.set(idx, v);
+                    }
+                    rows.add(row);
+                }
+            }
+            return rows;
+        } catch (javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException e) {
+            throw new RuntimeException("解析 Excel XML 失败: " + e.getMessage());
+        } catch (java.io.IOException e) {
+            throw new RuntimeException("读取 Excel 失败: " + e.getMessage());
+        }
+    }
+
+    /** Excel 列字母 → 0 基索引（A=0, Z=25, AA=26） */
+    private int columnIndex(String letters) {
+        int n = 0;
+        for (int i = 0; i < letters.length(); i++) {
+            n = n * 26 + (Character.toUpperCase(letters.charAt(i)) - 'A' + 1);
+        }
+        return Math.max(0, n - 1);
+    }
+
+    /** 递归取节点下所有 text（含 inlineStr 的多个 t 片段） */
+    private String textOf(org.w3c.dom.Node node) {
+        if (node.getNodeType() == org.w3c.dom.Node.TEXT_NODE
+            || node.getNodeType() == org.w3c.dom.Node.CDATA_SECTION_NODE) {
+            return node.getNodeValue() == null ? "" : node.getNodeValue();
+        }
+        StringBuilder sb = new StringBuilder();
+        org.w3c.dom.NodeList children = node.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            sb.append(textOf(children.item(i)));
+        }
+        return sb.toString();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int confirmExcelImport(Long formId, List<Map<String, Object>> rows) {
+        if (formId == null || rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        int ok = 0;
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            row.forEach((k, v) -> {
+                if (!"_excelRow".equals(k) && v != null) {
+                    values.put(k, v);
+                }
+            });
+            if (values.isEmpty()) {
+                continue;
+            }
+            FormDataSaveDTO dto = new FormDataSaveDTO();
+            dto.setFormId(formId);
+            dto.setFieldValues(values);
+            saveBusinessData(dto);
+            ok++;
+        }
+        return ok;
+    }
+
 }

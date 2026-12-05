@@ -118,4 +118,23 @@ public interface IFormDataService {
      */
     Map<String, List<Map<String, Object>>> getDetailData(Long formId, Long dataId);
 
+    /**
+     * 解析 Excel 为导入预览（不落库）：按表单字段定义把表头映射到 DB 列名，
+     * 并应用流程级 function_settings 的 fieldNotImport / importReadOnlyField 过滤。
+     *
+     * @param formId   表单定义ID（workflow_bill.id）
+     * @param bytes    Excel 文件字节（xlsx）
+     * @param skipFields   流程级 fieldNotImport（无需导入字段），由调用方从 workflow 设置读取后传入
+     * @param detailTable  明细表号（null/空=主表字段；"1"/"2"...=对应明细表字段）
+     */
+    org.springblade.formmode.dto.ExcelImportPreviewDTO previewExcelImport(
+        Long formId, byte[] bytes, java.util.List<String> skipFields, Integer detailTable);
+
+    /**
+     * 确认导入：把预览的行数据批量写入业务表（逐行 saveBusinessData）。
+     *
+     * @return 成功写入行数
+     */
+    int confirmExcelImport(Long formId, java.util.List<java.util.Map<String, Object>> rows);
+
 }
