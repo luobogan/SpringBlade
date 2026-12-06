@@ -28,7 +28,7 @@ import org.flowable.bpmn.model.ManualTask;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.bpmn.model.Gateway;
 import org.flowable.bpmn.model.ComplexGateway;
-import org.flowable.bpmn.model.EventBasedGateway;
+import org.flowable.bpmn.model.EventGateway;
 import org.flowable.bpmn.model.ParallelGateway;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.formmode.feign.IFormmodeClient;
@@ -788,8 +788,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         // 网关 default 属性是默认出口的事实源
         Set<String> defaultFlowIds = new HashSet<>();
         for (FlowElement fe : process.getFlowElements()) {
-            if (fe instanceof Gateway gw && gw.getDefault() != null && gw.getDefault().getId() != null) {
-                defaultFlowIds.add(gw.getDefault().getId());
+            if (fe instanceof Gateway gw && gw.getDefaultFlow() != null) {
+                defaultFlowIds.add(gw.getDefaultFlow());
             }
         }
         // 全量出边（含网关端点），按物理连线建出口；cond 取 BPMN sequenceFlow 条件（设计期多为空，以库里为准）
@@ -2686,29 +2686,30 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             String label = (gw.getName() == null || gw.getName().isBlank())
                 ? gw.getId() : (gw.getName() + "(" + gw.getId() + ")");
             boolean routeGateway = !(gw instanceof ParallelGateway)
-                && !(gw instanceof EventBasedGateway)
+                && !(gw instanceof EventGateway)
                 && !(gw instanceof ComplexGateway);
+            String defaultFlowId = gw.getDefaultFlow();
             if (routeGateway && gw.getOutgoingFlows().size() > 1) {
                 long noCond = gw.getOutgoingFlows().stream()
                     .filter(f -> f.getConditionExpression() == null || f.getConditionExpression().isBlank())
                     .count();
-                if (gw.getDefault() == null && noCond == 0) {
+                if (defaultFlowId == null && noCond == 0) {
                     WfNoticeContext.add("网关【" + label + "】多条出口都有条件但没有默认出口，条件都不成立时流程会找不到路径");
                 }
-                if (gw.getDefault() == null && noCond > 1) {
+                if (defaultFlowId == null && noCond > 1) {
                     WfNoticeContext.add("网关【" + label + "】存在多条无条件出口且未标记默认出口，可能意外分流");
                 }
-                if (gw.getDefault() != null
-                    && gw.getDefault().getConditionExpression() != null
-                    && !gw.getDefault().getConditionExpression().isBlank()) {
+                FlowElement defaultEl = defaultFlowId == null ? null : process.getFlowElement(defaultFlowId);
+                if (defaultEl instanceof SequenceFlow sf
+                    && sf.getConditionExpression() != null
+                    && !sf.getConditionExpression().isBlank()) {
                     WfNoticeContext.add("网关【" + label + "】默认出口带有条件，发布时将自动剥离该条件");
                 }
             }
-            if (gw instanceof EventBasedGateway) {
+            if (gw instanceof EventGateway) {
                 boolean hasCatch = gw.getOutgoingFlows().stream()
-                    .filter(f -> f.getTargetRef() != null)
-                    .anyMatch(f -> f.getTargetRef() instanceof IntermediateCatchEvent
-                        || f.getTargetRef() instanceof ReceiveTask);
+                    .map(f -> process.getFlowElement(f.getTargetRef()))
+                    .anyMatch(el -> el instanceof IntermediateCatchEvent || el instanceof ReceiveTask);
                 if (!hasCatch) {
                     WfNoticeContext.add("事件网关【" + label + "】后面没有中间捕获事件/接收任务，无法确定触发事件");
                 }
@@ -2859,8 +2860,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 if (fe instanceof SequenceFlow sf && sf.getSourceRef() != null && sf.getTargetRef() != null) {
                     outFlows.computeIfAbsent(sf.getSourceRef(), k -> new ArrayList<>()).add(sf);
                 }
-                if (fe instanceof Gateway gw && gw.getDefault() != null && gw.getDefault().getId() != null) {
-                    defaultFlowIds.add(gw.getDefault().getId());
+                if (fe instanceof Gateway gw && gw.getDefaultFlow() != null) {
+                    defaultFlowIds.add(gw.getDefaultFlow());
                 }
             }
             for (Map.Entry<String, String> en : condMap.entrySet()) {
@@ -3380,7 +3381,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 }
             } else if (gwType.contains("ParallelGateway")) {
                 taken = outs;
-            } else if (gwType.contains("EventBasedGateway") || gwType.contains("ComplexGateway")) {
+            } else if (gwType.contains("EventGateway") || gwType.contains("ComplexGateway")) {
                 taken = defaults.isEmpty() ? noCond : defaults;
                 ctx.log.add(fmtTs(ctx) + " 该类网关由引擎原生语义决定，模拟仅验证可达性");
             } else {

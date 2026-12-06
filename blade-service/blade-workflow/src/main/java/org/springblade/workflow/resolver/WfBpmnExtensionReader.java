@@ -327,8 +327,8 @@ public class WfBpmnExtensionReader {
         // 网关原生 default 是默认出口的唯一事实源；wf:link@isDefault 仅作旧数据兜底
         Set<String> defaultFlowIds = new HashSet<>();
         for (FlowElement fe : process.getFlowElements()) {
-            if (fe instanceof Gateway gw && gw.getDefault() != null && gw.getDefault().getId() != null) {
-                defaultFlowIds.add(gw.getDefault().getId());
+            if (fe instanceof Gateway gw && gw.getDefaultFlow() != null) {
+                defaultFlowIds.add(gw.getDefaultFlow());
             }
         }
         // ① 真实 sequenceFlow
