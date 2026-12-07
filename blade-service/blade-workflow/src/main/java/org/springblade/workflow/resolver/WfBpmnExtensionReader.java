@@ -344,7 +344,7 @@ public class WfBpmnExtensionReader {
             BpmnExtensionUtil.WfLinkExt ext = BpmnExtensionUtil.readLink(flow);
             l.setIsDefault(defaultFlowIds.contains(flow.getId()) ? 1 : 0);
             if (ext != null) {
-                if (l.getIsDefault() != 1) {
+                if (l.getIsDefault() != 1 && ext.isDefault != null && !ext.isDefault.isBlank()) {
                     l.setIsDefault(toInt(ext.isDefault));
                 }
                 l.setIsReject(toInt(ext.isReject));
