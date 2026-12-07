@@ -191,6 +191,20 @@ public class UserClient implements IUserClient {
 	}
 
 	/**
+	 * 按分部查询用户ID（E9 opType=30 指定分部）
+	 */
+	@Override
+	@GetMapping(API_PREFIX + "/user-ids-by-subcompany")
+	public R<List<Long>> userIdsBySubcompany(Long subcompanyId) {
+		if (subcompanyId == null) {
+			return R.data(Collections.emptyList());
+		}
+		List<Long> ids = userMapper.selectUserIdsBySubcompanyId(subcompanyId);
+		log.info("按分部查询用户 - subcompanyId: {}, userCount: {}", subcompanyId, ids == null ? 0 : ids.size());
+		return R.data(ids == null ? Collections.emptyList() : ids);
+	}
+
+	/**
 	 * 按角色查询用户ID
 	 */
 	@Override

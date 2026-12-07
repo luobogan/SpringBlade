@@ -377,7 +377,8 @@ public class WfDefinitionController {
     }
 
     @GetMapping("/{id}/settings/{group}")
-    @Operation(summary = "读取流程级设置", description = "group=function/remind/annex/opinion/customPage/advanced；原始JSON键值回显，未知键保留")
+    @PreAuth(WorkflowConstant.HAS_AUTH)
+    @Operation(summary = "读取流程级设置", description = "group=function/remind/annex/opinion/customPage/advanced；原始JSON键值回显，未知键保留。发起页/办理页只读展示需要，普通已登录用户可读；保存仍受类级 workflow 角色保护")
     public R<Map<String, Object>> getProcessSettings(
         @PathVariable("id") Long id,
         @PathVariable("group") String groupKey) {

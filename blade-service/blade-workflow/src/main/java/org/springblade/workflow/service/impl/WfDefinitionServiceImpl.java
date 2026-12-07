@@ -266,10 +266,42 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         // 用的是同一个接口，草稿与停用版本属建模中间态，不该出现在员工的
         //「新建流程」列表里（前端虽已按 status 过滤，但服务端不能依赖前端）。
         boolean admin = WfAuthUtil.isAdmin();
-        return defMapper.selectList(Wrappers.<WfProcessDefinition>lambdaQuery()
+        List<WfProcessDefinition> defs = defMapper.selectList(Wrappers.<WfProcessDefinition>lambdaQuery()
             .eq(formId != null, WfProcessDefinition::getFormId, formId)
             .eq(!admin, WfProcessDefinition::getStatus, DEF_STATUS_PUBLISHED)
             .orderByDesc(WfProcessDefinition::getVersion));
+
+        // 发起权限收口：非管理员只看到「自己落在创建节点操作者范围内」的流程。
+        // 口径（用户确认）：创建节点只认 指定人/部门/分部(部门含下级)/角色/岗位/所有人；
+        // opType=17 创建人本人 / 40 本人 属配置错误，不算可发起范围。
+        Long me = WfAuthUtil.userId();
+        if (admin || me == null) {
+            return defs;
+        }
+        return defs.stream()
+            .filter(def -> canLaunchByCreateNode(def.getId(), me))
+            .collect(java.util.stream.Collectors.toList());
+    }
+
+    /** 判断当前用户是否在流程「创建节点(nodeType=0)」操作者范围内；异常降级为不可发起（宁少不越权）。 */
+    private boolean canLaunchByCreateNode(Long defId, Long me) {
+        try {
+            List<WfProcessNode> nodes = loadNodes(defId);
+            if (nodes == null || nodes.isEmpty()) {
+                return false;
+            }
+            WfProcessNode createNode = nodes.stream()
+                .filter(n -> n.getNodeType() != null && n.getNodeType() == 0)
+                .findFirst().orElse(null);
+            if (createNode == null || createNode.getNodeKey() == null) {
+                return false;
+            }
+            return operatorResolver.canUserLaunch(defId, createNode.getNodeKey(), me);
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 发起页按创建节点操作者过滤失败，按无权限处理. defId={}, userId={}, err={}",
+                defId, me, e.getMessage());
+            return false;
+        }
     }
 
     @Override

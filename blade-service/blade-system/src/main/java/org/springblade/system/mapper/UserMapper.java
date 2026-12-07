@@ -105,6 +105,15 @@ public interface UserMapper extends BaseMapper<User> {
 	List<Long> selectUserIdsByDeptIds(@Param("deptIds") List<Long> deptIds);
 
 	/**
+	 * 按分部ID查用户ID（blade_dept.subcompany_id → 该分部下所有部门的用户）。
+	 * 对齐 E9 opType=30「指定分部」。
+	 *
+	 * @param subcompanyId 分部ID
+	 * @return 用户ID集合
+	 */
+	List<Long> selectUserIdsBySubcompanyId(@Param("subcompanyId") Long subcompanyId);
+
+	/**
 	 * 按角色ID查用户ID
 	 *
 	 * @param roleId 角色ID

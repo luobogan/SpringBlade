@@ -82,6 +82,8 @@ public class WfOperatorResolver {
     public static final int OP_POST = 58;
     /** 所有人 */
     public static final int OP_ALL = 4;
+    /** 指定分部（E9 dbType=30，按 blade_dept.subcompany_id 匹配） */
+    public static final int OP_SUBCOMPANY = 30;
     /** 创建人本人 */
     public static final int OP_CREATOR = 17;
     /** 本人 */
@@ -182,16 +184,34 @@ public class WfOperatorResolver {
         if (formData == null) {
             formData = Map.of();
         }
-        // P3-5：优先读 BPMN wf: 扩展（替代 wf_node_operator 表）；
-        // BPMN 无数据（草稿/缺扩展/缺 operator 子元素）回退 wf_node_operator 表，避免静默降级。
-        // dev 实测踩坑：2026-10-01 草稿定义若按「读源是否就绪」整体切换，会缺失操作者 → 逐节点回退根治。
+        List<WfNodeOperator> operators = loadOperators(defId, nodeKey);
+        if (operators.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (WfNodeOperator op : operators) {
+            ids.addAll(resolveByType(op, starter, currentOperator, formData));
+        }
+        // 显式剔除「离职/无效」人员（按isEmptyOrAllDimissionPerson）：
+        // 解析到的操作者中，逻辑删除 或 人员状态为 解聘(4)/退休(5) 的视为无效并予以剔除。
+        // 若某节点解析到的操作者全部无效 → 集合变空 → 上游守卫阻断提交并点名下个节点。
+        return new ArrayList<>(filterActive(ids));
+    }
+
+    /**
+     * 读节点操作者配置（BPMN wf: 扩展优先，按开关回退 wf_node_operator 表）。
+     * 抽出给 resolveWithForm 与 canUserLaunch 共用，避免双读源逻辑漂移。
+     */
+    private List<WfNodeOperator> loadOperators(Long defId, String nodeKey) {
+        if (defId == null || nodeKey == null) {
+            return List.of();
+        }
         List<WfNodeOperator> operators = List.of();
         if (operatorFromBpmn) {
             operators = bpmnReader.operators(defId, nodeKey).stream()
                 .map(this::toNodeOperator)
                 .toList();
         }
-        // T-14 退役：主开关开启时禁用 wf_node_operator 回退读（BPMN 为唯一源；草稿/缺扩展按空返回）。
         if (!retirement.isEnabled() && operators.isEmpty()) {
             WfProcessNode node = nodeMapper.selectOne(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WfProcessNode>()
@@ -205,17 +225,48 @@ public class WfOperatorResolver {
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WfNodeOperator>()
                     .eq(WfNodeOperator::getNodeId, node.getId()));
         }
+        return operators;
+    }
+
+    /**
+     * 判断「当前用户是否在流程创建节点的操作者范围内」（发起页可发起流程过滤用）。
+     *
+     * <p>口径（用户确认）：创建节点只认通用/指定人/指定部门/指定分部/指定角色/指定岗位/所有人，
+     * 即 opType ∈ {3 人员, 1 部门(含 bhxj=1 分部), 2 角色, 58 岗位, 4 所有人}；
+     * {@code 17 创建人本人 / 40 本人} 属配置错误，不参与放行。</p>
+     *
+     * <p>组织维度展开用 userId 作为 starter/currentOperator 复用 resolveByType，
+     * 不触发 activeStatusMap 的额外 Feign（这里只要 contains 判断，不做离职过滤）。</p>
+     *
+     * @return true=该用户可发起；false=不在范围内 / 未配置合法操作者
+     */
+    public boolean canUserLaunch(Long defId, String nodeKey, Long userId) {
+        if (defId == null || nodeKey == null || userId == null || userId <= 0) {
+            return false;
+        }
+        List<WfNodeOperator> operators = loadOperators(defId, nodeKey);
         if (operators.isEmpty()) {
-            return List.of();
+            return false;
         }
-        Set<Long> ids = new LinkedHashSet<>();
         for (WfNodeOperator op : operators) {
-            ids.addAll(resolveByType(op, starter, currentOperator, formData));
+            Integer type = op.getOpType();
+            if (type == null) {
+                continue;
+            }
+            // 只认创建节点合法的 5 类（部门含「分部」变体：bhxj=1）；17/40 配置错误一律跳过
+            if (type != OP_USER && type != OP_DEPT && type != OP_SUBCOMPANY
+                && type != OP_ROLE && type != OP_POST && type != OP_ALL) {
+                continue;
+            }
+            if (type == OP_ALL) {
+                return true; // 所有人
+            }
+            List<Long> ids = resolveByType(op, userId, userId, Map.of());
+            if (ids != null && ids.contains(userId)) {
+                return true;
+            }
         }
-        // 显式剔除「离职/无效」人员（按isEmptyOrAllDimissionPerson）：
-        // 解析到的操作者中，逻辑删除 或 人员状态为 解聘(4)/退休(5) 的视为无效并予以剔除。
-        // 若某节点解析到的操作者全部无效 → 集合变空 → 上游守卫阻断提交并点名下个节点。
-        return new ArrayList<>(filterActive(ids));
+        return false;
     }
 
     /**
@@ -263,6 +314,11 @@ public class WfOperatorResolver {
                 break;
             case OP_POST:
                 base = byPostEach(parseIds(op.getObjId()));
+                break;
+            case OP_SUBCOMPANY:
+                base = parseIds(op.getObjId()).stream()
+                    .flatMap(id -> remote("按分部查用户", () -> userClient.userIdsBySubcompany(id)).stream())
+                    .collect(java.util.stream.Collectors.toList());
                 break;
             case OP_ALL:
                 base = remote("查全部用户", () -> userClient.allUserIds(null));

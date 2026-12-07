@@ -130,6 +130,19 @@
         )
     </select>
 
+    <!-- 按分部ID查用户ID（E9 opType=30 指定分部）：blade_dept.subcompany_id 查分部下所有部门，再 FIND_IN_SET 匹配 blade_user.dept_id -->
+    <select id="selectUserIdsBySubcompanyId" resultType="java.lang.Long">
+        SELECT u.id
+        FROM blade_user u
+        WHERE u.is_deleted = 0
+        AND EXISTS (
+            SELECT 1 FROM blade_dept d
+            WHERE d.subcompany_id = #{subcompanyId}
+            AND d.is_deleted = 0
+            AND FIND_IN_SET(d.id, u.dept_id) &gt; 0
+        )
+    </select>
+
     <!-- 按角色ID查用户ID -->
     <select id="selectUserIdsByRoleId" resultType="java.lang.Long">
         SELECT id

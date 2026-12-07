@@ -140,6 +140,15 @@ public interface IUserClient {
 								@RequestParam(value = "containChild", required = false) Boolean containChild);
 
 	/**
+	 * 按分部查询用户ID集合（对齐 E9 opType=30「指定分部」，按 blade_dept.subcompany_id 匹配）
+	 *
+	 * @param subcompanyId 分部ID
+	 * @return 用户ID集合
+	 */
+	@GetMapping(API_PREFIX + "/user-ids-by-subcompany")
+	R<List<Long>> userIdsBySubcompany(@RequestParam("subcompanyId") Long subcompanyId);
+
+	/**
 	 * 按角色查询用户ID集合
 	 *
 	 * @param roleId 角色ID

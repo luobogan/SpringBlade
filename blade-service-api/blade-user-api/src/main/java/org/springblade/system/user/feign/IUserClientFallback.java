@@ -80,6 +80,11 @@ public class IUserClientFallback implements IUserClient {
 	}
 
 	@Override
+	public R<List<Long>> userIdsBySubcompany(Long subcompanyId) {
+		return R.fail("按分部查询用户失败");
+	}
+
+	@Override
 	public R<List<Long>> userIdsByRole(Long roleId) {
 		return R.fail("按角色查询用户失败");
 	}
