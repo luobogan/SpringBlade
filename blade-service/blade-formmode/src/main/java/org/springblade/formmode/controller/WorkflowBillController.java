@@ -253,19 +253,23 @@ public class WorkflowBillController extends BladeController {
      * 规则：formtable_main_{N}，查询现有最大N值并累加
      */
     @GetMapping("/next-table-name")
-    @Operation(summary = "获取下一个表名", description = "自动生成下一个主表名 formtable_main_{N}")
-    public R<String> getNextTableName() {
-        // 查询所有匹配 formtable_main_{N} 的表名
+    @Operation(summary = "获取下一个表名", description = "按来源生成主表名：flow→flowtable_main_{N}，mode→modetable_main_{N}，默认 formtable_main_{N}")
+    public R<String> getNextTableName(
+            @Parameter(description = "来源：flow=流程设计，mode=表单建模，其它/空=默认")
+            @RequestParam(value = "source", required = false) String source) {
+        String prefix = resolveTablePrefix(source);
+        // 查询所有匹配 {prefix}{N} 的表名
         QueryWrapper<WorkflowBill> queryWrapper = new QueryWrapper<>();
-        queryWrapper.likeRight("table_name", "formtable_main_");
+        queryWrapper.likeRight("table_name", prefix);
         List<WorkflowBill> forms = workflowBillService.list(queryWrapper);
 
         int maxN = 0;
+        String pattern = java.util.regex.Pattern.quote(prefix) + "\\d+";
         for (WorkflowBill form : forms) {
             String tableName = form.getTableName();
-            if (tableName != null && tableName.matches("formtable_main_\\d+")) {
+            if (tableName != null && tableName.matches(pattern)) {
                 try {
-                    int n = Integer.parseInt(tableName.substring("formtable_main_".length()));
+                    int n = Integer.parseInt(tableName.substring(prefix.length()));
                     if (n > maxN) {
                         maxN = n;
                     }
@@ -276,8 +280,19 @@ public class WorkflowBillController extends BladeController {
         }
 
         int nextN = maxN + 1;
-        String nextTableName = "formtable_main_" + nextN;
+        String nextTableName = prefix + nextN;
         return R.data(nextTableName);
+    }
+
+    /** 表名前缀：流程设计 flowtable_main_ / 表单建模 modetable_main_ / 默认 formtable_main_ */
+    private String resolveTablePrefix(String source) {
+        if ("flow".equalsIgnoreCase(source)) {
+            return "flowtable_main_";
+        }
+        if ("mode".equalsIgnoreCase(source)) {
+            return "modetable_main_";
+        }
+        return "formtable_main_";
     }
 
     /**
