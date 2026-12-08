@@ -55,6 +55,13 @@ public class WfNodeOperator extends TenantEntity {
     @Schema(description = "批次（依次审批顺序）")
     private Integer batchNo;
 
+    /**
+     * E9 签字顺序值（0–999.99，字符串承载小数）。仅依次审批(signOrder=2)时参与派单排序；
+     * wf_node_operator 表已退役，权威源是 BPMN wf:operator，故不落表列。
+     */
+    @TableField(exist = false)
+    private String signSortValue;
+
     @Schema(description = "操作者生效条件")
     private String conditionJson;
 

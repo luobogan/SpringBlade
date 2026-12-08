@@ -55,6 +55,21 @@ public interface IWfDefinitionService {
     List<WfProcessNode> nodes(Long defId);
 
     /**
+     * 节点配置变更审计日志（表 wf_node_config_audit 未建时返回空列表，不影响主流程）
+     */
+    List<org.springblade.workflow.entity.WfNodeConfigAudit> nodeAuditLog(Long defId, String nodeKey);
+
+    /**
+     * 节点回收站列表（表未建时返回空列表）
+     */
+    List<org.springblade.workflow.entity.WfNodeRecycle> nodeRecycleList(Long defId);
+
+    /**
+     * 从回收站彻底清除某条快照
+     */
+    boolean nodeRecyclePurge(Long id);
+
+    /**
      * 节点列表（读源收口）：开关 {@code blade.workflow.definition-from-bpmn.enabled} 开启时
      * 优先读 BPMN {@code wf:node} 扩展（锚定 def 自己的部署 procDefId），
      * 草稿/未部署或读取异常时回退 {@link #nodes}（wf_process_node）。

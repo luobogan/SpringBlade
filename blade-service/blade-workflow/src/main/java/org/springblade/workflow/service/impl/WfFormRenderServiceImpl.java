@@ -246,10 +246,27 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         // （dev 实测：测试页手动提交开始节点后，首个审批节点只剩「保存」）。
         vo.setAllowMenusUnset(allowMenus == null);
         fillSignOpinion(vo, node);
+        // 节点信息 → 运行时消费：数据保护字段（强制压低 visible/editable，管理员豁免）。
+        // 配置存 ext_json.settings.dataProtect，不新增 wf: 扩展字段；仅前端隐藏不够，
+        // 服务端守门见 WfTaskServiceImpl / WfFormRenderServiceImpl.validateFields。
+        List<String> protectedFields = WfNodeSettingsUtil.dataProtectFields(node);
+        if (!protectedFields.isEmpty() && !WfAuthUtil.isAdmin()) {
+            List<FieldPermVO> perms = vo.getFieldPerms();
+            if (perms != null) {
+                for (FieldPermVO fp : perms) {
+                    if (fp != null && protectedFields.contains(fp.getFieldName())) {
+                        fp.setVisible(false);
+                        fp.setEditable(false);
+                    }
+                }
+            }
+        }
         // 节点信息 → 运行时消费：打印内容设置（打印模板页签的「打印内容设置」）
         vo.setPrintSet(WfNodeSettingsUtil.printSet(node));
         // 节点信息 → 运行时消费：签字意见显示设置（节点意见页签的「意见显示设置」）
         vo.setOpinionDisplay(WfNodeSettingsUtil.opinionDisplay(node));
+        // 节点信息 → 运行时消费：表单页边距 / 移动模板（settings.formContent.margin/mobile）
+        applyFormContentExtras(vo, node);
 
         // 布局：跨服务读取（按节点取布局：优先节点级，回退表单级）
         // 布局类型：可办（可编辑）→ 编辑布局(0)；只读（不可办 / 已办查看）→ 优先显示布局(1)，取不到回退编辑布局(0)。
@@ -339,6 +356,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             fillSignOpinion(vo, node);
             vo.setPrintSet(WfNodeSettingsUtil.printSet(node));
             vo.setOpinionDisplay(WfNodeSettingsUtil.opinionDisplay(node));
+            applyFormContentExtras(vo, node);
             vo.setFieldPerms(mergeFieldPermsWithFormmode(formId, permService.getFieldPerm(defId, nodeKey)));
             vo.setDetailPerms(permService.getDetailPerm(defId, nodeKey));
             vo.setDetailFilters(permService.getDetailFilter(defId, nodeKey, 1));
@@ -630,6 +648,18 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             throw new ServiceException("无法确定校验所用的流程定义与节点");
         }
 
+        // 0. 节点级数据保护守门：受保护字段不得随表单提交（管理员豁免）。
+        // 渲染层已强制隐藏/只读，这里堵住直接调 API 绕过前端的口子。
+        if (!WfAuthUtil.isAdmin() && dto.getFormData() != null) {
+            WfProcessNode protectNode = bpmnReader.node(defId, nodeKey);
+            java.util.List<String> protectedFieldNames = WfNodeSettingsUtil.dataProtectFields(protectNode);
+            for (String pf : protectedFieldNames) {
+                if (dto.getFormData().containsKey(pf)) {
+                    throw new ServiceException("字段「" + pf + "」在当前节点受数据保护，不允许提交");
+                }
+            }
+        }
+
         // 1. 节点必填字段校验
         // 测试域（dto.draftRead=true）按草稿 BPMN 判定：设计器改动落在草稿上，
         // 按 proc_def_id 部署读会「改了必填仍报必填」，逼用户每次先发布。
@@ -903,6 +933,21 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             }
         } catch (Exception e) {
             log.warn("[blade-workflow] 布局必填校验解析失败，已降级跳过. formId={}, nodeKey={}", formId, nodeKey, e);
+        }
+    }
+
+    /**
+     * 下发节点表单页边距与移动模板配置（settings.formContent.margin/mobile）。
+     * 仅当确实配置时才下发，避免给所有节点附加空对象。
+     */
+    private void applyFormContentExtras(FormRenderVO vo, WfProcessNode node) {
+        java.util.Map<String, Object> margin = WfNodeSettingsUtil.fcSetting(node, "margin");
+        if (margin != null && !margin.isEmpty() && Boolean.TRUE.equals(margin.get("custom"))) {
+            vo.setFormMargin(margin);
+        }
+        java.util.Map<String, Object> mobile = WfNodeSettingsUtil.fcSetting(node, "mobile");
+        if (mobile != null && !mobile.isEmpty() && mobile.get("templateName") != null) {
+            vo.setMobileTemplate(mobile);
         }
     }
 

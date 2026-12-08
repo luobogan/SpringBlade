@@ -137,4 +137,24 @@ public class WfFlowtableCompatProperties {
      */
     private boolean s6ScriptTaskEnabled = false;
 
+    // ---- 4.5 超时历史重算（改在途实例，显式授权后用；全部默认安全值，零行为变化）----
+
+    /** 超时历史重算总开关：false=接口直接拒绝（默认）；true=进入灰度名单校验。 */
+    private boolean timeoutRecalcEnabled = false;
+
+    /**
+     * 超时历史重算灰度定义ID白名单：deny-by-default——名单为空时禁止执行（与普通 compat 的"空=全量"相反）。
+     * 必须先填 1~2 个测试 defId 验证，再考虑扩大。
+     */
+    private List<Long> timeoutRecalcGrayDefIds = new ArrayList<>();
+
+    /** 超时历史重算 dry-run：true=只预览不落库（默认）；false=实际写入 DUE_DATE_。 */
+    private boolean timeoutRecalcDryRun = true;
+
+    /**
+     * 超时历史重算是否重置 TIMEOUT_HANDLED_：false=不动（默认，安全）；
+     * true=高危，已触发的自动通过/通知不可撤销，禁止在 autoApprove 类规则上开启。
+     */
+    private boolean timeoutRecalcResetHandled = false;
+
 }

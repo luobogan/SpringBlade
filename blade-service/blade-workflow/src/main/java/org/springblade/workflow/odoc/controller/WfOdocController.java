@@ -562,7 +562,7 @@ public class WfOdocController {
 	@PostMapping("/taohong")
 	@Operation(summary = "执行套红", description = "用套红模板承载正文，生成套红版新版本")
 	public R<WfOdocDocVersion> taohong(@RequestParam Long docId,
-									   @RequestParam Long mouldId,
+									   @RequestParam(required = false) Long mouldId,
 									   @RequestBody(required = false) Map<String, Object> fieldValues) {
 		return R.data(taohongService.taohong(docId, mouldId, fieldValues));
 	}

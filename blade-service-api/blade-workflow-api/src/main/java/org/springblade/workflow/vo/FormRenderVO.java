@@ -163,4 +163,12 @@ public class FormRenderVO implements Serializable {
     @Schema(description = "节点签字意见显示设置")
     private OpinionDisplayVO opinionDisplay;
 
+    /** 当前节点「表单页边距自定义设置」（settings.formContent.margin） */
+    @Schema(description = "表单页边距设置")
+    private java.util.Map<String, Object> formMargin;
+
+    /** 当前节点「移动模板设置」（settings.formContent.mobile） */
+    @Schema(description = "移动模板设置")
+    private java.util.Map<String, Object> mobileTemplate;
+
 }

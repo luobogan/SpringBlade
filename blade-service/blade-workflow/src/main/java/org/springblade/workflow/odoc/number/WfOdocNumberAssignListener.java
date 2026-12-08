@@ -69,7 +69,10 @@ public class WfOdocNumberAssignListener {
 			var step = freeCtx.byNodeKey(node.getNodeKey());
 			freeFinalize = step != null && Integer.valueOf(1).equals(step.getIsFinalize());
 		}
-		if (!freeFinalize && (finalizeNodeKey == null || !finalizeNodeKey.equals(node.getNodeKey()))) {
+		// 节点级覆盖（E9 公文节点设置）：本节点显式配 isFinalize 即命中，否则回落流程级 finalizeNodeKey
+		boolean nodeFinalize = org.springblade.workflow.utils.WfNodeSettingsUtil.odocFinalize(node);
+		if (!freeFinalize && !nodeFinalize
+			&& (finalizeNodeKey == null || !finalizeNodeKey.equals(node.getNodeKey()))) {
 			return;
 		}
 		assignAndWrite(inst, numberFieldKey);

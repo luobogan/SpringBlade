@@ -90,7 +90,9 @@ public class WfNodeMustDoActionExecutor {
 	private void checkTaohong(WfInstance inst, WfProcessNode node, WfOdocProcessSet set,
 							  org.springblade.workflow.freeflow.WfFreeNodeContext freeCtx) {
 		boolean freeHit = freeCtx != null && !freeCtx.isEmpty() && freeMustTaohong(freeCtx, node.getNodeKey());
-		if (!freeHit) {
+		// 节点级覆盖（E9 公文节点设置）：本节点显式配 mustTaohong=true 即命中（本节点即套红点）
+		boolean nodeTaohong = org.springblade.workflow.utils.WfNodeSettingsUtil.odocMustTaohong(node);
+		if (!freeHit && !nodeTaohong) {
 			Integer must = set.getMustTaohong();
 			String taohongNodeKey = set.getTaohongNodeKey();
 			if (must == null || must != 1 || taohongNodeKey == null || taohongNodeKey.isBlank()) {
@@ -129,11 +131,15 @@ public class WfNodeMustDoActionExecutor {
 	 */
 	private void checkSeal(WfInstance inst, WfProcessNode node, WfOdocProcessSet set,
 						   org.springblade.workflow.freeflow.WfFreeNodeContext freeCtx) {
-		if (set.getSealRequired() == null || set.getSealRequired() != 1) {
+		// 节点级覆盖（E9 公文节点设置）：显式配 sealRequired/isSignNode 时以节点级为准
+		boolean nodeSealRequired = org.springblade.workflow.utils.WfNodeSettingsUtil.odocSealRequired(node);
+		boolean nodeSign = org.springblade.workflow.utils.WfNodeSettingsUtil.odocSignNode(node);
+		if (!nodeSealRequired && (set.getSealRequired() == null || set.getSealRequired() != 1)) {
 			return;
 		}
 		boolean freeHit = freeCtx != null && !freeCtx.isEmpty() && freeFinalize(freeCtx, node.getNodeKey());
-		if (!freeHit && !hitNode(node.getNodeKey(), set.getSignNodeKey(), set.getSignatureNodeKeys())) {
+		if (!freeHit && !nodeSign
+			&& !hitNode(node.getNodeKey(), set.getSignNodeKey(), set.getSignatureNodeKeys())) {
 			return;
 		}
 		WfOdocDoc doc = docService.getDocByInstanceId(inst.getId());

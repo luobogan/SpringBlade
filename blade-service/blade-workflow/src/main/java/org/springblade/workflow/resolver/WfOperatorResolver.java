@@ -188,6 +188,10 @@ public class WfOperatorResolver {
         if (operators.isEmpty()) {
             return List.of();
         }
+        // E9 签字顺序：仅当至少一行配了 signSortValue 时按数值稳定排序（0–999.99）。
+        // 无值的行排最后且保持原相对顺序——存量流程无该字段时行为完全不变（零回归）。
+        // 排序发生在拍平之前：一条 objId 里多个用户仍共享同一行的排序值，组内顺序由 parseIds 保持。
+        operators = sortOperatorsBySignOrder(operators);
         Set<Long> ids = new LinkedHashSet<>();
         for (WfNodeOperator op : operators) {
             ids.addAll(resolveByType(op, starter, currentOperator, formData));
@@ -431,6 +435,7 @@ public class WfOperatorResolver {
         op.setBhxj(toInt(e.bhxj));
         op.setSignOrder(toInt(e.signOrder));
         op.setBatchNo(toInt(e.batchNo));
+        op.setSignSortValue(e.signSortValue);
         op.setConditionJson(e.conditionJson);
         op.setGroupName(e.groupName);
         op.setCanView(toInt(e.canView));
@@ -441,6 +446,56 @@ public class WfOperatorResolver {
         op.setCoadjutants(e.coadjutants);
         op.setMatrixJson(e.matrixJson);
         return op;
+    }
+
+    /**
+     * 按 E9 签字顺序值稳定排序操作者（供 resolveWithForm 拍平前调用，也可独立单测）。
+     * 无有效排序值时原样返回同一列表实例——存量流程零行为变化。
+     */
+    public static List<WfNodeOperator> sortOperatorsBySignOrder(List<WfNodeOperator> operators) {
+        if (operators == null || operators.isEmpty()
+            || operators.stream().noneMatch(o -> hasSortValue(o.getSignSortValue()))) {
+            return operators;
+        }
+        List<WfNodeOperator> sorted = new ArrayList<>(operators);
+        sorted.sort((a, b) -> {
+            boolean ha = hasSortValue(a.getSignSortValue());
+            boolean hb = hasSortValue(b.getSignSortValue());
+            if (ha && hb) {
+                int c = new java.math.BigDecimal(a.getSignSortValue().trim())
+                    .compareTo(new java.math.BigDecimal(b.getSignSortValue().trim()));
+                if (c != 0) return c;
+            } else if (ha) {
+                return -1;
+            } else if (hb) {
+                return 1;
+            }
+            // 次级稳定键：groupNo → batchNo（缺值排后）；相同则保持原相对顺序
+            int ga = nvl(a.getGroupNo()), gb = nvl(b.getGroupNo());
+            if (ga != gb) return Integer.compare(ga, gb);
+            int ba = nvl(a.getBatchNo()), bb = nvl(b.getBatchNo());
+            return Integer.compare(ba, bb);
+        });
+        return sorted;
+    }
+
+    /** 签字顺序值是否有效（可解析为 0–999.99 数值；非数字视为无效，排最后） */
+    private static boolean hasSortValue(String s) {
+        if (s == null || s.isBlank()) {
+            return false;
+        }
+        try {
+            java.math.BigDecimal v = new java.math.BigDecimal(s.trim());
+            return v.compareTo(java.math.BigDecimal.ZERO) >= 0
+                && v.compareTo(new java.math.BigDecimal("999.99")) <= 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** null 排最后（Integer.MAX_VALUE），用于 groupNo/batchNo 次级排序 */
+    private static int nvl(Integer v) {
+        return v == null ? Integer.MAX_VALUE : v;
     }
 
     private static Integer toInt(String s) {

@@ -53,7 +53,11 @@ public class WfOdocLayoutAssignListener {
 		if (set == null) {
 			return;
 		}
-		Integer fmt = set.getLayoutFormat();
+		// 节点级版式格式优先（E9 节点公文设置），未配/不启用回落流程级
+		Integer fmt = org.springblade.workflow.utils.WfNodeSettingsUtil.odocLayoutFormat(node);
+		if (fmt == null) {
+			fmt = set.getLayoutFormat();
+		}
 		if (fmt == null || (fmt != 12 && fmt != 13)) {
 			// 0=不启用（L1 纯 docx/pdf）或非法值：不自动转版式
 			return;
@@ -71,9 +75,10 @@ public class WfOdocLayoutAssignListener {
 			log.warn("转版式跳过：正文无版本. instId={}, docId={}", inst.getId(), doc.getId());
 			return;
 		}
-		// 幂等：已存在同格式版式则跳过
+		// 幂等：已存在同格式版式则跳过（fmt 经节点级/流程级赋值，需固化供 lambda 引用）
+		final int finalFormat = fmt;
 		boolean exists = layoutService.list(doc.getId()).stream()
-			.anyMatch(lf -> lf.getFormat() != null && lf.getFormat() == fmt);
+			.anyMatch(lf -> lf.getFormat() != null && lf.getFormat() == finalFormat);
 		if (exists) {
 			log.info("版式已存在，跳过自动转版式. instId={}, docId={}, format={}", inst.getId(), doc.getId(), fmt);
 			return;

@@ -63,6 +63,8 @@ public class WfActionExecutor {
     private static final String PREFIX_SET = "set:";
     /** 自定义接口动作（按「注册自定义接口」）：action:&lt;接口动作标识&gt;[|{参数}] */
     private static final String PREFIX_ACTION = "action:";
+    /** 发送消息：message:&lt;接收人&gt;|&lt;消息内容&gt;（复用 blade-message 通道） */
+    private static final String PREFIX_MESSAGE = "message:";
 
     /** 函数调用识别：name(args) */
     private static final Pattern PATTERN_FUNC = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)[\\s]*\\((.*)\\)$");
@@ -78,6 +80,8 @@ public class WfActionExecutor {
     private final IWfCustomActionService customActionService;
     /** flowtable 扩展双轨开关（动作闸门；默认关=旧行为） */
     private final WfFlowtableCompatProperties compat;
+    /** 消息通道（发送消息附加操作；与超时提醒共用同一通道） */
+    private final org.springblade.message.feign.INoticeClient noticeClient;
 
     /** 执行一个附加操作脚本（前缀分派） */
     public void execute(WfInstance inst, WfProcessNode node, String phase, String script, Long operator) {
@@ -125,6 +129,8 @@ public class WfActionExecutor {
             doField(inst, node, phase, s, operator);
         } else if (lower.startsWith(PREFIX_ACTION)) {
             doCustomAction(inst, node, phase, s, operator, engineVars);
+        } else if (lower.startsWith(PREFIX_MESSAGE)) {
+            doMessage(inst, node, s, operator);
         } else {
             log.info("[blade-workflow] 附加操作未识别前缀，仅记录. instId={}, nodeKey={}, phase={}, script={}",
                 inst == null ? null : inst.getId(), node == null ? null : node.getNodeKey(), phase, s);
@@ -162,7 +168,7 @@ public class WfActionExecutor {
         String lower = script.toLowerCase();
         return lower.startsWith(PREFIX_HTTP) || lower.startsWith(PREFIX_HTTPS)
             || lower.startsWith(PREFIX_SQL) || lower.startsWith(PREFIX_DML)
-            || lower.startsWith(PREFIX_ACTION);
+            || lower.startsWith(PREFIX_ACTION) || lower.startsWith(PREFIX_MESSAGE);
     }
 
     /** 测试态实例判据（与 WfTaskServiceImpl#isTestInst 同口径，闸门内自包含避免跨类依赖）。 */
@@ -182,7 +188,7 @@ public class WfActionExecutor {
     /** 审计日志里的动作摘要：只取前缀与动作标识，不打印 URL/SQL/参数等业务敏感内容。 */
     private String actionSummary(String script) {
         String lower = script.toLowerCase();
-        for (String p : new String[]{PREFIX_HTTP, PREFIX_HTTPS, PREFIX_SQL, PREFIX_DML, PREFIX_ACTION}) {
+        for (String p : new String[]{PREFIX_HTTP, PREFIX_HTTPS, PREFIX_SQL, PREFIX_DML, PREFIX_ACTION, PREFIX_MESSAGE}) {
             if (lower.startsWith(p)) {
                 String rest = script.substring(p.length()).trim();
                 if (PREFIX_ACTION.equals(p)) {
@@ -339,6 +345,52 @@ public class WfActionExecutor {
             return new LinkedHashMap<>();
         }
         return parseData(snap.getDataJson());
+    }
+
+    /**
+     * 发送消息（复用 blade-message 通道，与超时提醒同口径）。
+     * 命令格式：message:&lt;接收人&gt;|&lt;消息内容&gt;；接收人支持用户ID逗号串与 ${operator}（当前办理人）。
+     * 失败仅 warn，不影响附加操作主流程（与 pushNotice 一致）。
+     */
+    private void doMessage(WfInstance inst, WfProcessNode node, String script, Long operator) {
+        String rest = script.substring(PREFIX_MESSAGE.length());
+        int bar = rest.indexOf('|');
+        String targets = (bar >= 0 ? rest.substring(0, bar) : rest).trim();
+        String content = (bar >= 0 ? rest.substring(bar + 1) : "").trim();
+        if (targets.isEmpty() || content.isEmpty()) {
+            log.warn("[blade-workflow] 发送消息附加操作缺少接收人或内容，跳过. instId={}, script={}",
+                inst == null ? null : inst.getId(), script);
+            return;
+        }
+        List<Long> receivers = new ArrayList<>();
+        for (String t : targets.split("[,，]")) {
+            String v = t.trim();
+            if ("${operator}".equals(v) && operator != null && operator > 0) {
+                receivers.add(operator);
+            } else if (v.matches("\\d+")) {
+                receivers.add(Long.valueOf(v));
+            }
+        }
+        if (receivers.isEmpty()) {
+            log.warn("[blade-workflow] 发送消息附加操作无有效接收人，跳过. instId={}, targets={}",
+                inst == null ? null : inst.getId(), targets);
+            return;
+        }
+        try {
+            org.springblade.message.dto.NoticeSendDTO dto = new org.springblade.message.dto.NoticeSendDTO();
+            dto.setTenantId(inst == null ? null : inst.getTenantId());
+            dto.setUserIds(receivers);
+            dto.setContentType(4);
+            dto.setContent(content.replace("${operator}", operator == null ? "" : String.valueOf(operator)));
+            dto.setBizRefType("WF_ACTION");
+            dto.setBizRefId(node == null ? null : node.getNodeKey());
+            noticeClient.sendToUsers(dto);
+            log.info("[blade-workflow] 发送消息附加操作已提交. instId={}, receivers={}",
+                inst == null ? null : inst.getId(), receivers.size());
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 发送消息附加操作失败（忽略）. instId={}, err={}",
+                inst == null ? null : inst.getId(), e.getMessage());
+        }
     }
 
     /** HTTP 调用（GET） */

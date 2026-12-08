@@ -371,9 +371,11 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         if (xml != null && !xml.isBlank()) {
             String s = xml.indexOf('<') >= 0 ? xml
                 : new String(Base64.getDecoder().decode(xml), StandardCharsets.UTF_8);
-            int idx = s.indexOf("<process");
-            if (idx >= 0) {
-                Matcher m = Pattern.compile("id\\s*=\\s*\"([^\"]+)\"").matcher(s.substring(idx));
+            // 与 WfDefinitionServiceImpl.extractProcKey 同口径：设计器导出用 <bpmn:process>，
+            // indexOf("<process") 匹配不到 → 回退 stored procKey → 发起自检查不到引擎定义。
+            Matcher pm = Pattern.compile("<(?:[A-Za-z_][\\w.-]*:)?process\\b[^>]*>", Pattern.CASE_INSENSITIVE).matcher(s);
+            if (pm.find()) {
+                Matcher m = Pattern.compile("id\\s*=\\s*\"([^\"]+)\"").matcher(s.substring(pm.start()));
                 if (m.find()) {
                     return m.group(1);
                 }
@@ -1259,6 +1261,21 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             : loadNodeReadOnly(inst.getDefId(), inst.getCurrentNodeKey());
         List<String> visibleNodeKeys = WfNodeSettingsUtil.formLogVisibleNodeKeys(curNode);
 
+        // 节点信息 → 运行时消费：签字意见「显示范围」服务端收口（前端 visibleLogs 只是即时反馈，
+        // 直接调 /logs 接口本来能拿到全部意见 → 越权）。口径与前端 InstanceFlow 一致：
+        //   viewNodeMode=none → 全部隐藏；=list → 按意见所属 nodeKey 白名单；=all → 不限制。
+        // notSeeEachOther：同节点只可见本人意见；管理员豁免，发起人与其他参与人一样受约束。
+        String opinionViewMode = WfNodeSettingsUtil.signOpinionViewMode(curNode);
+        List<String> opinionViewNodeKeys = WfNodeSettingsUtil.signOpinionViewNodeKeys(curNode);
+        boolean opinionNotSeeEachOther = WfNodeSettingsUtil.signOpinionNotSeeEachOther(curNode)
+            && !WfAuthUtil.isAdmin();
+        Long opinionViewer = WfAuthUtil.userId();
+
+        // 节点级「签字意见数据保护」：受保护操作（或全部操作）的意见对非管理员隐藏。
+        // 配置存 ext_json.settings.dataProtect，与 dataProtectFields 同一分组；管理员豁免。
+        boolean opinionProtected = WfNodeSettingsUtil.dataProtectOpinion(curNode) && !WfAuthUtil.isAdmin();
+        List<String> opinionProtectedOps = WfNodeSettingsUtil.dataProtectOps(curNode);
+
         // 预取「出口 from→to」一次，用于算每条日志的「下一节点办理人」（接收人）。
         // 聚合所有出口；网关多出口时合并各目标节点的办理人（近似，避免逐条走运行时网关分支）。
         Map<String, List<String>> fromTo = new LinkedHashMap<>();
@@ -1310,13 +1327,35 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             if (visibleNodeKeys != null && !visibleNodeKeys.contains(l.getNodeKey())) {
                 continue;
             }
+            // 签字意见显示范围：服务端过滤（必须在 fillApprovalLogNames 清空 operator 之前）
+            if ("none".equals(opinionViewMode)) {
+                continue;
+            }
+            if ("list".equals(opinionViewMode) && !opinionViewNodeKeys.contains(l.getNodeKey())) {
+                continue;
+            }
+            if (opinionNotSeeEachOther && l.getNodeKey() != null
+                && l.getNodeKey().equals(curNode == null ? null : curNode.getNodeKey())
+                && (opinionViewer == null || !opinionViewer.equals(l.getOperator()))) {
+                continue;
+            }
             ApprovalLogVO vo = new ApprovalLogVO();
             vo.setId(l.getId());
             vo.setNodeKey(l.getNodeKey());
             vo.setNodeName(resolveNodeName(inst == null ? null : inst.getDefId(), l.getNodeKey()));
             vo.setOperator(l.getOperator());
             vo.setLogType(l.getLogType());
-            vo.setOpinion(l.getOpinion());
+            // 签字意见数据保护：按 protectedOps 映射日志类型，命中则隐藏意见文本（保留流转记录本身）
+            if (opinionProtected) {
+                String logOp = opinionOpOfLog(l.getLogType());
+                if (opinionProtectedOps.isEmpty() || opinionProtectedOps.contains(logOp)) {
+                    vo.setOpinion("[受保护]");
+                } else {
+                    vo.setOpinion(l.getOpinion());
+                }
+            } else {
+                vo.setOpinion(l.getOpinion());
+            }
             vo.setRouteDecision(l.getRouteDecision());
             vo.setOperateTime(l.getOperateTime());
             // 正常流转仅 提交(2)/通过(0) 视为一次「签」：先累计本条操作人，供会签节点算「还有谁没签」
@@ -4201,6 +4240,22 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * 在不同流程间会重复，同一个 nodeKey 会命中别的流程的节点，导致流转意见/实例头显示
      * 串味节点名（例：A 流程的「业务领导」显示成 B 流程里同名 key 的节点名）。</p>
      */
+    /** 审批日志类型 → 操作码（用于签字意见数据保护的 protectedOps 匹配） */
+    private String opinionOpOfLog(String logType) {
+        if (logType == null) {
+            return "";
+        }
+        return switch (logType) {
+            case "0" -> "approve";
+            case "2" -> "submit";
+            case "3" -> "reject";
+            case "7" -> "forward";
+            case "h" -> "transfer";
+            case "t" -> "circulate";
+            default -> logType;
+        };
+    }
+
     private String resolveNodeName(Long defId, String nodeKey) {
         if (nodeKey == null || nodeKey.isEmpty()) {
             return "";

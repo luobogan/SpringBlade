@@ -34,6 +34,9 @@ import org.springblade.core.log.exception.ServiceException;
 import org.springblade.formmode.feign.IFormmodeClient;
 import org.springblade.workflow.constant.WorkflowConstant;
 import org.springblade.workflow.dto.DefinitionSaveDTO;
+import org.springblade.core.tool.jackson.JsonUtil;
+import org.springblade.workflow.entity.WfNodeConfigAudit;
+import org.springblade.workflow.entity.WfNodeRecycle;
 import org.springblade.workflow.entity.WfNodeDetailPerm;
 import org.springblade.workflow.entity.WfNodeFieldPerm;
 import org.springblade.workflow.entity.WfNodeLink;
@@ -44,6 +47,8 @@ import org.springblade.workflow.entity.WfProcessDefinition;
 import org.springblade.workflow.entity.WfProcessNode;
 import org.springblade.workflow.entity.WfWorkflowType;
 import org.springblade.workflow.entity.WfInstance;
+import org.springblade.workflow.mapper.WfNodeConfigAuditMapper;
+import org.springblade.workflow.mapper.WfNodeRecycleMapper;
 import org.springblade.workflow.mapper.WfNodeDetailPermMapper;
 import org.springblade.workflow.mapper.WfNodeFieldPermMapper;
 import org.springblade.workflow.mapper.WfNodeLinkMapper;
@@ -145,6 +150,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     private final WfNodeTimeoutMapper timeoutMapper;
     private final WfNodeFieldPermMapper fieldPermMapper;
     private final WfNodeDetailPermMapper detailPermMapper;
+    private final WfNodeConfigAuditMapper nodeAuditMapper;
+    private final WfNodeRecycleMapper nodeRecycleMapper;
     private final WfWorkflowTypeMapper wfWorkflowTypeMapper;
     private final IWfInstanceService instanceService;
     private final IProcessService processService;
@@ -341,6 +348,53 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         return nodeMapper.selectList(Wrappers.<WfProcessNode>lambdaQuery()
             .eq(WfProcessNode::getDefId, defId)
             .orderByAsc(WfProcessNode::getSortOrder));
+    }
+
+    @Override
+    public List<WfNodeRecycle> nodeRecycleList(Long defId) {
+        try {
+            if (nodeRecycleMapper == null) {
+                return java.util.Collections.emptyList();
+            }
+            return nodeRecycleMapper.selectList(Wrappers.<WfNodeRecycle>lambdaQuery()
+                .eq(WfNodeRecycle::getDefId, defId)
+                .eq(WfNodeRecycle::getStatus, 1)
+                .orderByDesc(WfNodeRecycle::getCreateTime));
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 节点回收站列表查询失败（表可能未建）. defId={}, err={}", defId, e.getMessage());
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean nodeRecyclePurge(Long id) {
+        try {
+            if (nodeRecycleMapper == null || id == null) {
+                return false;
+            }
+            nodeRecycleMapper.deleteById(id);
+            return true;
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 节点回收站清除失败. id={}, err={}", id, e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public List<WfNodeConfigAudit> nodeAuditLog(Long defId, String nodeKey) {
+        try {
+            if (nodeAuditMapper == null) {
+                return java.util.Collections.emptyList();
+            }
+            return nodeAuditMapper.selectList(Wrappers.<WfNodeConfigAudit>lambdaQuery()
+                .eq(WfNodeConfigAudit::getDefId, defId)
+                .eq(nodeKey != null && !nodeKey.isBlank(), WfNodeConfigAudit::getNodeKey, nodeKey)
+                .orderByDesc(WfNodeConfigAudit::getCreateTime));
+        } catch (Exception e) {
+            // 表未建（DDL 未执行）时返回空，不报错
+            log.warn("[blade-workflow] 节点审计日志查询失败（表可能未建）. defId={}, err={}", defId, e.getMessage());
+            return java.util.Collections.emptyList();
+        }
     }
 
     /**
@@ -715,6 +769,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             && (def.getProcKey() == null || def.getProcKey().isBlank())) {
             def.setProcKey(procId);
         }
+        // 4.12 审计：保存覆盖前的旧 BPMN XML，用于提取变更前的 wf:operator 配置摘要
+        String oldBpmnXml = def.getBpmnXml();
         def.setBpmnXml(xmlInput);
         defMapper.updateById(def);
 
@@ -742,6 +798,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         for (WfProcessNode n : nodes(defId)) {
             existNodes.putIfAbsent(n.getNodeKey(), n);
         }
+        // 4.12 审计：旧 BPMN 的操作者配置摘要（wf:operator 不在 extJson 内，需单独纳入审计快照）
+        java.util.Map<String, String> oldOperatorDigest = nodeOperatorDigest(oldBpmnXml);
         Set<String> seenNodeKeys = new HashSet<>();
         // 列表顺序（sortOrder）由用户在「节点信息」列表拖拽维护：已有节点保留其 sortOrder，
         // 仅给新增节点续接（现有最大值 + 1 …），避免保存画布时把手动排序打回流程顺序。
@@ -761,8 +819,21 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             WfProcessNode exist = existNodes.get(key);
             if (exist != null) {
                 // 保留既有语义属性与操作者，仅同步画布名称（sortOrder 由列表拖拽维护，不覆盖）
+                String beforeSnap = withOperatorDigest(nodeSnapshot(exist), oldOperatorDigest.get(key));
                 exist.setNodeName(nodeName);
                 nodeMapper.updateById(exist);
+                // 审计：ext_json 等配置由其它路径写入后同样经本方法保存，快照对比能覆盖
+                WfProcessNode afterAudit = new WfProcessNode();
+                afterAudit.setNodeKey(exist.getNodeKey());
+                afterAudit.setNodeName(exist.getNodeName());
+                afterAudit.setNodeType(exist.getNodeType());
+                afterAudit.setSignOrder(exist.getSignOrder());
+                afterAudit.setSortOrder(exist.getSortOrder());
+                afterAudit.setExtJson(exist.getExtJson());
+                // before 快照放 extJson 字段复用：审计里 beforeJson 用字符串直传的重载
+                auditNodeChangeRaw(defId, exist.getNodeKey(), nodeName, beforeSnap,
+                    withOperatorDigest(nodeSnapshot(afterAudit), operatorDigest(fe)),
+                    "UPDATE", def.getDraftRevision());
             } else {
                 // ⚠️ 唯一索引 uk_def_node(def_id,node_key) 不含 is_deleted：节点被逻辑删除后
                 //    行仍在、唯一键仍被占用，而 @TableLogic 让 nodes(defId) 看不到它，
@@ -772,6 +843,21 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 if (ghost != null) {
                     nodeMapper.reviveNode(defId, key, nodeName, nodeType, 0, newSort++);
                     log.info("[blade-workflow] saveBpmn 复活逻辑删除节点: defId={}, nodeKey={}, oldId={}", defId, key, ghost.getId());
+                    auditNodeChangeRaw(defId, key, nodeName, nodeSnapshot(ghost), null, "RESTORE", def.getDraftRevision());
+                    // 回收站：节点复活后把对应快照标记为已恢复（status=0），避免重复出现在回收站
+                    try {
+                        if (nodeRecycleMapper != null) {
+                            java.util.List<WfNodeRecycle> recs = nodeRecycleMapper.selectList(
+                                Wrappers.<WfNodeRecycle>lambdaQuery().eq(WfNodeRecycle::getDefId, defId)
+                                    .eq(WfNodeRecycle::getNodeKey, key).eq(WfNodeRecycle::getStatus, 1));
+                            for (WfNodeRecycle r : recs) {
+                                r.setStatus(0);
+                                nodeRecycleMapper.updateById(r);
+                            }
+                        }
+                    } catch (Exception ignore) {
+                        log.warn("[blade-workflow] 回收站快照标记恢复失败. defId={}, nodeKey={}", defId, key);
+                    }
                 } else {
                     WfProcessNode node = new WfProcessNode();
                     node.setDefId(defId);
@@ -781,6 +867,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                     node.setSignOrder(0); // 或签
                     node.setSortOrder(newSort++);
                     nodeMapper.insert(node);
+                    auditNodeChangeRaw(defId, key, nodeName, null, nodeSnapshot(node), "CREATE", def.getDraftRevision());
                 }
             }
             seenNodeKeys.add(key);
@@ -790,6 +877,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         //    否则节点删除后权限行残留成孤儿，日后新建节点若复用了同一 nodeKey，旧权限矩阵会「复活」。
         for (WfProcessNode n : existNodes.values()) {
             if (!seenNodeKeys.contains(n.getNodeKey())) {
+                // 回收站：删除前先存完整配置快照（节点属性 + extJson + 操作者 + 字段/明细权限）
+                writeNodeRecycleSnapshot(defId, n, def.getDraftRevision());
                 operatorMapper.delete(Wrappers.<WfNodeOperator>lambdaQuery().eq(WfNodeOperator::getNodeId, n.getId()));
                 fieldPermMapper.delete(Wrappers.<WfNodeFieldPerm>lambdaQuery()
                     .eq(WfNodeFieldPerm::getDefId, defId)
@@ -797,6 +886,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 detailPermMapper.delete(Wrappers.<WfNodeDetailPerm>lambdaQuery()
                     .eq(WfNodeDetailPerm::getDefId, defId)
                     .eq(WfNodeDetailPerm::getNodeKey, n.getNodeKey()));
+                auditNodeChangeRaw(defId, n.getNodeKey(), n.getNodeName(), nodeSnapshot(n), null,
+                    "DELETE", def.getDraftRevision());
                 nodeMapper.deleteById(n.getId());
                 // 跨服务清理该节点的布局（form_layout），避免画布删节点后留下孤儿布局
                 try {
@@ -1005,12 +1096,18 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         }
         String xml = bpmnXml.indexOf('<') >= 0 ? bpmnXml
             : new String(java.util.Base64.getDecoder().decode(bpmnXml), java.nio.charset.StandardCharsets.UTF_8);
-        int idx = xml.indexOf("<process");
-        if (idx < 0) {
+        // BPMN 设计器导出用 <bpmn:process>（带命名空间前缀），indexOf("<process") 匹配不到，
+        // 导致发布时 flowKey 回退到 stored proc_key；若 stored key 与 XML 内 process id 不一致，
+        // latestProcDefId 查不到引擎定义 → proc_def_id 为 null → 发起报「引擎中不存在该流程定义」。
+        // 用正则兼容「<process」与「<bpmn:process」两种写法，并从匹配到的 process 起始标签后取 id。
+        java.util.regex.Matcher pm = java.util.regex.Pattern
+            .compile("<(?:[A-Za-z_][\\w.-]*:)?process\\b[^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE)
+            .matcher(xml);
+        if (!pm.find()) {
             return null;
         }
         java.util.regex.Matcher m = java.util.regex.Pattern
-            .compile("id\\s*=\\s*\"([^\"]+)\"").matcher(xml.substring(idx));
+            .compile("id\\s*=\\s*\"([^\"]+)\"").matcher(xml.substring(pm.start()));
         return m.find() ? m.group(1) : null;
     }
 
@@ -2685,6 +2782,42 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 + "引擎会按 BPMN 跑，但这些节点没有办理人/出口配置，发起后会卡住或无人可办。"
                 + "请在画布「保存」以写入节点配置，再发布。");
         }
+        // ③-b E9 对齐：节点结构硬校验（创建节点唯一 / 归档至少一个 / 节点名称不重复）。
+        // 与 E9 节点信息页保存时的三条规则一致，避免发布出「无创建节点/多创建节点/无归档/重名」
+        // 的不可运行流程。统计口径与 nodeTypeOf 一致、直接读部署工件 BPMN（唯一源）。
+        List<UserTask> allUserTasks = process.findFlowElementsOfType(UserTask.class, true);
+        int createNodeCount = 0;
+        int endEventCount = 0;
+        Map<String, String> nodeNameKeys = new LinkedHashMap<>();
+        for (FlowElement fe : process.findFlowElementsOfType(FlowElement.class, true)) {
+            Integer nt = nodeTypeOf(fe);
+            if (nt == null) {
+                continue;
+            }
+            if (nt == 0) {
+                createNodeCount++;
+            }
+            if (nt == 3) {
+                endEventCount++;
+            }
+            // 名称重复：以 BPMN 元素 @name 为键；未命名节点由 defaultNodeName 兜底，不参与去重
+            String nm = fe.getName();
+            if (nm != null && !nm.isBlank()) {
+                String prev = nodeNameKeys.putIfAbsent(nm, fe.getId());
+                if (prev != null && !prev.equals(fe.getId())) {
+                    throw new ServiceException("发布被拒绝：节点名称「" + nm + "」重复（"
+                        + prev + " / " + fe.getId() + "）→ 请在节点信息中改为唯一名称后重新发布。");
+                }
+            }
+        }
+        // 有 UserTask 的流程必须恰好一个创建节点；纯自动流程（无 UserTask，如 E1 ServiceTask）允许 0 个
+        if (!allUserTasks.isEmpty() && createNodeCount != 1) {
+            throw new ServiceException("发布被拒绝：创建节点(nodeType=0)数量为 " + createNodeCount
+                + "，流程必须且只能有一个创建节点 → 请在节点信息中调整节点类型后重新发布。");
+        }
+        if (endEventCount == 0) {
+            throw new ServiceException("发布被拒绝：流程缺少归档节点(EndEvent) → 流程无法走到终点，请添加一个归档节点后重新发布。");
+        }
         // ④ 办理人配置门禁（2026-10-09 拍板）：审批节点必须至少配置一个操作者。
         // 「没设置操作者」在运行期只会静默降级（非 MI 卡住等"无人"审 / MI 空集合整节点被跳过），
         // 属最早、最便宜的提示点 —— 在发布期直接拦截，而不是等发起/流转时才暴露。
@@ -3591,6 +3724,251 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
      */
     private boolean evalCondition(String expr, Map<String, Object> formData) {
         return WfConditionUtil.eval(expr, formData);
+    }
+
+    /**
+     * 节点配置变更审计：仅当快照真的变化才写，避免画布 700ms 防抖保存产生海量重复日志。
+     * 快照覆盖节点基础属性 + ext_json（配置下沉后 ext_json 才是关键配置载体）。
+     */
+    private void auditNodeChange(Long defId, WfProcessNode before, WfProcessNode after,
+                                 String action, Long revision) {
+        try {
+            if (nodeAuditMapper == null) {
+                return;
+            }
+            String beforeJson = before == null ? null : nodeSnapshot(before);
+            String afterJson = after == null ? null : nodeSnapshot(after);
+            if ("UPDATE".equals(action) && java.util.Objects.equals(beforeJson, afterJson)) {
+                return;
+            }
+            WfNodeConfigAudit a = new WfNodeConfigAudit();
+            a.setId(null); // 由雪花 ID 生成器填充
+            a.setDefId(defId);
+            WfProcessNode src = after != null ? after : before;
+            a.setNodeKey(src == null ? null : src.getNodeKey());
+            a.setNodeName(src == null ? null : src.getNodeName());
+            a.setAction(action);
+            a.setChangeSummary(buildChangeSummary(before, after, action));
+            a.setBeforeJson(beforeJson);
+            a.setAfterJson(afterJson);
+            a.setBpmnRevision(revision);
+            Long me = WfAuthUtil.userId();
+            a.setOperatorId(me);
+            a.setOperatorName(me == null ? "system" : String.valueOf(me));
+            nodeAuditMapper.insert(a);
+        } catch (Exception e) {
+            // 审计失败绝不阻断主流程（流程保存/发布优先）
+            log.warn("[blade-workflow] 节点配置审计写入失败（不影响主流程）. defId={}, action={}, err={}",
+                defId, action, e.getMessage());
+        }
+    }
+
+    /**
+     * 节点回收站：删除前把完整配置写入快照表。表未建时静默跳过（不影响删除主流程）。
+     * 快照内容 = 节点基础属性 + extJson + 操作者列表 + 字段权限 + 明细权限。
+     */
+    private void writeNodeRecycleSnapshot(Long defId, WfProcessNode node, Long revision) {
+        try {
+            if (nodeRecycleMapper == null || node == null) {
+                return;
+            }
+            java.util.Map<String, Object> snap = new java.util.LinkedHashMap<>();
+            snap.put("node", nodeSnapshot(node));
+            List<WfNodeOperator> ops = operatorMapper.selectList(
+                Wrappers.<WfNodeOperator>lambdaQuery().eq(WfNodeOperator::getNodeId, node.getId()));
+            snap.put("operators", ops);
+            List<WfNodeFieldPerm> fps = fieldPermMapper.selectList(
+                Wrappers.<WfNodeFieldPerm>lambdaQuery().eq(WfNodeFieldPerm::getDefId, defId)
+                    .eq(WfNodeFieldPerm::getNodeKey, node.getNodeKey()));
+            snap.put("fieldPerms", fps);
+            List<WfNodeDetailPerm> dps = detailPermMapper.selectList(
+                Wrappers.<WfNodeDetailPerm>lambdaQuery().eq(WfNodeDetailPerm::getDefId, defId)
+                    .eq(WfNodeDetailPerm::getNodeKey, node.getNodeKey()));
+            snap.put("detailPerms", dps);
+
+            WfNodeRecycle rec = new WfNodeRecycle();
+            rec.setDefId(defId);
+            rec.setNodeKey(node.getNodeKey());
+            rec.setNodeName(node.getNodeName());
+            rec.setNodeType(node.getNodeType());
+            rec.setSortOrder(node.getSortOrder());
+            rec.setSnapshotJson(JsonUtil.toJson(snap));
+            rec.setBpmnRevision(revision);
+            Long me = WfAuthUtil.userId();
+            rec.setOperatorId(me);
+            rec.setOperatorName(me == null ? "system" : String.valueOf(me));
+            nodeRecycleMapper.insert(rec);
+            log.info("[blade-workflow] 节点回收站快照已写入. defId={}, nodeKey={}", defId, node.getNodeKey());
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 节点回收站快照写入失败（不影响删除主流程）. defId={}, nodeKey={}, err={}",
+                defId, node == null ? null : node.getNodeKey(), e.getMessage());
+        }
+    }
+
+    /** 审计重载：直接传 JSON 快照（用于 before 是修改前取的字符串快照的场景） */
+    private void auditNodeChangeRaw(Long defId, String nodeKey, String nodeName,
+                                    String beforeJson, String afterJson, String action, Long revision) {
+        try {
+            if (nodeAuditMapper == null) {
+                return;
+            }
+            if ("UPDATE".equals(action) && java.util.Objects.equals(beforeJson, afterJson)) {
+                return;
+            }
+            WfNodeConfigAudit a = new WfNodeConfigAudit();
+            a.setDefId(defId);
+            a.setNodeKey(nodeKey);
+            a.setNodeName(nodeName);
+            a.setAction(action);
+            String detail = "";
+            if ("UPDATE".equals(action)) {
+                String b = beforeJson == null ? "" : beforeJson;
+                String af = afterJson == null ? "" : afterJson;
+                String bOps = operatorPart(b);
+                String aOps = operatorPart(af);
+                if (!java.util.Objects.equals(bOps, aOps)) {
+                    detail = "（操作者配置变化）";
+                } else if (!java.util.Objects.equals(b.replace("\"operators\":\"" + bOps + "\"", ""),
+                    af.replace("\"operators\":\"" + aOps + "\"", ""))) {
+                    detail = "（节点配置变化）";
+                }
+            }
+            a.setChangeSummary(action + " 节点「" + nodeName + "」" + detail);
+            a.setBeforeJson(beforeJson);
+            a.setAfterJson(afterJson);
+            a.setBpmnRevision(revision);
+            Long me = WfAuthUtil.userId();
+            a.setOperatorId(me);
+            a.setOperatorName(me == null ? "system" : String.valueOf(me));
+            nodeAuditMapper.insert(a);
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 节点配置审计写入失败（不影响主流程）. defId={}, action={}, err={}",
+                defId, action, e.getMessage());
+        }
+    }
+
+    /** 从快照 JSON 中提取 operators 摘要片段（不存在返回空串） */
+    private String operatorPart(String json) {
+        if (json == null) {
+            return "";
+        }
+        int i = json.indexOf("\"operators\":\"");
+        if (i < 0) {
+            return "";
+        }
+        int start = i + "\"operators\":\"".length();
+        int end = json.indexOf('"', start);
+        return end < 0 ? "" : json.substring(start, end);
+    }
+
+    /**
+     * 4.12 审计：把 wf:operator 配置摘要追加到快照 JSON 字符串，使操作者变更也能被审计检测到。
+     * 摘要包含每个操作者的 type/value/groupName/signOrder/条件，按出现顺序拼接。
+     */
+    private String withOperatorDigest(String snapshotJson, String operatorDigest) {
+        if (operatorDigest == null || operatorDigest.isBlank()) {
+            return snapshotJson;
+        }
+        return snapshotJson.replaceFirst("\\}$", ",\"operators\":" + JsonUtil.toJson(operatorDigest) + "}");
+    }
+
+    /** 从旧 BPMN XML 解析每个节点的 wf:operator 摘要（DOM，零外部依赖） */
+    private java.util.Map<String, String> nodeOperatorDigest(String xml) {
+        java.util.Map<String, String> result = new java.util.LinkedHashMap<>();
+        if (xml == null || xml.isBlank()) {
+            return result;
+        }
+        try {
+            javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            dbf.setNamespaceAware(true);
+            dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            org.w3c.dom.Document doc = dbf.newDocumentBuilder().parse(
+                new java.io.ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+            org.w3c.dom.NodeList tasks = doc.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL", "userTask");
+            for (int i = 0; i < tasks.getLength(); i++) {
+                org.w3c.dom.Element task = (org.w3c.dom.Element) tasks.item(i);
+                String key = task.getAttribute("id");
+                if (key == null || key.isEmpty()) {
+                    continue;
+                }
+                StringBuilder sb = new StringBuilder();
+                org.w3c.dom.NodeList ops = task.getElementsByTagNameNS("http://www.springblade.org/workflow", "operator");
+                for (int j = 0; j < ops.getLength(); j++) {
+                    org.w3c.dom.Element op = (org.w3c.dom.Element) ops.item(j);
+                    sb.append(op.getAttribute("opType")).append(':').append(op.getAttribute("objId"))
+                        .append(':').append(op.getAttribute("groupName"))
+                        .append(':').append(op.getAttribute("signOrder")).append(';');
+                }
+                result.put(key, sb.toString());
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 旧 BPMN 操作者摘要解析失败（审计降级）. err={}", e.getMessage());
+        }
+        return result;
+    }
+
+    /** 从新 BPMN 元素读 wf:operator 摘要（与 nodeOperatorDigest 同口径） */
+    private String operatorDigest(org.flowable.bpmn.model.FlowElement fe) {
+        try {
+            org.springblade.workflow.util.BpmnExtensionUtil.WfNodeExt ext =
+                org.springblade.workflow.util.BpmnExtensionUtil.readNode(fe);
+            if (ext == null || ext.operators == null || ext.operators.isEmpty()) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (org.springblade.workflow.util.BpmnExtensionUtil.WfOperatorExt op : ext.operators) {
+                sb.append(op.opType).append(':').append(op.objId)
+                    .append(':').append(op.groupName)
+                    .append(':').append(op.signOrder).append(';');
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 新 BPMN 操作者摘要解析失败（审计降级）. nodeKey={}, err={}",
+                fe == null ? null : fe.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private String nodeSnapshot(WfProcessNode n) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("nodeKey", n.getNodeKey());
+        m.put("nodeName", n.getNodeName());
+        m.put("nodeType", n.getNodeType());
+        m.put("signOrder", n.getSignOrder());
+        m.put("sortOrder", n.getSortOrder());
+        m.put("extJson", n.getExtJson());
+        return JsonUtil.toJson(m);
+    }
+
+    private String buildChangeSummary(WfProcessNode before, WfProcessNode after, String action) {
+        if ("CREATE".equals(action)) {
+            return "新增节点「" + (after == null ? "" : after.getNodeName()) + "」";
+        }
+        if ("DELETE".equals(action)) {
+            return "删除节点「" + (before == null ? "" : before.getNodeName()) + "」";
+        }
+        if ("RESTORE".equals(action)) {
+            return "恢复已删除节点「" + (after == null ? "" : after.getNodeName()) + "」";
+        }
+        StringBuilder sb = new StringBuilder("修改节点「").append(after == null ? "" : after.getNodeName()).append("」：");
+        if (before != null && after != null) {
+            if (!java.util.Objects.equals(before.getNodeName(), after.getNodeName())) {
+                sb.append("名称 ").append(before.getNodeName()).append("→").append(after.getNodeName()).append("；");
+            }
+            if (!java.util.Objects.equals(before.getNodeType(), after.getNodeType())) {
+                sb.append("类型 ").append(before.getNodeType()).append("→").append(after.getNodeType()).append("；");
+            }
+            if (!java.util.Objects.equals(before.getSignOrder(), after.getSignOrder())) {
+                sb.append("会签 ").append(before.getSignOrder()).append("→").append(after.getSignOrder()).append("；");
+            }
+            if (!java.util.Objects.equals(before.getSortOrder(), after.getSortOrder())) {
+                sb.append("排序 ").append(before.getSortOrder()).append("→").append(after.getSortOrder()).append("；");
+            }
+            if (!java.util.Objects.equals(before.getExtJson(), after.getExtJson())) {
+                sb.append("扩展配置变化；");
+            }
+        }
+        return sb.toString();
     }
 
     /** 出口解析 / 条件注入共用的有向边（目标 + 条件 + 生成编号标志） */

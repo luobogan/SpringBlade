@@ -20,6 +20,15 @@ blade:
     # 双写默认关会导致真实待办永远不被超时扫描命中。联调/运行必须开启（与扫描源强耦合）。
     task-act-write:
       enabled: true
+    # 4.5 超时历史重算（改在途实例；显式授权后启用，安全默认值）
+    compat:
+      timeout-recalc-enabled: true
+      # deny-by-default：名单为空禁止执行；先灰度 1 个测试 defId 预览
+      timeout-recalc-gray-def-ids:
+        - 2130230340027990018
+      # 默认只预览，确认明细后再改 false 实际写入
+      timeout-recalc-dry-run: true
+      timeout-recalc-reset-handled: false
   # ⚠️ 顶层 key `blade` 只能有一处：SnakeYAML 拒绝重复键，重复即导致服务启动失败。
   # WPS 接入配置（blade.wps.*）已全部迁入 doc_engine_setting 库表，由「编辑器设置」页面
   # 统一维护；本服务经 WpsSettingStore 读同一张表，与 blade-doc 共用 WpsSettingsResolver，

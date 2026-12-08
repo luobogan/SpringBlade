@@ -394,7 +394,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             // 节点信息 → 运行时消费：操作菜单校验 + 签字意见必填
             requireOperate(node, MENU_SUBMIT);
         }
-        String opinion = resolveOpinion(node, dto == null ? null : dto.getOpinion());
+        String opinion = resolveOpinion(node, dto == null ? null : dto.getOpinion(), MENU_SUBMIT);
 
         // 节点信息 → 运行时消费：二次认证 + 字段校验（失败即拒绝，不推进）
         validateBeforeApprove(node, inst, operator, dto, system);
@@ -770,6 +770,8 @@ public class WfTaskServiceImpl implements IWfTaskService {
         WfProcessNode node = loadNode(inst.getDefId(), task.getNodeKey());
         // 节点信息 → 运行时消费：未勾选「退回」则不允许退回
         requireOperate(node, MENU_REJECT);
+        // 节点信息 → 运行时消费：签字意见必填（按操作码校验，堵住直接调 API 绕过前端的口子）
+        requireOpinionByOp(node, dto == null ? null : dto.getOpinion(), MENU_REJECT);
         // 主开关：节点表 allow_reject=0 时关闭退回（与 operateMenu 双重保险）
         if (node != null && node.getAllowReject() != null && node.getAllowReject() == 0) {
             throw new ServiceException("当前节点未开放退回");
@@ -949,7 +951,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
             throw new ServiceException("转办目标人不能为空");
         }
         // 节点信息 → 运行时消费：未勾选「转办」则不允许转办
-        requireOperate(loadNode(inst.getDefId(), task.getNodeKey()), MENU_FORWARD);
+        WfProcessNode forwardNode = loadNode(inst.getDefId(), task.getNodeKey());
+        requireOperate(forwardNode, MENU_FORWARD);
+        // 节点信息 → 运行时消费：签字意见必填（byOperation 口径，与前端一致）
+        requireOpinionByOp(forwardNode, dto.getOpinion(), MENU_FORWARD);
 
         // 【批次 2 / D17 方案 X 语义修正】转办 = 把「同一条待办」的办理人换给目标人，
         // bizTaskId 保持不变。旧实现是「原任务置 DONE + 新建同 engineTaskId 的 TODO 行」，
@@ -1868,13 +1873,37 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
     /** 意见处理：必填校验 + 缺省套用「签字意见设置」的默认模板 */
     private String resolveOpinion(WfProcessNode node, String opinion) {
+        return resolveOpinion(node, opinion, null);
+    }
+
+    /**
+     * 意见处理（按操作类型校验必填）。
+     *
+     * <p>节点设置支持「从不 / 所有操作 / 仅指定操作必填」三态。旧 {@link #resolveOpinion(WfProcessNode, String)}
+     * 只认「所有操作」，导致 byOperation 可绕过；这里按 op 调 {@code opinionRequiredByOp}，
+     * 与前端 InstanceFlow 的三态口径一致。op 为 null 时退化为旧口径（兼容未传操作码的调用点）。</p>
+     *
+     * @param op 操作码（submit/reject/forward 等，对应 WfNodeSettingsUtil.mustInputOperations）
+     */
+    private String resolveOpinion(WfProcessNode node, String opinion, String op) {
         boolean blank = isBlankOpinion(opinion);
         if (blank) {
-            if (WfNodeSettingsUtil.opinionRequired(node)) {
+            boolean required = (op == null)
+                ? WfNodeSettingsUtil.opinionRequired(node)
+                : WfNodeSettingsUtil.opinionRequiredByOp(node, op);
+            if (required) {
                 throw new ServiceException("该节点必须填写签字意见");
             }
             String tpl = WfNodeSettingsUtil.opinionTemplate(node);
             return tpl == null ? "" : tpl;
+        }
+        return opinion;
+    }
+
+    /** 签退/转办等办理入口的意见必填校验：与提交共用同一口径，避免 byOperation 被绕过。 */
+    private String requireOpinionByOp(WfProcessNode node, String opinion, String op) {
+        if (isBlankOpinion(opinion) && WfNodeSettingsUtil.opinionRequiredByOp(node, op)) {
+            throw new ServiceException("该节点必须填写签字意见");
         }
         return opinion;
     }

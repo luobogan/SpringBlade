@@ -47,6 +47,7 @@ class WfSubflowServiceTest {
     @Mock private WfTaskMapper taskMapper;
     @Mock private IWfInstanceService instanceService;
     @Mock private WfTaskActReader taskActReader;
+    @Mock private org.springblade.message.feign.INoticeClient noticeClient;
 
     @InjectMocks private WfSubflowServiceImpl service;
 
@@ -158,6 +159,47 @@ class WfSubflowServiceTest {
         // 只有可能的汇总日志（本例未开 dataSummary），绝无提醒日志
         verify(instanceService, never()).recordLog(eq(MAIN_ID), eq(NODE_KEY), eq(676L),
             any(), org.mockito.ArgumentMatchers.contains("请处理主流程"));
+    }
+
+    @Test
+    void 归档回调_正式态开启提醒_下发bladeMessage系统通知() {
+        WfSubflowRequest current = req(SUB_ID, 0);
+        current.setRemindEnabled(1);
+        current.setRemindBeforeOperator(1);
+        when(subflowRequestMapper.selectOne(any())).thenReturn(current);
+        when(subflowRequestMapper.selectList(any())).thenReturn(List.of(statusOf(current, 1)));
+        WfInstance main = mainInstance(WfInstance.STATUS_RUNNING);
+        when(instanceMapper.selectById(MAIN_ID)).thenReturn(main);
+        when(taskActReader.actRead()).thenReturn(true);
+        when(taskActReader.nodeOperatorFromAct(MAIN_ID, NODE_KEY)).thenReturn(676L);
+
+        service.onSubflowArchived(SUB_ID);
+
+        org.mockito.Mockito.verify(instanceService, org.mockito.Mockito.atLeastOnce())
+            .recordLog(org.mockito.ArgumentMatchers.eq(MAIN_ID), org.mockito.ArgumentMatchers.eq(NODE_KEY),
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.contains("请处理主流程"));
+        org.mockito.ArgumentCaptor<org.springblade.message.dto.NoticeSendDTO> captor =
+            org.mockito.ArgumentCaptor.forClass(org.springblade.message.dto.NoticeSendDTO.class);
+        verify(noticeClient).sendToUsers(captor.capture());
+        assertThat(captor.getValue().getUserIds()).contains(676L);
+        assertThat(captor.getValue().getBizRefType()).isEqualTo("WF_SUBFLOW_REMIND");
+    }
+
+    @Test
+    void 归档回调_测试态开启提醒_不下发系统通知() {
+        WfSubflowRequest current = req(SUB_ID, 0);
+        current.setRemindEnabled(1);
+        current.setRemindBeforeOperator(1);
+        when(subflowRequestMapper.selectOne(any())).thenReturn(current);
+        when(subflowRequestMapper.selectList(any())).thenReturn(List.of(statusOf(current, 1)));
+        WfInstance main = mainInstance(WfInstance.STATUS_RUNNING);
+        main.setIsTest(1);
+        when(instanceMapper.selectById(MAIN_ID)).thenReturn(main);
+
+        service.onSubflowArchived(SUB_ID);
+
+        verify(noticeClient, org.mockito.Mockito.never()).sendToUsers(any());
     }
 
     // ---------- ④ holdForSubflow 守卫 ----------

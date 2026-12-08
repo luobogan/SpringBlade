@@ -88,6 +88,69 @@ class S0DeployGuardTest {
         assertThatCode(() -> validate(def(xml), false, true)).doesNotThrowAnyException();
     }
 
+    // ---- E9 对齐：节点结构三条硬校验 ----
+
+    @Test
+    void 无创建节点_硬拦() {
+        String xml = ELEMENTS.replace("<wf:node nodeType=\"0\" sortOrder=\"1\">",
+            "<wf:node nodeType=\"1\" sortOrder=\"1\">");
+        assertBlocked(xml, false, "创建节点");
+    }
+
+    @Test
+    void 两个创建节点_硬拦() {
+        String xml = ELEMENTS.replace("<!--ELEMENT-->", """
+            <bpmn:userTask id="create2" name="创建二">
+              <bpmn:extensionElements>
+                <wf:node nodeType="0" sortOrder="2"><wf:operator groupNo="1" opType="17"/></wf:node>
+              </bpmn:extensionElements>
+            </bpmn:userTask>
+            """);
+        assertBlocked(xml, false, "创建节点");
+    }
+
+    @Test
+    void 缺少归档节点_硬拦() {
+        String xml = ELEMENTS.replace("<!--ELEMENT-->", "")
+            .replace("<bpmn:endEvent id=\"end\"/>", "");
+        assertBlocked(xml, false, "归档节点");
+    }
+
+    @Test
+    void 节点名称重复_硬拦() {
+        String xml = ELEMENTS.replace("<!--ELEMENT-->", """
+            <bpmn:userTask id="dup" name="创建">
+              <bpmn:extensionElements>
+                <wf:node nodeType="1" sortOrder="2"><wf:operator groupNo="1" opType="17"/></wf:node>
+              </bpmn:extensionElements>
+            </bpmn:userTask>
+            """);
+        assertBlocked(xml, false, "重复");
+    }
+
+    @Test
+    void 纯自动流程_无创建节点_放行() {
+        // E1 开启时 start → ServiceTask → end 无 UserTask，按用户决策允许 0 个创建节点
+        String xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                         xmlns:flowable="http://flowable.org/bpmn"
+                         xmlns:wf="http://www.springblade.org/workflow"
+                         targetNamespace="http://www.springblade.org/workflow">
+              <bpmn:process id="s0Auto" isExecutable="true">
+                <bpmn:startEvent id="start"/>
+                <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="st"/>
+                <bpmn:serviceTask id="st" name="服务">
+                  <bpmn:extensionElements><wf:node nodeType="6"/></bpmn:extensionElements>
+                </bpmn:serviceTask>
+                <bpmn:sequenceFlow id="f2" sourceRef="st" targetRef="end"/>
+                <bpmn:endEvent id="end"/>
+              </bpmn:process>
+              </bpmn:definitions>
+              """;
+        assertThatCode(() -> validate(def(xml), true)).doesNotThrowAnyException();
+    }
+
     private static void assertBlocked(String xml, boolean e1On, String msgPart) {
         assertThatThrownBy(() -> validate(def(xml), e1On))
             .isInstanceOf(ServiceException.class)

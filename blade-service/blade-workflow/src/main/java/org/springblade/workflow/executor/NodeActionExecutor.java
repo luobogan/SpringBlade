@@ -59,6 +59,9 @@ public class NodeActionExecutor {
     private final IWfInstanceService instanceService;
     /** 子流程高级设置：触发时登记主/子关系，归档时回写并推进主流程 */
     private final IWfSubflowService subflowService;
+    /** 表单快照（多规则字段映射从父流程快照取值）；字段注入避免改动构造器影响既有单测 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springblade.workflow.mapper.WfFormSnapshotMapper snapshotMapper;
 
     public NodeActionExecutor(WfProcessDefinitionMapper defMapper,
                               WfInstanceMapper instanceMapper,
@@ -152,6 +155,41 @@ public class NodeActionExecutor {
         if (inst == null || node == null) {
             return;
         }
+        // E9 对齐：多条子流程规则（settings.subflow.rules，JSON 数组）优先；
+        // 未配置时回落原有单条 flowKey 配置，行为完全不变。
+        java.util.List<java.util.Map<String, Object>> rules = WfNodeSettingsUtil.subflowRules(node);
+        if (!rules.isEmpty()) {
+            java.util.Map<String, Object> parentData = loadParentFormData(inst);
+            for (java.util.Map<String, Object> rule : rules) {
+                String ruleNode = str(rule.get("nodeKey"));
+                String ruleTrigger = str(rule.get("trigger"));
+                // 触发节点：空=当前节点；非空必须匹配
+                if (!ruleNode.isEmpty() && !ruleNode.equals(node.getNodeKey())) {
+                    continue;
+                }
+                String ruleTriggerMode = ruleTrigger.isEmpty() ? TRIGGER_AFTER_SUBMIT : ruleTrigger;
+                if (!ruleTriggerMode.equals(trigger)) {
+                    continue;
+                }
+                // 简单条件：形如 "字段=值" / "字段!=值"；空条件=通过。不支持任意脚本。
+                if (!conditionMatched(str(rule.get("condition")), parentData)) {
+                    continue;
+                }
+                String ruleFlowKey = str(rule.get("flowKey"));
+                if (ruleFlowKey.isEmpty()) {
+                    continue;
+                }
+                java.util.Map<String, Object> fieldValues = parseFieldMap(str(rule.get("fieldMap")), parentData);
+                try {
+                    doTriggerSubflow(inst, node, ruleFlowKey, operator, fieldValues);
+                } catch (Exception e) {
+                    log.warn("[blade-workflow] 子流程规则触发失败（按「继续」跳过）. nodeKey={}, flowKey={}, err={}",
+                        node.getNodeKey(), ruleFlowKey, e.getMessage());
+                }
+            }
+            return;
+        }
+
         String flowKey = WfNodeSettingsUtil.subflowKey(node);
         if (flowKey == null || flowKey.isBlank()) {
             return;
@@ -167,7 +205,7 @@ public class NodeActionExecutor {
             return;
         }
         try {
-            doTriggerSubflow(inst, node, flowKey, operator);
+            doTriggerSubflow(inst, node, flowKey, operator, null);
         } catch (Exception e) {
             if ("stop".equals(WfNodeSettingsUtil.exceptionMode(node))) {
                 throw new ServiceException("子流程触发失败（流程异常处理=中断）：" + e.getMessage());
@@ -176,7 +214,79 @@ public class NodeActionExecutor {
         }
     }
 
-    private void doTriggerSubflow(WfInstance inst, WfProcessNode node, String flowKey, Long operator) {
+    private static String str(Object v) {
+        return v == null ? "" : String.valueOf(v).trim();
+    }
+
+    /** 读父流程最新表单快照（字段映射与条件求值的数据源），失败返回空 map */
+    private java.util.Map<String, Object> loadParentFormData(WfInstance inst) {
+        if (snapshotMapper == null || inst == null || inst.getId() == null) {
+            return java.util.Collections.emptyMap();
+        }
+        try {
+            org.springblade.workflow.entity.WfFormSnapshot snap = snapshotMapper.selectOne(
+                Wrappers.<org.springblade.workflow.entity.WfFormSnapshot>lambdaQuery()
+                    .eq(org.springblade.workflow.entity.WfFormSnapshot::getInstId, inst.getId())
+                    .orderByDesc(org.springblade.workflow.entity.WfFormSnapshot::getId)
+                    .last("LIMIT 1"));
+            if (snap == null || snap.getDataJson() == null) {
+                return java.util.Collections.emptyMap();
+            }
+            Object parsed = org.springblade.core.tool.jackson.JsonUtil.parse(snap.getDataJson(), Object.class);
+            return parsed instanceof java.util.Map
+                ? (java.util.Map<String, Object>) parsed : java.util.Collections.emptyMap();
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 读取父流程表单快照失败（字段映射跳过）. instId={}, err={}", inst.getId(), e.getMessage());
+            return java.util.Collections.emptyMap();
+        }
+    }
+
+    /** 简单条件匹配：支持 "字段=值" / "字段!=值"，空=通过；不支持任意脚本 */
+    private boolean conditionMatched(String condition, java.util.Map<String, Object> data) {
+        if (condition == null || condition.isBlank()) {
+            return true;
+        }
+        String c = condition.trim();
+        boolean ne = c.contains("!=");
+        String[] parts = (ne ? c.split("!=", 2) : c.split("=", 2));
+        if (parts.length != 2) {
+            return true; // 无法解析的条件不阻断
+        }
+        String key = parts[0].trim();
+        Object actual = data.get(key);
+        String expect = parts[1].trim().replace("${", "").replace("}", "");
+        if (expect.startsWith("'") && expect.endsWith("'")) {
+            expect = expect.substring(1, expect.length() - 1);
+        }
+        boolean eq = String.valueOf(actual == null ? "" : actual).equals(expect);
+        return ne ? !eq : eq;
+    }
+
+    /** 字段映射：子字段=${父字段} 或 子字段=固定值，分号/逗号分隔 */
+    private java.util.Map<String, Object> parseFieldMap(String fieldMap, java.util.Map<String, Object> data) {
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        if (fieldMap == null || fieldMap.isBlank()) {
+            return out;
+        }
+        for (String pair : fieldMap.split("[;,，；]")) {
+            String[] kv = pair.split("=", 2);
+            if (kv.length != 2) {
+                continue;
+            }
+            String k = kv[0].trim();
+            String v = kv[1].trim();
+            if (v.startsWith("${") && v.endsWith("}")) {
+                String parentKey = v.substring(2, v.length() - 1);
+                out.put(k, data.get(parentKey));
+            } else {
+                out.put(k, v);
+            }
+        }
+        return out;
+    }
+
+    private void doTriggerSubflow(WfInstance inst, WfProcessNode node, String flowKey, Long operator,
+                                  java.util.Map<String, Object> fieldValues) {
         // ① 防自引用：子流程 Key 不能是本流程自身
         WfProcessDefinition parentDef = (inst.getDefId() == null) ? null : defMapper.selectById(inst.getDefId());
         if (parentDef != null && flowKey.equals(parentDef.getProcKey())) {
@@ -209,6 +319,10 @@ public class NodeActionExecutor {
         dto.setStarter(operator);
         dto.setUrgency(inst.getUrgency());
         dto.setTitle((inst.getTitle() == null ? "" : inst.getTitle()) + "-子流程");
+        // E9 字段映射：父流程字段值传入子流程发起参数
+        if (fieldValues != null && !fieldValues.isEmpty()) {
+            dto.setFieldValues(fieldValues);
+        }
         Long subInstId = instanceService.start(dto);
         // 登记主/子流程关系（供「全部归档才能提交 / 数据汇总 / 提醒 / 自动流转」消费）
         try {

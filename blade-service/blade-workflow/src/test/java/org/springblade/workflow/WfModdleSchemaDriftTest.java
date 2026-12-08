@@ -9,6 +9,10 @@ import org.springblade.workflow.util.BpmnExtensionUtil;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -65,6 +69,27 @@ class WfModdleSchemaDriftTest {
 			assertNotNull(in, "缺少 moddle 扩展定义资源：" + RESOURCE);
 			return new ObjectMapper().readTree(in);
 		}
+	}
+
+	/**
+	 * 前端设计器注册的 wfModdle.json（此前无任何测试覆盖，是漂移盲点）。
+	 * 候选相对路径覆盖「从 springBlade 根跑」与「从 blade-workflow 模块目录跑」两种 user.dir。
+	 */
+	private JsonNode loadFrontend() throws Exception {
+		String[] candidates = {
+			"../ant-design-pro/src/pages/FormMode/WorkflowDesign/wfModdle.json",
+			"../../../ant-design-pro/src/pages/FormMode/WorkflowDesign/wfModdle.json",
+			"../../../../ant-design-pro/src/pages/FormMode/WorkflowDesign/wfModdle.json"
+		};
+		List<String> tried = new ArrayList<>();
+		for (String c : candidates) {
+			Path p = Paths.get(System.getProperty("user.dir"), c).normalize();
+			tried.add(p.toString());
+			if (Files.isRegularFile(p)) {
+				return new ObjectMapper().readTree(p.toFile());
+			}
+		}
+		throw new AssertionError("找不到前端 wfModdle.json，尝试过：" + tried);
 	}
 
 	private JsonNode typeNode(JsonNode root, String typeName) {
@@ -127,6 +152,28 @@ class WfModdleSchemaDriftTest {
 		localNames.add("extraOperations");
 		for (String u : used) {
 			assertTrue(localNames.contains(u), "moddle 未覆盖用到的元素：" + u);
+		}
+	}
+
+	@Test
+	@DisplayName("前端 wfModdle.json ⇔ 后端 wf-moddle-extension.json 双端一致（消除前端盲点）")
+	void frontendModdleMatchesBackend() throws Exception {
+		JsonNode backend = load();
+		JsonNode frontend = loadFrontend();
+		assertEquals(backend.path("uri").asText(), frontend.path("uri").asText(),
+			"前端/后端 moddle 命名空间 URI 不一致");
+		assertEquals(backend.path("prefix").asText(), frontend.path("prefix").asText(),
+			"前端/后端 moddle 前缀不一致");
+		for (String typeName : TYPE_TO_DTO.keySet()) {
+			JsonNode b = typeNode(backend, typeName);
+			JsonNode f = typeNode(frontend, typeName);
+			assertNotNull(b, "后端 moddle 缺少类型：" + typeName);
+			assertNotNull(f, "前端 wfModdle.json 缺少类型：" + typeName
+				+ "（bpmn-js 无法解析/序列化该扩展，保存时属性会被静默吞掉）");
+			assertEquals(attrsOf(b), attrsOf(f),
+				"前端/后端 moddle 类型 " + typeName + " 的属性不一致（漏改前端 json 会导致属性被吞且无报错）");
+			assertEquals(childrenOf(b), childrenOf(f),
+				"前端/后端 moddle 类型 " + typeName + " 的子元素不一致");
 		}
 	}
 

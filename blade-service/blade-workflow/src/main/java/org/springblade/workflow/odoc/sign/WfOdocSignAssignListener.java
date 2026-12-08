@@ -86,7 +86,7 @@ public class WfOdocSignAssignListener {
 		if (set == null) {
 			return result;
 		}
-		if (!triggered(node.getNodeKey(), set)) {
+		if (!triggered(node, set)) {
 			return result;
 		}
 		result.setTriggered(true);
@@ -126,22 +126,33 @@ public class WfOdocSignAssignListener {
 
 
 	/** 命中判定：签章节点（单选/多选）；未配置签章节点时回落到「定稿节点 + 必须签章」 */
-	private boolean triggered(String nodeKey, WfOdocProcessSet set) {
-		if (nodeKey == null) {
+	private boolean triggered(WfProcessNode node, WfOdocProcessSet set) {
+		if (node == null || node.getNodeKey() == null) {
 			return false;
+		}
+		String nodeKey = node.getNodeKey();
+		// 节点级覆盖（E9 公文节点设置）：本节点显式配 isSignNode 即命中
+		if (org.springblade.workflow.utils.WfNodeSettingsUtil.odocSignNode(node)) {
+			return true;
 		}
 		if (hitNode(nodeKey, set.getSignNodeKey(), set.getSignatureNodeKeys())) {
 			return true;
 		}
-		boolean mustSeal = set.getSealRequired() != null && set.getSealRequired() == 1;
-		return mustSeal && set.getFinalizeNodeKey() != null && set.getFinalizeNodeKey().equals(nodeKey);
+		boolean nodeFinalize = org.springblade.workflow.utils.WfNodeSettingsUtil.odocFinalize(node);
+		boolean mustSeal = org.springblade.workflow.utils.WfNodeSettingsUtil.odocSealRequired(node)
+			|| (set.getSealRequired() != null && set.getSealRequired() == 1);
+		return mustSeal && ((set.getFinalizeNodeKey() != null && set.getFinalizeNodeKey().equals(nodeKey))
+			|| nodeFinalize);
 	}
 
 	/** 组装用印命令；返回 null 表示本次无需发起 */
 	private OdocSealCmd buildCmd(WfInstance inst, WfProcessNode node, WfOdocProcessSet set,
 							   WfOdocDoc doc, WfOdocDocVersion cur, WfOdocLayoutFile layout,
 							   Long operator, IOdocSealStrategy strategy) {
-		OdocSealConfigItem cfg = OdocSealConfigItem.parse(set.getSealConfig());
+		// 节点级用印配置优先（E9 公文节点设置），未配置回落流程级
+		String nodeSealConfig = org.springblade.workflow.utils.WfNodeSettingsUtil.odocSealConfig(node);
+		OdocSealConfigItem cfg = OdocSealConfigItem.parse(
+			nodeSealConfig != null && !nodeSealConfig.isBlank() ? nodeSealConfig : set.getSealConfig());
 		OdocSealCmd cmd = new OdocSealCmd();
 		cmd.setDocId(doc.getId());
 		cmd.setInstId(inst.getId());

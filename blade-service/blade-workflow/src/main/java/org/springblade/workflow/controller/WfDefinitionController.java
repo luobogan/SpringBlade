@@ -20,6 +20,7 @@ import org.springblade.workflow.entity.WfProcessNode;
 import org.springblade.workflow.entity.WfWorkflowType;
 import org.springblade.workflow.mapper.WfProcessDefinitionMapper;
 import org.springblade.workflow.service.IWfDefinitionPermNormalizeService;
+import org.springblade.workflow.service.IWfTimeoutRecalcService;
 import org.springblade.workflow.service.IWfDefinitionService;
 import org.springblade.workflow.service.IWfDefinitionRedeployService;
 import org.springblade.workflow.service.IWfProcessSettingService;
@@ -79,6 +80,7 @@ public class WfDefinitionController {
     private final IWfDefinitionRedeployService redeployService;
     /** 创建节点字段权限归一（去 wf_表 回填把历史只读搬进 BPMN 后的数据修复） */
     private final IWfDefinitionPermNormalizeService permNormalizeService;
+    private final IWfTimeoutRecalcService timeoutRecalcService;
     /** 流程级设置（function/remind/annex/opinion/customPage/advanced） */
     private final IWfProcessSettingService processSettingService;
     /** 「以 Flowable 为唯一事实源」改造：defId → (procKey,tenantId) 回填查询 */
@@ -141,6 +143,27 @@ public class WfDefinitionController {
         log.info("[blade-workflow][审计] 批量重部署（注入多实例）. onlyMissingMi={}, force={}, 结果={}, operator={}",
             onlyMissingMi, force, report.getMessage(), SecureUtil.getUserId());
         return R.data(report, "批量重部署已执行");
+    }
+
+    @PostMapping("/admin/timeout-recalc")
+    @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW_ONLY)
+    @Operation(summary = "超时历史重算（高危运维）",
+        description = "改在途实例 ACT_RU_TASK.DUE_DATE_，撞「在途实例钉版本」不变量，须显式授权。"
+            + "默认 dry-run 只预览；灰度名单为空直接拒绝；写入前落 before-image 快照可按 batchId 回滚。")
+    public R<org.springblade.workflow.vo.TimeoutRecalcReportVO> timeoutRecalc(
+        @RequestParam("defId") Long defId) {
+        org.springblade.workflow.vo.TimeoutRecalcReportVO report = timeoutRecalcService.recalc(defId);
+        return R.data(report, report.getMessage());
+    }
+
+    @PostMapping("/admin/timeout-recalc/rollback")
+    @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW_ONLY)
+    @Operation(summary = "超时历史重算回滚",
+        description = "按 batchId 用 before-image 还原 DUE_DATE_；不撤销已发生的自动通过/通知。")
+    public R<org.springblade.workflow.vo.TimeoutRecalcReportVO> timeoutRecalcRollback(
+        @RequestParam("batchId") String batchId) {
+        org.springblade.workflow.vo.TimeoutRecalcReportVO report = timeoutRecalcService.rollback(batchId);
+        return R.data(report, report.getMessage());
     }
 
     @PostMapping("/admin/normalize-create-node-perm")
@@ -274,6 +297,29 @@ public class WfDefinitionController {
         @RequestParam(value = "design", required = false, defaultValue = "false") boolean design) {
         // 设计器专用：保存只写草稿 bpmn_xml，必须读草稿，否则配置面板/角标会回退到旧部署的数字。
         return R.data(design ? definitionService.loadDraftNodes(id) : definitionService.loadNodes(id));
+    }
+
+    @GetMapping("/{id}/node-audit")
+    @PreAuth(WorkflowConstant.HAS_AUTH)
+    @Operation(summary = "节点配置变更日志", description = "按 defId 与可选 nodeKey 查询节点新增/改名/改类型/删除/配置变化留痕")
+    public R<List<org.springblade.workflow.entity.WfNodeConfigAudit>> nodeAudit(
+        @PathVariable("id") Long id,
+        @RequestParam(value = "nodeKey", required = false) String nodeKey) {
+        return R.data(definitionService.nodeAuditLog(id, nodeKey));
+    }
+
+    @GetMapping("/{id}/node-recycle")
+    @PreAuth(WorkflowConstant.HAS_AUTH)
+    @Operation(summary = "节点回收站列表", description = "列出被删除节点的配置快照（表未建时返回空列表）")
+    public R<List<org.springblade.workflow.entity.WfNodeRecycle>> nodeRecycleList(@PathVariable("id") Long id) {
+        return R.data(definitionService.nodeRecycleList(id));
+    }
+
+    @DeleteMapping("/{id}/node-recycle/{recycleId}")
+    @PreAuth(WorkflowConstant.HAS_AUTH)
+    @Operation(summary = "彻底清除回收站快照", description = "不可恢复；恢复动作由前端重建画布节点后保存 BPMN 完成")
+    public R<Boolean> nodeRecyclePurge(@PathVariable("id") Long id, @PathVariable("recycleId") Long recycleId) {
+        return R.data(definitionService.nodeRecyclePurge(recycleId));
     }
 
     @GetMapping("/{id}/links")

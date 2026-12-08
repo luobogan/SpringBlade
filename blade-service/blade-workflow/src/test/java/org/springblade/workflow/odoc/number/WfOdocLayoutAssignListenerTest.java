@@ -76,6 +76,38 @@ class WfOdocLayoutAssignListenerTest {
 	}
 
 	@Test
+	@DisplayName("节点级版式格式=12 覆盖流程级=13 → 转 PDF")
+	void nodeLayoutFormatOverridesProcess() {
+		WfOdocProcessSet set = new WfOdocProcessSet();
+		set.setLayoutNodeKey("layout");
+		set.setLayoutFormat(13);
+		when(processSetMapper.selectOne(any())).thenReturn(set);
+		when(docService.getDocByInstanceId(1L)).thenReturn(doc());
+		when(docService.getCurrentVersion(100L)).thenReturn(ver());
+		when(layoutService.list(100L)).thenReturn(Collections.emptyList());
+		WfProcessNode n = node("layout");
+		n.setExtJson("{\"settings\":{\"odoc\":{\"layoutFormat\":12}}}");
+		assertDoesNotThrow(() -> listener.onNodeSubmit(inst(), n));
+		verify(layoutService).toLayout(100L, 55L, 12);
+	}
+
+	@Test
+	@DisplayName("节点级版式格式=0(不启用) → 回落流程级=13")
+	void nodeLayoutFormatZeroFallsBack() {
+		WfOdocProcessSet set = new WfOdocProcessSet();
+		set.setLayoutNodeKey("layout");
+		set.setLayoutFormat(13);
+		when(processSetMapper.selectOne(any())).thenReturn(set);
+		when(docService.getDocByInstanceId(1L)).thenReturn(doc());
+		when(docService.getCurrentVersion(100L)).thenReturn(ver());
+		when(layoutService.list(100L)).thenReturn(Collections.emptyList());
+		WfProcessNode n = node("layout");
+		n.setExtJson("{\"settings\":{\"odoc\":{\"layoutFormat\":0}}}");
+		assertDoesNotThrow(() -> listener.onNodeSubmit(inst(), n));
+		verify(layoutService).toLayout(100L, 55L, 13);
+	}
+
+	@Test
 	@DisplayName("已存在同格式版式 → 幂等跳过，不重复转换")
 	void idempotentSkip() {
 		WfOdocProcessSet set = new WfOdocProcessSet();

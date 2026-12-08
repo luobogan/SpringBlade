@@ -44,6 +44,7 @@
         { "name": "levelMax", "type": "String", "isAttr": true },
         { "name": "signOrder", "type": "String", "isAttr": true },
         { "name": "batchNo", "type": "String", "isAttr": true },
+        { "name": "signSortValue", "type": "String", "isAttr": true },
         { "name": "groupName", "type": "String", "isAttr": true },
         { "name": "canView", "type": "String", "isAttr": true },
         { "name": "conditionJson", "type": "String", "isAttr": true },
@@ -152,7 +153,7 @@
         { "name": "flowOperation", "type": "String", "isAttr": true },
         { "name": "interfaceName", "type": "String", "isAttr": true },
         { "name": "opinion", "type": "String", "isAttr": true },
-        { "name": "right", "type": "Right", "isMany": true }
+        { "name": "rights", "type": "Right", "isMany": true }
       ]
     },
     {

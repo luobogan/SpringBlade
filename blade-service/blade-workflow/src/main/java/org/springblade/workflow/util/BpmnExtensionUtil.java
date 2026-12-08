@@ -139,6 +139,7 @@ public final class BpmnExtensionUtil {
 			o.levelMax = attr(op, "levelMax");
 			o.signOrder = attr(op, "signOrder");
 			o.batchNo = attr(op, "batchNo");
+			o.signSortValue = attr(op, "signSortValue");
 			o.groupName = attr(op, "groupName");
 			o.canView = attr(op, "canView");
 			o.conditionJson = attr(op, "conditionJson");
@@ -276,6 +277,7 @@ public final class BpmnExtensionUtil {
 			setAttr(e, "levelMax", o.levelMax);
 			setAttr(e, "signOrder", o.signOrder);
 			setAttr(e, "batchNo", o.batchNo);
+			setAttr(e, "signSortValue", o.signSortValue);
 			setAttr(e, "groupName", o.groupName);
 			setAttr(e, "canView", o.canView);
 			setAttr(e, "conditionJson", o.conditionJson);
@@ -476,7 +478,7 @@ public final class BpmnExtensionUtil {
 
 	public static class WfOperatorExt {
 		public String groupNo, opType, objId, bhxj, levelMin, levelMax,
-			signOrder, batchNo, groupName, canView, conditionJson,
+			signOrder, batchNo, signSortValue, groupName, canView, conditionJson,
 			isCoadjutant, coadjutants, isPending, isModify, signType;
 		/**
 		 * opType=99（矩阵）时的矩阵配置 JSON。
@@ -568,6 +570,7 @@ public final class BpmnExtensionUtil {
 			f.viaGatewayKey = attr(e, "viaGatewayKey");
 			f.isReject = attr(e, "isReject");
 			f.isMustPass = attr(e, "isMustPass");
+			f.isDefault = attr(e, "isDefault");
 			f.conditionCn = attr(e, "conditionCn");
 			f.sortOrder = attr(e, "sortOrder");
 			f.linkName = attr(e, "linkName");
@@ -604,6 +607,7 @@ public final class BpmnExtensionUtil {
 			setAttr(e, "viaGatewayKey", f.viaGatewayKey);
 			setAttr(e, "isReject", f.isReject);
 			setAttr(e, "isMustPass", f.isMustPass);
+			setAttr(e, "isDefault", f.isDefault);
 			setAttr(e, "conditionCn", f.conditionCn);
 			setAttr(e, "sortOrder", f.sortOrder);
 			setAttr(e, "linkName", f.linkName);
@@ -621,7 +625,7 @@ public final class BpmnExtensionUtil {
 
 	public static class WfFoldedLinkExt {
 		public String from, to, viaGatewayKey;
-		public String isReject, isMustPass, conditionCn, sortOrder, extraOperations;
+		public String isReject, isMustPass, isDefault, conditionCn, sortOrder, extraOperations;
 		public String linkName, numberRule, tip, exportCondition;
 	}
 

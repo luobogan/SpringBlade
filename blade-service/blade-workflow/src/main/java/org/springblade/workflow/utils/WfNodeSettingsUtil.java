@@ -403,6 +403,32 @@ public final class WfNodeSettingsUtil {
         return t == null || t.isBlank() ? "afterSubmit" : t;
     }
 
+    /**
+     * 多条子流程规则（{@code settings.subflow.rules}，前端 textarea 承载的 JSON 数组）。
+     * 未配置返回空列表，此时回落单条 subflow.flowKey 配置。
+     */
+    @SuppressWarnings("unchecked")
+    public static List<Map<String, Object>> subflowRules(WfProcessNode node) {
+        if (node == null) {
+            return Collections.emptyList();
+        }
+        String s = str(node.getExtJson(), "subflow", "rules");
+        if (s == null || s.isBlank()) {
+            return Collections.emptyList();
+        }
+        Object parsed = JsonUtil.parse(s, Object.class);
+        if (parsed instanceof List<?> list) {
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Object o : list) {
+                if (o instanceof Map<?, ?> map) {
+                    out.add((Map<String, Object>) map);
+                }
+            }
+            return out;
+        }
+        return Collections.emptyList();
+    }
+
     // ---------------- 子流程高级设置（subflow 子对象）：按issubwfAllEnd / subProcessSummary / issubwfremind / subwffreeforword ----------------
 
     /** 全部归档才能提交（阻塞主流程归档）：1=是 0=否（缺省 0，不改变既有行为） */
@@ -791,6 +817,83 @@ public final class WfNodeSettingsUtil {
      */
     public static boolean secondAuth(WfProcessNode node) {
         return node != null && bool(node.getExtJson(), "secondAuth", "required");
+    }
+
+    // ---- E9「公文节点设置」：节点级覆盖流程级 wf_odoc_process_set ----
+
+    public static boolean odocFinalize(WfProcessNode node) {
+        return node != null && has(node, "odoc", "isFinalize") && bool(node.getExtJson(), "odoc", "isFinalize");
+    }
+
+    public static boolean odocMustTaohong(WfProcessNode node) {
+        return node != null && has(node, "odoc", "mustTaohong") && bool(node.getExtJson(), "odoc", "mustTaohong");
+    }
+
+    public static String odocTaohongMouldId(WfProcessNode node) {
+        return node == null ? null : str(node.getExtJson(), "odoc", "taohongMouldId");
+    }
+
+    public static boolean odocSignNode(WfProcessNode node) {
+        return node != null && has(node, "odoc", "isSignNode") && bool(node.getExtJson(), "odoc", "isSignNode");
+    }
+
+    public static boolean odocSealRequired(WfProcessNode node) {
+        return node != null && has(node, "odoc", "sealRequired") && bool(node.getExtJson(), "odoc", "sealRequired");
+    }
+
+    public static String odocSealConfig(WfProcessNode node) {
+        return node == null ? null : str(node.getExtJson(), "odoc", "sealConfig");
+    }
+
+    /**
+     * 节点级版式格式（E9 节点公文设置）：仅 12=PDF / 13=OFD 视为显式覆盖；
+     * 0（UI 文案「不启用（用流程级）」）/ 非法 / 未配置 → null，由调用方回落流程级。
+     */
+    public static Integer odocLayoutFormat(WfProcessNode node) {
+        if (node == null || !has(node, "odoc", "layoutFormat")) {
+            return null;
+        }
+        int v = intValue(node.getExtJson(), "odoc", "layoutFormat", 0);
+        return (v == 12 || v == 13) ? Integer.valueOf(v) : null;
+    }
+
+    /** 节点级显式配置了某字段（三态：未配置→回落流程级；配置了 false 也算覆盖） */
+    private static boolean has(WfProcessNode node, String key, String field) {
+        return setting(node.getExtJson(), key).containsKey(field);
+    }
+
+    /**
+     * 节点级数据保护字段（{@code settings.dataProtect.fields}，逗号分隔的表单字段名）。
+     * 这些字段在本节点强制隐藏且不可编辑，服务端守门（管理员豁免）。
+     */
+    public static List<String> dataProtectFields(WfProcessNode node) {
+        if (node == null) {
+            return Collections.emptyList();
+        }
+        String s = str(node.getExtJson(), "dataProtect", "fields");
+        if (s == null || s.isBlank()) {
+            return Collections.emptyList();
+        }
+        List<String> out = new ArrayList<>();
+        for (String p : s.split("[,，]")) {
+            String t = p.trim();
+            if (!t.isEmpty()) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    /** 签字意见数据保护开关（{@code settings.dataProtect.opinionProtect}） */
+    public static boolean dataProtectOpinion(WfProcessNode node) {
+        return node != null && bool(node.getExtJson(), "dataProtect", "opinionProtect");
+    }
+
+    /**
+     * 数据保护意见的受保护操作（{@code settings.dataProtect.protectedOps}，空表示所有操作）。
+     */
+    public static List<String> dataProtectOps(WfProcessNode node) {
+        return node == null ? Collections.emptyList() : list(node.getExtJson(), "dataProtect", "protectedOps");
     }
 
     /**

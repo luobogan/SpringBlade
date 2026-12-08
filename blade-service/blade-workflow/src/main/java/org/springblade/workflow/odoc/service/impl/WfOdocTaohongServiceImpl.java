@@ -21,7 +21,11 @@ import org.springblade.workflow.odoc.service.IWfOdocMouldService;
 import org.springblade.workflow.odoc.service.IWfOdocTaohongService;
 import org.springblade.workflow.odoc.store.IOdocFileStore;
 import org.springblade.workflow.odoc.vo.OdocTaohongInfoVO;
+import org.springblade.workflow.entity.WfProcessNode;
 import org.springblade.workflow.mapper.WfInstanceMapper;
+import org.springblade.workflow.mapper.WfProcessNodeMapper;
+import org.springblade.workflow.resolver.WfBpmnExtensionReader;
+import org.springblade.workflow.utils.WfNodeSettingsUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,6 +55,9 @@ public class WfOdocTaohongServiceImpl implements IWfOdocTaohongService {
 	/** 表单建模客户端：套红时按 formId+dataId 读取业务表字段值（收/发文表单） */
 	private final IFormmodeClient formmodeClient;
 	private final WfInstanceMapper instanceMapper;
+	/** E9 节点级套红模板覆盖：按实例当前节点读 BPMN 权威配置（BPMN 优先 + DB 回退） */
+	private final WfBpmnExtensionReader bpmnReader;
+	private final WfProcessNodeMapper nodeMapper;
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
@@ -59,9 +66,11 @@ public class WfOdocTaohongServiceImpl implements IWfOdocTaohongService {
 		if (doc == null) {
 			throw new IllegalArgumentException("正文不存在: " + docId);
 		}
-		WfOdocMould mould = mouldService.getMould(mouldId);
+		// E9 节点级套红模板覆盖入参/流程级默认：节点设计者配置的模板为强制约束
+		Long effectiveMouldId = resolveMouldId(doc, mouldId);
+		WfOdocMould mould = mouldService.getMould(effectiveMouldId);
 		if (mould == null || !Objects.equals(mould.getMouldType(), MOULD_TYPE_TAOHONG)) {
-			throw new IllegalArgumentException("套红模板不存在或类型不符: " + mouldId);
+			throw new IllegalArgumentException("套红模板不存在或类型不符: " + effectiveMouldId);
 		}
 		WfOdocDocVersion current = docService.getCurrentVersion(docId);
 		if (current == null) {
@@ -71,7 +80,7 @@ public class WfOdocTaohongServiceImpl implements IWfOdocTaohongService {
 		byte[] bodyBytes = fileStore.download(current.getFileId());
 		byte[] templateBytes = fileStore.download(mould.getFileId());
 
-		List<WfOdocMouldBookmark> bookmarks = mouldService.listBookmarks(mouldId);
+		List<WfOdocMouldBookmark> bookmarks = mouldService.listBookmarks(effectiveMouldId);
 		Set<String> contentBookmarks = new HashSet<>();
 		Map<Long, String> bmNameById = new HashMap<>();
 		for (WfOdocMouldBookmark b : bookmarks) {
@@ -86,7 +95,7 @@ public class WfOdocTaohongServiceImpl implements IWfOdocTaohongService {
 		Map<String, Object> values = loadFieldValues(doc, fieldValues);
 		Map<String, String> bookmarkValues = new HashMap<>();
 		List<WfOdocMouldFieldMap> maps = fieldMapMapper.selectList(
-			Wrappers.<WfOdocMouldFieldMap>lambdaQuery().eq(WfOdocMouldFieldMap::getMouldId, mouldId));
+			Wrappers.<WfOdocMouldFieldMap>lambdaQuery().eq(WfOdocMouldFieldMap::getMouldId, effectiveMouldId));
 		for (WfOdocMouldFieldMap m : maps) {
 			String bmName = bmNameById.get(m.getBookmarkId());
 			if (bmName == null) {
@@ -106,8 +115,44 @@ public class WfOdocTaohongServiceImpl implements IWfOdocTaohongService {
 		WfOdocDocVersion v = docService.saveTaohongVersion(docId, composed,
 			current.getFileName(), current.getDocFileType() == null ? 7 : current.getDocFileType(),
 			"套红：" + mould.getMouldName());
-		log.info("套红完成 docId={} mouldId={} versionId={}", docId, mouldId, v.getVersionId());
+		log.info("套红完成 docId={} mouldId={} requestedMouldId={} versionId={}",
+			docId, effectiveMouldId, mouldId, v.getVersionId());
 		return v;
+	}
+
+	/**
+	 * E9 节点级套红模板覆盖：按正文所属实例的当前节点读取节点配置。
+	 * 优先级：节点级（BPMN 权威 + DB 回退） > 用户手选 mouldId > 流程级默认。
+	 * 任何读取异常都不阻断套红主链路，安全回落。
+	 */
+	Long resolveMouldId(WfOdocDoc doc, Long requested) {
+		WfInstance inst = doc.getInstanceId() == null ? null : instanceMapper.selectById(doc.getInstanceId());
+		if (inst != null && inst.getDefId() != null && inst.getCurrentNodeKey() != null) {
+			WfProcessNode node = null;
+			// 不做兜底：BPMN 权威读取失败直接抛出，让配置问题显式暴露
+			node = bpmnReader.node(inst.getDefId(), inst.getCurrentNodeKey());
+			if (node == null) {
+				node = nodeMapper.selectOne(Wrappers.<WfProcessNode>lambdaQuery()
+					.eq(WfProcessNode::getDefId, inst.getDefId())
+					.eq(WfProcessNode::getNodeKey, inst.getCurrentNodeKey()).last("LIMIT 1"));
+			}
+			String nodeMouldId = WfNodeSettingsUtil.odocTaohongMouldId(node);
+			if (nodeMouldId != null && !nodeMouldId.isBlank()) {
+				try {
+					return Long.valueOf(nodeMouldId.trim());
+				} catch (NumberFormatException e) {
+					// 节点级配置错误必须暴露，不能静默回落
+					throw new IllegalArgumentException("节点级套红模板ID非法: " + nodeMouldId
+						+ ", nodeKey=" + inst.getCurrentNodeKey());
+				}
+			}
+		}
+		if (requested != null) {
+			return requested;
+		}
+		WfOdocProcessSet set = processSetMapper.selectOne(
+			Wrappers.<WfOdocProcessSet>lambdaQuery().eq(WfOdocProcessSet::getDefId, doc.getDefId()));
+		return set == null ? null : set.getTaohongMouldId();
 	}
 
 	@Override
