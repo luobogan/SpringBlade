@@ -16,6 +16,7 @@ import org.springblade.formmode.service.IDynamicTableService;
 import org.springblade.formmode.service.IFieldDefinitionService;
 import org.springblade.formmode.service.IFieldExtendService;
 import org.springblade.formmode.service.IFieldOptionService;
+import org.springblade.formmode.service.IFormStructureVersionService;
 import org.springblade.formmode.service.IWorkflowBillService;
 import org.springblade.formmode.utils.LegacyFieldTypeMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,6 +38,15 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
     private final IWorkflowBillService workflowBillService;
     private final IFieldExtendService fieldExtendService;
     private final IFieldOptionService fieldOptionService;
+    private final IFormStructureVersionService formStructureVersionService;
+
+    private Long formIdOf(FieldDefinition field) {
+        try {
+            return field.getBillId() == null || field.getBillId().isBlank() ? null : Long.valueOf(field.getBillId());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     @Override
     public void normalizeFieldDefinition(FieldDefinition field) {
@@ -249,6 +259,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
             fieldOptionService.saveBatch(options);
         }
 
+        formStructureVersionService.capture(formIdOf(field), "UPDATE", "新增字段：" + field.getFieldName());
         return true;
     }
 
@@ -294,6 +305,9 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
             }
         }
 
+        if (updated) {
+            formStructureVersionService.capture(formIdOf(field), "UPDATE", "修改字段：" + field.getFieldName());
+        }
         return updated;
     }
 
@@ -342,6 +356,7 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
 
         if (deleted) {
             log.info("字段逻辑删除成功：fieldId={}, fieldName={}", fieldId, field.getFieldName());
+            formStructureVersionService.capture(formIdOf(field), "UPDATE", "删除字段：" + field.getFieldName());
         }
 
         return deleted;

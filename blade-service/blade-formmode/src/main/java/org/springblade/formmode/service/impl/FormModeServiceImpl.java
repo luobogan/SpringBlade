@@ -9,6 +9,7 @@ import org.springblade.formmode.dto.FormModeDTO;
 import org.springblade.formmode.entity.*;
 import org.springblade.formmode.mapper.*;
 import org.springblade.formmode.service.IFormModeService;
+import org.springblade.formmode.service.IFormStructureVersionService;
 import org.springblade.formmode.vo.FormModeVO;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
     private final ModeCustomSearchMapper modeCustomSearchMapper;
     private final ModeCustomTreeMapper modeCustomTreeMapper;
     private final JdbcTemplate jdbcTemplate;
+    private final IFormStructureVersionService formStructureVersionService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -80,6 +82,9 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         // 5. 动态创建数据表
         createDynamicTable(billId.longValue(), fieldEntities);
 
+        // 6. 记录初始结构版本
+        formStructureVersionService.capture(billId.longValue(), "CREATE", "创建表单模块：" + formModeDTO.getBillname());
+
         // 返回详情
         return getFormModeDetail(modeInfo.getId());
     }
@@ -112,6 +117,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
             }
         }
 
+        formStructureVersionService.capture(modeInfo.getBillid(), "UPDATE", "更新表单模块：" + formModeDTO.getModename());
         return getFormModeDetail(modeId);
     }
 

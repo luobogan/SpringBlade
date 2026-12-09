@@ -12,6 +12,7 @@ import org.springblade.formmode.entity.WorkflowBill;
 import org.springblade.formmode.mapper.FormLayoutMapper;
 import org.springblade.formmode.mapper.WorkflowBillMapper;
 import org.springblade.formmode.service.IFormLayoutService;
+import org.springblade.formmode.service.IFormStructureVersionService;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -28,6 +29,7 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final WorkflowBillMapper workflowBillMapper;
+    private final IFormStructureVersionService formStructureVersionService;
 
     /** 默认布局类型：0 编辑布局 */
     private static final int DEFAULT_LAYOUT_TYPE = 0;
@@ -188,11 +190,12 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
             }
         }
 
-        if (formLayout.getId() == null) {
-            return save(formLayout);
-        } else {
-            return updateById(formLayout);
+        boolean saved = formLayout.getId() == null ? save(formLayout) : updateById(formLayout);
+        if (saved) {
+            String summary = "保存表单布局" + (formLayout.getLayoutType() == null ? "" : "（类型" + formLayout.getLayoutType() + "）");
+            formStructureVersionService.capture(formLayout.getFormId(), "UPDATE", summary);
         }
+        return saved;
     }
 
     @Override

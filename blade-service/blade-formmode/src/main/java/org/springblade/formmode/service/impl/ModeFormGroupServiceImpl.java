@@ -2,10 +2,12 @@ package org.springblade.formmode.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.formmode.entity.ModeFormGroup;
 import org.springblade.formmode.mapper.ModeFormGroupMapper;
 import org.springblade.formmode.service.IModeFormGroupService;
+import org.springblade.formmode.service.IFormStructureVersionService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -15,8 +17,11 @@ import org.springframework.stereotype.Service;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class ModeFormGroupServiceImpl extends ServiceImpl<ModeFormGroupMapper, ModeFormGroup>
 	implements IModeFormGroupService {
+
+	private final IFormStructureVersionService formStructureVersionService;
 
 	/** 组类型：2 = 明细表（1 = 主表） */
 	private static final int GROUP_TYPE_DETAIL = 2;
@@ -52,11 +57,18 @@ public class ModeFormGroupServiceImpl extends ServiceImpl<ModeFormGroupMapper, M
 			.eq(ModeFormGroup::getDsporder, group.getDsporder())
 			.eq(ModeFormGroup::getGrouptype, GROUP_TYPE_DETAIL)
 			.last("LIMIT 1"));
+		boolean saved;
 		if (exist != null) {
 			group.setId(exist.getId());
-			return this.updateById(group);
+			saved = this.updateById(group);
+		} else {
+			saved = this.save(group);
 		}
-		return this.save(group);
+		if (saved) {
+			formStructureVersionService.capture(group.getFormId(), "UPDATE",
+				"保存明细表组属性（序号" + group.getDsporder() + "）");
+		}
+		return saved;
 	}
 
 	/**

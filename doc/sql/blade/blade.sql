@@ -5935,6 +5935,61 @@ CREATE TABLE `form_layout_type_name` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `form_structure_version`
+--
+
+DROP TABLE IF EXISTS `form_structure_version`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `form_structure_version` (
+  `id` bigint unsigned NOT NULL COMMENT '主键（雪花ID）',
+  `form_id` bigint NOT NULL COMMENT '表单ID（workflow_bill.id）',
+  `version_no` int NOT NULL COMMENT '版本号（按表单递增）',
+  `version_label` varchar(64) DEFAULT NULL COMMENT '版本标签',
+  `change_type` varchar(32) NOT NULL COMMENT '变更类型：CREATE/UPDATE/ROLLBACK/MANUAL',
+  `change_summary` varchar(500) DEFAULT NULL COMMENT '变更内容摘要',
+  `structure_json` longtext NOT NULL COMMENT '完整结构快照JSON',
+  `operator_id` bigint DEFAULT NULL COMMENT '操作人ID',
+  `operator_name` varchar(64) DEFAULT NULL COMMENT '操作人账号',
+  `tenant_id` varchar(32) NOT NULL DEFAULT '000000' COMMENT '租户ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '版本创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `status` int NOT NULL DEFAULT '1' COMMENT '状态：1正常 0禁用',
+  `is_deleted` int NOT NULL DEFAULT '0' COMMENT '逻辑删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_form_version` (`form_id`,`version_no`),
+  KEY `idx_form_time` (`form_id`,`create_time`),
+  KEY `idx_form_type` (`form_id`,`change_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='表单结构版本快照';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `form_structure_version_log`
+--
+
+DROP TABLE IF EXISTS `form_structure_version_log`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `form_structure_version_log` (
+  `id` bigint unsigned NOT NULL COMMENT '主键（雪花ID）',
+  `form_id` bigint NOT NULL COMMENT '表单ID（workflow_bill.id）',
+  `version_id` bigint DEFAULT NULL COMMENT '关联版本ID',
+  `version_no` int DEFAULT NULL COMMENT '关联版本号',
+  `action` varchar(32) NOT NULL COMMENT '动作：VERSION_CREATE/ROLLBACK/VIEW/DIFF',
+  `change_summary` varchar(500) DEFAULT NULL COMMENT '变更/操作摘要',
+  `detail_json` text COMMENT '扩展信息（如对比版本、回滚来源）',
+  `operator_id` bigint DEFAULT NULL COMMENT '操作人ID',
+  `operator_name` varchar(64) DEFAULT NULL COMMENT '操作人账号',
+  `tenant_id` varchar(32) NOT NULL DEFAULT '000000' COMMENT '租户ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发生时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_form_time` (`form_id`,`create_time`),
+  KEY `idx_form_action` (`form_id`,`action`),
+  KEY `idx_version` (`version_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='表单结构版本变更日志';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Dumping data for table `form_layout_type_name`
 --
 
