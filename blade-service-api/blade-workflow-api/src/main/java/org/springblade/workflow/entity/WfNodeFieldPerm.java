@@ -1,4 +1,6 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -36,6 +38,9 @@ public class WfNodeFieldPerm extends TenantEntity {
     public static final int PERM_REQUIRED = 3;
 
     private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
     @Schema(description = "流程定义ID")
     private Long defId;

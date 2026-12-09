@@ -1,4 +1,6 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -30,6 +32,9 @@ import java.util.Set;
 public class WfMonitorScope extends TenantEntity {
 
 	private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
 	@Schema(description = "流程定义ID（null=全部流程）")
 	@JsonSerialize(using = ToStringSerializer.class)

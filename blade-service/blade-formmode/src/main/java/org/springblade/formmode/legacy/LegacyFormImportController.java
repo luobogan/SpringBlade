@@ -22,7 +22,7 @@ import java.util.Map;
  * <p>提供「列出可导入表单」与「导入指定表单」两个接口，供前端 formmanage 页面「导入」按钮调用。</p>
  */
 @RestController
-@RequestMapping("/form-definition/既有规范")
+@RequestMapping("/form-definition/legacy")
 @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
 @Tag(name = "既有规范表单导入", description = "从 既有规范 库导入表单结构到 blade formmode")
 public class LegacyFormImportController extends BladeController {

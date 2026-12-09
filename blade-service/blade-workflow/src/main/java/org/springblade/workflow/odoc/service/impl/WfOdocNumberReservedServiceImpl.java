@@ -1,8 +1,8 @@
 package org.springblade.workflow.odoc.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.workflow.odoc.entity.WfOdocNumberRequest;
@@ -30,6 +30,7 @@ public class WfOdocNumberReservedServiceImpl implements IWfOdocNumberReservedSer
 	private final WfOdocNumberReservedMapper reservedMapper;
 	private final WfOdocNumberRequestMapper requestMapper;
 	private final WfNumberBizLogService bizLogService;
+	private final WfSeqIdGenerator seqIdGenerator;
 
 	@Override
 	public Set<Integer> activeSerialSet(Long numberId) {
@@ -98,7 +99,7 @@ public class WfOdocNumberReservedServiceImpl implements IWfOdocNumberReservedSer
 				continue;
 			}
 			WfOdocNumberReserved r = new WfOdocNumberReserved();
-			r.setId(IdWorker.getId());
+			r.setId(seqIdGenerator.nextId());
 			r.setNumberId(numberId);
 			r.setSerial(s);
 			r.setReservedBy(reservedBy);

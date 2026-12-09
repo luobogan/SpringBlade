@@ -76,13 +76,18 @@ public class FieldDefinitionController {
      */
     @PostMapping
     @Operation(summary = "创建字段", description = "创建新的字段定义")
-    public R<FieldDefinition> create(@RequestBody FieldDefinition fieldDefinition) {
+    public R<FieldDefinition> create(
+            @RequestBody FieldDefinition fieldDefinition,
+            @RequestParam(required = false, defaultValue = "false") boolean skipVersion) {
+        org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.setSkipCapture(skipVersion);
         try {
             fieldDefinitionService.normalizeFieldDefinition(fieldDefinition);
             boolean result = fieldDefinitionService.createFieldWithColumn(fieldDefinition);
             return result ? R.data(fieldDefinition, "字段创建成功") : R.fail("字段创建失败");
         } catch (ServiceException e) {
             return R.fail(e.getMessage());
+        } finally {
+            org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.clearSkipCapture();
         }
     }
 
@@ -93,14 +98,18 @@ public class FieldDefinitionController {
     @Operation(summary = "更新字段", description = "更新字段定义")
     public R<FieldDefinition> update(
             @Parameter(description = "字段ID") @PathVariable Long id,
-            @RequestBody FieldDefinition fieldDefinition) {
-        fieldDefinition.setId(id);
+            @RequestBody FieldDefinition fieldDefinition,
+            @RequestParam(required = false, defaultValue = "false") boolean skipVersion) {
+        org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.setSkipCapture(skipVersion);
         try {
+            fieldDefinition.setId(id);
             fieldDefinitionService.normalizeFieldDefinition(fieldDefinition);
             boolean result = fieldDefinitionService.updateFieldWithColumn(fieldDefinition);
             return result ? R.data(fieldDefinition, "字段更新成功") : R.fail("字段更新失败");
         } catch (ServiceException e) {
             return R.fail(e.getMessage());
+        } finally {
+            org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.clearSkipCapture();
         }
     }
 
@@ -110,9 +119,15 @@ public class FieldDefinitionController {
     @DeleteMapping("/{id}")
     @Operation(summary = "删除字段", description = "删除字段定义")
     public R<Boolean> delete(
-            @Parameter(description = "字段ID") @PathVariable Long id) {
-        boolean result = fieldDefinitionService.deleteFieldWithColumn(id);
-        return result ? R.success("字段删除成功") : R.fail("字段删除失败");
+            @Parameter(description = "字段ID") @PathVariable Long id,
+            @RequestParam(required = false, defaultValue = "false") boolean skipVersion) {
+        org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.setSkipCapture(skipVersion);
+        try {
+            boolean result = fieldDefinitionService.deleteFieldWithColumn(id);
+            return result ? R.success("字段删除成功") : R.fail("字段删除失败");
+        } finally {
+            org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.clearSkipCapture();
+        }
     }
 
     /**

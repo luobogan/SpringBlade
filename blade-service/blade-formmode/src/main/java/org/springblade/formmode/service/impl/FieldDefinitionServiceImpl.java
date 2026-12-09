@@ -192,6 +192,8 @@ public class FieldDefinitionServiceImpl extends ServiceImpl<FieldDefinitionMappe
     @Transactional(rollbackFor = Exception.class)
     public boolean createFieldWithColumn(FieldDefinition field, FieldExtend fieldExtend, java.util.List<FieldOption> options) {
         normalizeFieldDefinition(field);
+        // 新建字段一律由数据库 bigint AUTO_INCREMENT 生成ID，忽略前端可能传入的旧 id
+        field.setId(null);
         // 1. 保存字段定义（初始化逻辑删除字段）
         if (field.getIsDeleted() == null) {
             field.setIsDeleted(0);

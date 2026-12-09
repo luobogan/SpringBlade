@@ -16,7 +16,7 @@ import lombok.Data;
 @Schema(name = "表单索引配置", description = "表单开发索引配置")
 public class FormIndex {
 
-    @TableId(value = "id", type = IdType.INPUT)
+    @TableId(value = "id", type = IdType.AUTO)
     @Schema(name = "主键ID")
     private Long id;
 

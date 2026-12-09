@@ -1,4 +1,6 @@
 package org.springblade.workflow.supervise.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -27,6 +29,9 @@ import java.time.LocalDateTime;
 public class WfSuperviseOperator extends TenantEntity {
 
     private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
     /** 留痕标记：已督办（对应 E9 LOGTYPE='s'） */
     public static final String LOG_TYPE_SUPERVISED = "s";

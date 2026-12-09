@@ -1,7 +1,7 @@
 package org.springblade.workflow.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -156,6 +156,10 @@ public class WfTestServiceImpl implements IWfTestService {
     private final org.springblade.workflow.service.helper.WfTaskActReader taskActReader;
     private final org.springblade.workflow.config.WfLedgerModeProperties ledgerMode;
 
+    /** 统一自增ID生成器 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private WfSeqIdGenerator seqIdGenerator;
+
     @Override
     public WfTestResultVO run(WfTestRunDTO dto) {
         if (dto == null || dto.getDefId() == null) {
@@ -294,7 +298,7 @@ public class WfTestServiceImpl implements IWfTestService {
             // 测试态无真实业务数据行：构造唯一 dataId，否则 data_id NOT NULL 校验失败，
             // 且 uk_biz_key(formId:dataId) 会在多次测试同一流程时重复。
             if (startDto.getDataId() == null) {
-                startDto.setDataId(IdWorker.getId());
+                startDto.setDataId(seqIdGenerator.nextId());
             }
             // 创建节点（nodeType=0）必填校验（发起前）：创建节点已是 UserTask 真实等待态，但方案B 下
             // instanceService.start 内部由 completeStarterCreateTask **程序立即 complete** 该任务、
@@ -1492,7 +1496,7 @@ public class WfTestServiceImpl implements IWfTestService {
             startDto.setProcDefId(
                 processService.latestProcDefId(def.getProcKey() + WorkflowConstant.TEST_DEPLOY_KEY_SUFFIX));
             startDto.setTitle("【测试】" + (def.getName() == null ? "" : def.getName()));
-            startDto.setDataId(IdWorker.getId());
+            startDto.setDataId(seqIdGenerator.nextId());
             // 说明：创建节点（nodeType=0，真实 UserTask 等待态）在 instanceService.start 内部由
             // completeStarterCreateTask **程序 complete**、且不建 wf_task 行 → 不生成待办。
             // 这里**不拦截**发起，目的是让实例先建出来 → 右侧面板直接显示真实实例表单，用户可在表单里
@@ -2650,7 +2654,7 @@ public class WfTestServiceImpl implements IWfTestService {
             startDto.setProcDefId(processService.latestProcDefId(
                 procKey + WorkflowConstant.TEST_DEPLOY_KEY_SUFFIX));
             startDto.setTitle("【测试】MI场景-" + label);
-            startDto.setDataId(IdWorker.getId());
+            startDto.setDataId(seqIdGenerator.nextId());
             instId = instanceService.start(startDto);
 
             WfInstance inst = instanceMapper.selectById(instId);

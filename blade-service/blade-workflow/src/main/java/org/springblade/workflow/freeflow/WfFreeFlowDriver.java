@@ -47,6 +47,9 @@ public class WfFreeFlowDriver implements IWfFreeFlowDriver {
     private final WfFreeNodeResolver resolver;
     private final WfFreeNodeMapper freeNodeMapper;
     private final WfProcessDefinitionMapper defMapper;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springblade.workflow.service.helper.WfSeqIdGenerator seqIdGenerator;
+
     private final IProcessService processService;
     private final IWfInstanceService instanceService;
     private final WfTaskMapper taskMapper;
@@ -201,7 +204,7 @@ public class WfFreeFlowDriver implements IWfFreeFlowDriver {
             t.setReceiveTime(new Date());
             t.setIsTest(inst.getIsTest());
             // 批次 1：不再 insert wf_task；预生成 id 并直写 ACT 业务列
-            t.setId(com.baomidou.mybatisplus.core.toolkit.IdWorker.getId());
+            t.setId(seqIdGenerator.nextId());
             taskActWriter.sync(t);
         }
     }

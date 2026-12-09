@@ -145,10 +145,17 @@ public class WorkflowBillController extends BladeController {
      */
     @PostMapping
     @Operation(summary = "创建表单", description = "创建新的表单定义")
-    public R<WorkflowBill> create(@RequestBody WorkflowBill workflowBill) {
-        workflowBillService.save(workflowBill);
-        formStructureVersionService.capture(workflowBill.getId(), "CREATE", "创建表单：" + workflowBill.getFormName());
-        return R.data(workflowBill);
+    public R<WorkflowBill> create(
+            @RequestBody WorkflowBill workflowBill,
+            @RequestParam(required = false, defaultValue = "false") boolean skipVersion) {
+        org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.setSkipCapture(skipVersion);
+        try {
+            workflowBillService.save(workflowBill);
+            formStructureVersionService.capture(workflowBill.getId(), "CREATE", "创建表单：" + workflowBill.getFormName());
+            return R.data(workflowBill);
+        } finally {
+            org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.clearSkipCapture();
+        }
     }
 
     /**
@@ -158,11 +165,17 @@ public class WorkflowBillController extends BladeController {
     @Operation(summary = "更新表单", description = "更新表单定义")
     public R<WorkflowBill> update(
             @Parameter(description = "表单ID") @PathVariable String id,
-            @RequestBody WorkflowBill workflowBill) {
-        workflowBill.setId(Long.parseLong(id));
-        workflowBillService.updateById(workflowBill);
-        formStructureVersionService.capture(workflowBill.getId(), "UPDATE", "更新表单定义：" + workflowBill.getFormName());
-        return R.data(workflowBill);
+            @RequestBody WorkflowBill workflowBill,
+            @RequestParam(required = false, defaultValue = "false") boolean skipVersion) {
+        org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.setSkipCapture(skipVersion);
+        try {
+            workflowBill.setId(Long.parseLong(id));
+            workflowBillService.updateById(workflowBill);
+            formStructureVersionService.capture(workflowBill.getId(), "UPDATE", "更新表单定义：" + workflowBill.getFormName());
+            return R.data(workflowBill);
+        } finally {
+            org.springblade.formmode.service.impl.FormStructureVersionServiceImpl.clearSkipCapture();
+        }
     }
 
     /**

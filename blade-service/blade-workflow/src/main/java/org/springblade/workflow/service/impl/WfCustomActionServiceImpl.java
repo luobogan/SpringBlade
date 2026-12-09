@@ -1,6 +1,5 @@
 package org.springblade.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -443,7 +442,6 @@ public class WfCustomActionServiceImpl implements IWfCustomActionService {
     private void recordAudit(WfCustomAction action, String changeType, String sourceHash, String detail) {
         try {
             WfCustomActionAudit row = new WfCustomActionAudit();
-            row.setId(IdWorker.getId());
             row.setActionId(action.getId());
             row.setActionKey(action.getActionKey());
             row.setActionName(action.getActionName());

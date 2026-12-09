@@ -137,12 +137,21 @@ public class WfMatrixServiceImpl implements IWfMatrixService {
 		if (m == null) {
 			throw new ServiceException("矩阵不存在: " + matrixId);
 		}
-		// 强校验：BPMN 中仍引用则拒绝删除
-		// ⚠️ 采用「matrixId 出现在 bpmn_xml 中即视为引用」的宽松匹配：雪花ID全局唯一，
-		//    宁可误报（拦住删除）也不漏报（留下悬空引用导致运行时静默无操作者）。
-		Long refs = definitionMapper.selectCount(Wrappers.<WfProcessDefinition>lambdaQuery()
-			.like(WfProcessDefinition::getBpmnXml, String.valueOf(matrixId)));
-		if (refs != null && refs > 0) {
+		// 强校验：BPMN 中仍以 objId 引用该矩阵则拒绝删除。
+		// 矩阵ID改为自增小整数后，不能用 LIKE '%id%'（会误命中其它数字），必须精确匹配属性值。
+		Pattern matrixRef = Pattern.compile(
+			"(?:objId|obj_id|objid)\\s*=\\s*[\"']" + Pattern.quote(String.valueOf(matrixId)) + "[\"']");
+		int refs = 0;
+		List<WfProcessDefinition> definitions = definitionMapper.selectList(null);
+		if (definitions != null) {
+			for (WfProcessDefinition definition : definitions) {
+				String bpmnXml = definition.getBpmnXml();
+				if (bpmnXml != null && matrixRef.matcher(bpmnXml).find()) {
+					refs++;
+				}
+			}
+		}
+		if (refs > 0) {
 			throw new ServiceException("矩阵「" + m.getMatrixName() + "」已被 " + refs
 				+ " 个流程定义引用，请先在流程设计器中移除矩阵操作者配置后再删除");
 		}

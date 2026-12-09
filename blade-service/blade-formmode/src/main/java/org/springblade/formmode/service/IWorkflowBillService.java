@@ -11,6 +11,11 @@ import java.util.Map;
 public interface IWorkflowBillService extends IService<WorkflowBill> {
 
     /**
+     * 分配下一个新建表单ID（bigint 自增序列表）。
+     */
+    Long nextBillId();
+
+    /**
      * 表单删除前检查：流程绑定情况 + 关联数据统计。
      *
      * <p>返回结构：</p>

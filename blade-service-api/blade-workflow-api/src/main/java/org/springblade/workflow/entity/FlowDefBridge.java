@@ -1,4 +1,6 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -20,6 +22,9 @@ import org.springblade.core.mp.base.TenantEntity;
 public class FlowDefBridge extends TenantEntity {
 
 	private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
 	@Schema(description = "业务定义 key（DEF_KEY_，D6 桥接键；默认取引擎 process key）")
 	private String defKey;

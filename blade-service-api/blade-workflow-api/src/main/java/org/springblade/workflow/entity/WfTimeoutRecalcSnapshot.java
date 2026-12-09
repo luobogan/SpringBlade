@@ -1,4 +1,6 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,6 +20,9 @@ import java.util.Date;
 public class WfTimeoutRecalcSnapshot extends TenantEntity {
 
     private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
     @Schema(description = "重算批次ID")
     private String batchId;

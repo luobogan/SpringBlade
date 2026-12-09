@@ -1,4 +1,6 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,6 +26,9 @@ import org.springblade.core.mp.base.TenantEntity;
 public class WfFreeNode extends TenantEntity {
 
     private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
     /** 非会签 */
     public static final int SIGN_NONE = 0;

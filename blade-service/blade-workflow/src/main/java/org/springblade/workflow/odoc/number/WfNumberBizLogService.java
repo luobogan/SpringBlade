@@ -1,7 +1,7 @@
 package org.springblade.workflow.odoc.number;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import lombok.RequiredArgsConstructor;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.utils.AuthUtil;
@@ -28,12 +28,13 @@ public class WfNumberBizLogService {
     public static final String BIZ_RESERVED = "NUMBER_RESERVED";
     public static final String BIZ_FORM = "NUMBER_FORM";
 
+    private final WfSeqIdGenerator seqIdGenerator;
     private final WfNumberBizLogMapper logMapper;
 
     public void log(String opType, String bizType, String bizId, String detail) {
         try {
             WfNumberBizLog row = new WfNumberBizLog();
-            row.setId(IdWorker.getId());
+            row.setId(seqIdGenerator.nextId());
             row.setOpType(opType);
             row.setBizType(bizType);
             row.setBizId(bizId == null ? null : bizId.length() > 64 ? bizId.substring(0, 64) : bizId);

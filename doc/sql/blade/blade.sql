@@ -5948,6 +5948,7 @@ CREATE TABLE `form_structure_version` (
   `version_label` varchar(64) DEFAULT NULL COMMENT '版本标签',
   `change_type` varchar(32) NOT NULL COMMENT '变更类型：CREATE/UPDATE/ROLLBACK/MANUAL',
   `change_summary` varchar(500) DEFAULT NULL COMMENT '变更内容摘要',
+  `changed_fields_json` text COMMENT '本次变化字段列表JSON（仅含变化字段）',
   `structure_json` longtext NOT NULL COMMENT '完整结构快照JSON',
   `operator_id` bigint DEFAULT NULL COMMENT '操作人ID',
   `operator_name` varchar(64) DEFAULT NULL COMMENT '操作人账号',
@@ -5987,6 +5988,20 @@ CREATE TABLE `form_structure_version_log` (
   KEY `idx_form_action` (`form_id`,`action`),
   KEY `idx_version` (`version_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='表单结构版本变更日志';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `workflow_bill_seq`
+--
+
+DROP TABLE IF EXISTS `workflow_bill_seq`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `workflow_bill_seq` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '下一个表单ID序号',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='表单ID自增序列表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

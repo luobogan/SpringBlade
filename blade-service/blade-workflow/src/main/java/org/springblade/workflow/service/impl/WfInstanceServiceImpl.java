@@ -13,7 +13,7 @@ import java.util.Date;
 import java.util.Set;
 import java.util.HashSet;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -249,6 +249,10 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     @Autowired
     private IUserClient userClient;
 
+    /** 统一自增ID生成器 */
+    @Autowired
+    private WfSeqIdGenerator seqIdGenerator;
+
     /** 监控委托范围：把「运维级全租户可见」按部门/分部/人员委托给指定用户（设计文档 §1.3） */
     @Autowired
     private IWfMonitorScopeService monitorScopeService;
@@ -457,7 +461,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                     dataId = created;
                     ownBusinessRow = true;
                 } else {
-                    dataId = IdWorker.getId();
+                    dataId = seqIdGenerator.nextId();
                 }
             }
             bizKey = draft.getBizKey();
@@ -475,7 +479,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 // 还会把「表单引用计数」等统计口径带偏。直接用唯一占位 dataId 即可满足
                 // data_id NOT NULL 与 uk_biz_key 唯一。
                 if (Boolean.TRUE.equals(dto.getTestFlag())) {
-                    dataId = IdWorker.getId();
+                    dataId = seqIdGenerator.nextId();
                 } else {
                     Long created = createBusinessData(def, dto);
                     if (created != null) {
@@ -483,7 +487,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                         ownBusinessRow = true;
                     } else {
                         // 兜底唯一占位（业务行创建失败时仍要满足 data_id NOT NULL 与 uk_biz_key 唯一）
-                        dataId = IdWorker.getId();
+                        dataId = seqIdGenerator.nextId();
                     }
                 }
             }
@@ -745,7 +749,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         Long dataId;
         if (test) {
             dataId = dto.getDataId() != null ? dto.getDataId()
-                : (inst != null && inst.getDataId() != null ? inst.getDataId() : IdWorker.getId());
+                : (inst != null && inst.getDataId() != null ? inst.getDataId() : seqIdGenerator.nextId());
         } else {
             FormDataSaveDTO saveDto = new FormDataSaveDTO();
             saveDto.setFormId(formId);
@@ -3892,7 +3896,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * 生成一条待办：顺带按节点「超时设置」写入 dueTime（供超时任务扫描）。
      *
      * <p>【去 wf_ 表 · 批次 1 / 2026-11-10】方法名沿用（6 个调用点零改动），但实现已改为
-     * <b>不再向 {@code wf_task} 插入行</b>：用 {@code IdWorker.getId()} 预生成业务任务 id，
+     * <b>不再向 {@code wf_task} 插入行</b>：用 {@code seqIdGenerator.nextId()} 预生成业务任务 id，
      * 经 {@link org.springblade.workflow.service.helper.WfTaskActDirectWriter} 直写
      * {@code ACT_HI_TASKINST}/{@code ACT_RU_TASK} 的 10 个业务列。
      * 列表 VO 的 {@code BIZ_TASK_ID_} 契约与操作链 id 语义保持不变。</p>
@@ -3920,7 +3924,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
         org.springblade.workflow.service.helper.TaskBizRecord rec =
             new org.springblade.workflow.service.helper.TaskBizRecord();
-        rec.setBizTaskId(IdWorker.getId());
+        rec.setBizTaskId(seqIdGenerator.nextId());
         rec.setEngineTaskId(t.getTaskId());
         rec.setInstId(inst.getId());
         rec.setNodeKey(nodeKey);

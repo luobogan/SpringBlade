@@ -40,38 +40,36 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FormModeVO createFormMode(FormModeDTO formModeDTO) {
-        // 1. 生成表单ID（负数）
-        Integer billId = generateBillId();
-
-        // 2. 创建表单定义（workflow_bill）
-        String mainTableName = "formtable_main_" + billId;
+        // 1. 创建表单定义（workflow_bill），ID 由数据库 bigint AUTO_INCREMENT 生成
         WorkflowBill bill = new WorkflowBill();
-        // WorkflowBill.id 与 DDL（bigint AUTO_INCREMENT）按：自建为负数、迁移表单为雪花ID
-        bill.setId(billId.longValue());
         bill.setFormName(formModeDTO.getBillname());
-        bill.setTableName(mainTableName);
+        // table_name 非空，先用占位值插入，拿到自增ID后再回填真实表名
+        bill.setTableName("pending");
         bill.setStatus(0);
         bill.setDetailTableCount(0);
         workflowBillMapper.insert(bill);
 
-        // 3. 创建表单字段定义（workflow_billfield）
+        Long billId = bill.getId();
+        String mainTableName = "formtable_main_" + billId;
+        bill.setTableName(mainTableName);
+        workflowBillMapper.updateById(bill);
+
+        // 2. 创建表单字段定义（workflow_billfield）
         List<WorkflowBillField> fieldEntities = new ArrayList<>();
         if (formModeDTO.getFields() != null) {
             int order = 0;
             for (FieldDefinitionDTO fieldDTO : formModeDTO.getFields()) {
-                WorkflowBillField field = toFieldEntity(fieldDTO, billId.longValue(), ++order);
+                WorkflowBillField field = toFieldEntity(fieldDTO, billId, ++order);
                 fieldEntities.add(field);
                 workflowBillFieldMapper.insert(field);
             }
         }
 
-        // 4. 创建模块信息（modeinfo）
+        // 3. 创建模块信息（modeinfo）
         ModeInfo modeInfo = new ModeInfo();
         modeInfo.setModename(formModeDTO.getModename());
         modeInfo.setModedescription(formModeDTO.getModedescription());
-        // billId 由 generateBillId() 产生（负数 int，自建表单机制）；
-        // modeinfo.billid 已按 bigint，此处显式拓宽
-        modeInfo.setBillid(billId.longValue());
+        modeInfo.setBillid(billId);
         modeInfo.setModetype(0);
         modeInfo.setStatus(formModeDTO.getStatus() != null ? formModeDTO.getStatus() : 1);
         if (formModeDTO.getModeTreeField() != null) {
@@ -79,11 +77,11 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         }
         save(modeInfo);
 
-        // 5. 动态创建数据表
-        createDynamicTable(billId.longValue(), fieldEntities);
+        // 4. 动态创建数据表
+        createDynamicTable(billId, fieldEntities);
 
-        // 6. 记录初始结构版本
-        formStructureVersionService.capture(billId.longValue(), "CREATE", "创建表单模块：" + formModeDTO.getBillname());
+        // 5. 记录初始结构版本
+        formStructureVersionService.capture(billId, "CREATE", "创建表单模块：" + formModeDTO.getBillname());
 
         // 返回详情
         return getFormModeDetail(modeInfo.getId());

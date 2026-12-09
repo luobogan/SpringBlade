@@ -1,8 +1,8 @@
 package org.springblade.workflow.odoc.number;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.api.R;
@@ -35,6 +35,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class WfNumberFormServiceImpl implements IWfNumberFormService {
 
+    private final WfSeqIdGenerator seqIdGenerator;
     private final WfInstanceMapper instanceMapper;
     private final WfOdocProcessSetMapper processSetMapper;
     private final WfOdocNumberRequestMapper requestMapper;
@@ -157,7 +158,7 @@ public class WfNumberFormServiceImpl implements IWfNumberFormService {
             .last(" limit 1"));
         WfOdocNumberRequest row = exist == null ? new WfOdocNumberRequest() : exist;
         if (row.getId() == null) {
-            row.setId(IdWorker.getId());
+            row.setId(seqIdGenerator.nextId());
         }
         row.setDefId(ctx.instance.getDefId());
         row.setInstanceId(ctx.instance.getId());

@@ -102,7 +102,12 @@ public class WfDefinitionController {
     @PostMapping
     @Operation(summary = "创建流程定义", description = "含节点、出口、操作者")
     public R<String> create(@RequestBody DefinitionSaveDTO dto) {
-        return R.data(String.valueOf(definitionService.save(dto)), "创建成功");
+        Long defId = definitionService.save(dto);
+        // 避免 String.valueOf(null) 产出字符串 "null" 被前端当成有效 defId → 跳到 ?defId=null 后 404
+        if (defId == null) {
+            return R.fail("创建流程定义失败：未取到自增ID");
+        }
+        return R.data(String.valueOf(defId), "创建成功");
     }
 
     @PutMapping("/{id}")
@@ -111,7 +116,11 @@ public class WfDefinitionController {
         if (dto.getDefinition() != null) {
             dto.getDefinition().setId(id);
         }
-        return R.data(String.valueOf(definitionService.save(dto)), "更新成功");
+        Long defId = definitionService.save(dto);
+        if (defId == null) {
+            return R.fail("更新流程定义失败：未取到定义ID");
+        }
+        return R.data(String.valueOf(defId), "更新成功");
     }
 
     @PostMapping("/{id}/deploy")

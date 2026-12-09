@@ -22,9 +22,13 @@ import org.springblade.formmode.service.IWorkflowBillService;
 import org.springblade.workflow.feign.IWorkflowClient;
 import org.springblade.workflow.vo.FormBindingVO;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +65,21 @@ public class WorkflowBillServiceImpl extends ServiceImpl<WorkflowBillMapper, Wor
     private final IDynamicTableService dynamicTableService;
     private final IWorkflowClient workflowClient;
     private final JdbcTemplate jdbcTemplate;
+
+    @Override
+    public Long nextBillId() {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                "INSERT INTO `workflow_bill_seq` () VALUES ()", Statement.RETURN_GENERATED_KEYS);
+            return ps;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new ServiceException("分配表单ID失败");
+        }
+        return key.longValue();
+    }
 
     @Override
     public Map<String, Object> deleteCheck(Long id) {

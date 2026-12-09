@@ -1,7 +1,6 @@
 package org.springblade.formmode.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
@@ -126,7 +125,6 @@ public class FormIndexServiceImpl extends ServiceImpl<FormIndexMapper, FormIndex
                 continue;
             }
             FormIndex item = new FormIndex();
-            item.setId(IdWorker.getId());
             item.setFormId(formId);
             item.setDetailTable(source.getDetailTable() == null || source.getDetailTable() < 0
                     ? 0 : source.getDetailTable());

@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @TableName("form_structure_version_log")
 public class FormStructureVersionLog {
 
-	@TableId(value = "id", type = IdType.ASSIGN_ID)
+	@TableId(value = "id", type = IdType.AUTO)
 	private Long id;
 
 	@TableField("form_id")

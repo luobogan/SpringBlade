@@ -1,7 +1,6 @@
 package org.springblade.formmode.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.formmode.entity.FormForeignKey;
@@ -53,7 +52,6 @@ public class FormForeignKeyServiceImpl extends ServiceImpl<FormForeignKeyMapper,
             if (StringUtil.isBlank(item.getFieldCode()) || StringUtil.isBlank(item.getMainTable())) {
                 continue;
             }
-            item.setId(IdWorker.getId());
             item.setFormId(formIdLong);
             item.setDetailTable(item.getDetailTable() == null ? 0 : item.getDetailTable());
             item.setMainField(StringUtil.isBlank(item.getMainField()) ? "id" : item.getMainField());

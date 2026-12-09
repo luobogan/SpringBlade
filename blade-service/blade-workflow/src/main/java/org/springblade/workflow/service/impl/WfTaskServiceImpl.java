@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.log.exception.ServiceException;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import org.springblade.workflow.executor.NodeActionExecutor;
 import org.springblade.workflow.odoc.action.WfNodeMustDoActionExecutor;
 import org.springblade.workflow.odoc.number.WfOdocNumberAssignListener;
@@ -199,6 +200,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
      * <p>切 true 前须确认设计器保存/回填已把节点配置写入 BPMN（{@code writeNode}），
      * 否则读到的维度为空会被当成「未配置」处理。</p>
      */
+    /** 统一自增ID生成器 */
+    @Autowired
+    private WfSeqIdGenerator seqIdGenerator;
+
     @Value("${blade.workflow.definition-from-bpmn.enabled:false}")
     private boolean definitionFromBpmn;
 
@@ -1025,7 +1030,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         // 直写新任务的业务列（独立 bizTaskId，1:1 契约）
         org.springblade.workflow.service.helper.TaskBizRecord rec =
             new org.springblade.workflow.service.helper.TaskBizRecord();
-        rec.setBizTaskId(com.baomidou.mybatisplus.core.toolkit.IdWorker.getId());
+        rec.setBizTaskId(seqIdGenerator.nextId());
         rec.setEngineTaskId(addedTask.getId());
         rec.setInstId(inst.getId());
         rec.setNodeKey(nodeKey);

@@ -1,6 +1,5 @@
 package org.springblade.formmode.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -36,11 +35,15 @@ import org.springblade.system.datascope.DataScopeValueResolver;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -252,12 +255,8 @@ public class FormDataServiceImpl implements IFormDataService {
         Long dataId = formDataDTO.getDataid();
         boolean isCreate = (dataId == null);
 
-        // 生成新ID（新建时）
-        if (isCreate) {
-            dataId = generateDataId(mainTableName);
-        }
-
-        values.add(dataId);
+        // 新建时写入 NULL，由动态表 bigint AUTO_INCREMENT 生成数据ID
+        values.add(isCreate ? null : dataId);
 
         // 系统字段
         Long userId = currentUserId();
@@ -364,10 +363,19 @@ public class FormDataServiceImpl implements IFormDataService {
         final Long finalDataId = dataId;
         final Map<String, Object> finalFieldValues = fieldValues;
 
+        Long[] generatedId = new Long[1];
         Long savedId = TableNameContextHolder.executeWithTableName(mainTableName, () -> {
             if (isCreate) {
                 String insertSql = "INSERT INTO `" + mainTableName + "` (" + columns + ") VALUES (" + placeholders + ")";
-                jdbcTemplate.update(insertSql, values.toArray());
+                KeyHolder keyHolder = new GeneratedKeyHolder();
+                jdbcTemplate.update(connection -> {
+                    PreparedStatement ps = connection.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS);
+                    for (int i = 0; i < values.size(); i++) {
+                        ps.setObject(i + 1, values.get(i));
+                    }
+                    return ps;
+                }, keyHolder);
+                generatedId[0] = keyHolder.getKey() == null ? null : keyHolder.getKey().longValue();
             } else {
                 // 行级写权限：仅本人创建 / 命中共享规则可编辑
                 assertRowWriteScope(mainTableName, formDataDTO.getModeid(), finalDataId);
@@ -420,7 +428,7 @@ public class FormDataServiceImpl implements IFormDataService {
 
                 jdbcTemplate.update(updateSql.toString(), updateValues.toArray());
             }
-            return finalDataId;
+            return isCreate && generatedId[0] != null ? generatedId[0] : finalDataId;
         });
         // 明细表数据落库：此前 FormDataDTO.detailTables 已接收但从未消费，
         // 导致明细只活在 wf_form_snapshot.dataJson 里（无法查询/统计/关联）；物理明细表已建却无写入。
@@ -942,7 +950,6 @@ public class FormDataServiceImpl implements IFormDataService {
                         continue;
                     }
                     Map<String, Object> row = new LinkedHashMap<>();
-                    row.put("id", IdWorker.getId());
                     row.put(linkCol, mainDataId);
                     src.forEach((k, v) -> {
                         if (StringUtil.isBlank(k)) {
@@ -1931,7 +1938,7 @@ public class FormDataServiceImpl implements IFormDataService {
         String today = LocalDate.now().toString();
         String now = LocalTime.now().toString().substring(0, 8);
         boolean create = (dto.getDataId() == null);
-        Long dataId = create ? IdWorker.getId() : dto.getDataId();
+        Long dataId = dto.getDataId();
 
         // ── 幂等保护：同一流程实例（requestId）重复提交时不产生脏行 ──
         // 场景：workflow 发起/保存重试、前端重复点击、Feign 超时重试、消息重投。
@@ -1963,11 +1970,8 @@ public class FormDataServiceImpl implements IFormDataService {
         checkUniqueFields(loadFieldsForUniqueCheck(dto.getFormId()), tableName, columns,
             dto.getFieldValues(), create ? null : dataId);
 
-        // 待写列（保持插入顺序）：新增含 id；审计列存在才写
+        // 待写列（保持插入顺序）：新增不写 id，由 AUTO_INCREMENT 生成；审计列存在才写
         Map<String, Object> row = new LinkedHashMap<>();
-        if (create) {
-            row.put("id", dataId);
-        }
         Map<String, Object> fieldValues = dto.getFieldValues();
         Set<String> nonEditable = loadNonEditableFields(dto.getFormId());
         if (fieldValues != null) {
@@ -2025,15 +2029,24 @@ public class FormDataServiceImpl implements IFormDataService {
         if (!create) {
             row.remove("id");
         }
-        if (row.isEmpty()) {
+        if (!create && row.isEmpty()) {
             row.put(columns.get("id"), dataId);
         }
 
         String colSql = row.keySet().stream().map(c -> "`" + c + "`").collect(Collectors.joining(","));
         if (create) {
             String markSql = row.keySet().stream().map(c -> "?").collect(Collectors.joining(","));
-            jdbcTemplate.update("INSERT INTO `" + tableName + "` (" + colSql + ") VALUES (" + markSql + ")",
-                row.values().toArray());
+            String insertSql = "INSERT INTO `" + tableName + "` (" + colSql + ") VALUES (" + markSql + ")";
+            KeyHolder keyHolder = new GeneratedKeyHolder();
+            jdbcTemplate.update(connection -> {
+                PreparedStatement ps = connection.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS);
+                List<Object> args = new ArrayList<>(row.values());
+                for (int i = 0; i < args.size(); i++) {
+                    ps.setObject(i + 1, args.get(i));
+                }
+                return ps;
+            }, keyHolder);
+            dataId = keyHolder.getKey() == null ? null : keyHolder.getKey().longValue();
         } else {
             // 行级写权限：仅本人创建 / 命中共享规则可编辑（新建分支无需校验）
             assertRowWriteScope(tableName, dto.getFormId(), dataId);
@@ -2165,25 +2178,6 @@ public class FormDataServiceImpl implements IFormDataService {
             log.warn("[formmode] 加载字段定义失败，跳过唯一性校验. formId={}, err={}", formId, e.getMessage());
             return new ArrayList<>();
         }
-    }
-
-    /**
-     * 生成新的数据ID
-     *
-     * <p>⚠️ <b>并发安全修正</b>：原实现为 {@code SELECT COALESCE(MAX(id),0)+1}，
-     * 并发下两个请求会算出<b>相同 id</b> 并撞主键（后提交者失败或覆盖前者），
-     * 且与「单据主键应全局唯一」的预期不符。</p>
-     *
-     * <p>改为雪花 ID（{@link IdWorker}），与 {@link #saveBusinessData} 的新建分支
-     * （{@code IdWorker.getId()}）保持同一策略。</p>
-     *
-     * @param tableName 业务表名（仅用于合法性校验，ID 生成不再依赖表内数据）
-     */
-    private Long generateDataId(String tableName) {
-        if (tableName == null || !SAFE_IDENT.matcher(tableName).matches()) {
-            throw new RuntimeException("表单表名不合法: " + tableName);
-        }
-        return IdWorker.getId();
     }
 
     /**

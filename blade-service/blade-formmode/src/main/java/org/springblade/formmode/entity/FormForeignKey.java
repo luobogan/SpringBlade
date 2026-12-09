@@ -18,7 +18,7 @@ import lombok.Data;
 @Schema(name = "表单外键配置", description = "表单开发外键配置")
 public class FormForeignKey {
 
-    @TableId(value = "id", type = IdType.INPUT)
+    @TableId(value = "id", type = IdType.AUTO)
     @Schema(name = "主键ID")
     private Long id;
 

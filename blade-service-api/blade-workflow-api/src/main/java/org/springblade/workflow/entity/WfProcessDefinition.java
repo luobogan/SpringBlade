@@ -1,11 +1,16 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AccessLevel;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 import org.springblade.core.mp.base.TenantEntity;
 
 /**
@@ -20,6 +25,15 @@ import org.springblade.core.mp.base.TenantEntity;
 public class WfProcessDefinition extends TenantEntity {
 
     private static final long serialVersionUID = 1L;
+    // ⚠️ 父类 BaseEntity 已声明 private Long id。子类声明同名字段 + Lombok @Data 会生成
+    // 覆盖版 getId()/setId()，导致 MP 把数据库自增ID填进父类字段、而业务/JSON 读到子类 null
+    // （创建流程后 defId=null 的根因）。这里保留 @TableId(AUTO) 走 bigint 自增，但禁止 Lombok
+    // 为子类生成 getter/setter，从而复用父类的 getId()/setId()。
+    @TableId(value = "id", type = IdType.AUTO)
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Long id;
+
 
     @Schema(description = "引擎流程Key（= BPMN process id）")
     private String procKey;

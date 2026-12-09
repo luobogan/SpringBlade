@@ -2,7 +2,6 @@ package org.springblade.workflow.supervise.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -467,7 +466,6 @@ public class WfSuperviseServiceImpl implements IWfSuperviseService {
 			return false;
 		}
 		WfWorkflowAttention row = new WfWorkflowAttention();
-		row.setId(IdWorker.getId());
 		row.setInstId(instId);
 		row.setUserId(me);
 		row.setUserType(0);

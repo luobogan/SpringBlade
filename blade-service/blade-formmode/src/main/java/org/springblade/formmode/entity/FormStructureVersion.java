@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 @TableName("form_structure_version")
 public class FormStructureVersion {
 
-	@TableId(value = "id", type = IdType.ASSIGN_ID)
+	@TableId(value = "id", type = IdType.AUTO)
 	private Long id;
 
 	@TableField("form_id")
@@ -35,6 +35,10 @@ public class FormStructureVersion {
 
 	@TableField("change_summary")
 	private String changeSummary;
+
+	/** 本次相对上一版本发生变化的字段列表JSON（仅含变化字段） */
+	@TableField("changed_fields_json")
+	private String changedFieldsJson;
 
 	@TableField("structure_json")
 	private String structureJson;

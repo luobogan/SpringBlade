@@ -1,8 +1,8 @@
 package org.springblade.workflow.odoc.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import org.springblade.workflow.odoc.entity.WfOdocNumberAbbr;
 import org.springblade.workflow.odoc.mapper.WfOdocNumberAbbrMapper;
 import org.springblade.workflow.odoc.service.IWfOdocNumberAbbrService;
@@ -17,6 +17,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WfOdocNumberAbbrServiceImpl implements IWfOdocNumberAbbrService {
 
+    private final WfSeqIdGenerator seqIdGenerator;
     private final WfOdocNumberAbbrMapper abbrMapper;
 
     @Override
@@ -54,7 +55,7 @@ public class WfOdocNumberAbbrServiceImpl implements IWfOdocNumberAbbrService {
             return;
         }
         if (abbr.getId() == null) {
-            abbr.setId(IdWorker.getId());
+            abbr.setId(seqIdGenerator.nextId());
             if (abbr.getEnabled() == null) {
                 abbr.setEnabled(1);
             }

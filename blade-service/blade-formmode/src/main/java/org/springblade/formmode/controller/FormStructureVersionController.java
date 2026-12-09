@@ -53,6 +53,19 @@ public class FormStructureVersionController extends BladeController {
 		return R.data(versionService.diff(fromId, toId));
 	}
 
+	/**
+	 * 表单设置整体保存完成后统一捕获版本。
+	 * 前端逐字段保存时通过 skipVersion 抑制字段级捕获，最后调用本接口生成一个版本。
+	 */
+	@PostMapping("/capture/{formId}")
+	@PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
+	public R<Boolean> capture(
+		@PathVariable Long formId,
+		@RequestParam(required = false, defaultValue = "保存表单结构") String summary) {
+		versionService.capture(formId, "UPDATE", summary);
+		return R.data(true);
+	}
+
 	@PostMapping("/{versionId}/rollback")
 	@PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
 	public R<Boolean> rollback(@PathVariable Long versionId) {

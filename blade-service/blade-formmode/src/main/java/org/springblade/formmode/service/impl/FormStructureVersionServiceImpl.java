@@ -19,6 +19,8 @@ import org.springblade.formmode.mapper.FormStructureVersionLogMapper;
 import org.springblade.formmode.mapper.FormStructureVersionMapper;
 import org.springblade.formmode.service.IDynamicTableService;
 import org.springblade.formmode.service.IFormStructureVersionService;
+import org.springblade.formmode.vo.FormFieldChangeVO;
+import org.springblade.formmode.vo.FormFieldPropertyChangeVO;
 import org.springblade.formmode.vo.FormStructureDiffEntryVO;
 import org.springblade.formmode.vo.FormStructureDiffVO;
 import org.springblade.formmode.vo.FormStructureLogVO;
@@ -69,6 +71,30 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		"detail_table_count", "detailtablecount", "module_id"
 	);
 
+	/** 字段属性中文名（输出形式的一部分；未列出的属性原样输出数据库列名）。 */
+	private static final Map<String, String> FIELD_PROPERTY_LABELS = new HashMap<>();
+	static {
+		FIELD_PROPERTY_LABELS.put("fieldname", "字段编码");
+		FIELD_PROPERTY_LABELS.put("fieldlabel", "字段名称");
+		FIELD_PROPERTY_LABELS.put("fielddbname", "数据库列名");
+		FIELD_PROPERTY_LABELS.put("fieldhtmltype", "字段类型");
+		FIELD_PROPERTY_LABELS.put("fieldtype", "字段细类");
+		FIELD_PROPERTY_LABELS.put("fielddbtype", "数据库类型");
+		FIELD_PROPERTY_LABELS.put("fieldlen", "字段长度");
+		FIELD_PROPERTY_LABELS.put("decimaldigit", "小数位");
+		FIELD_PROPERTY_LABELS.put("defaultvalue", "默认值");
+		FIELD_PROPERTY_LABELS.put("browtype", "浏览按钮类型");
+		FIELD_PROPERTY_LABELS.put("selectitem", "选项");
+		FIELD_PROPERTY_LABELS.put("detailtable", "明细表序号");
+		FIELD_PROPERTY_LABELS.put("ismain", "主表标记");
+		FIELD_PROPERTY_LABELS.put("isnull", "允许为空");
+		FIELD_PROPERTY_LABELS.put("uniquevalue", "唯一值");
+		FIELD_PROPERTY_LABELS.put("isreadonly", "只读");
+		FIELD_PROPERTY_LABELS.put("ismand", "必填");
+		FIELD_PROPERTY_LABELS.put("dsorder", "显示顺序");
+		FIELD_PROPERTY_LABELS.put("status", "状态");
+	}
+
 	private final FormStructureVersionMapper versionMapper;
 	private final FormStructureVersionLogMapper logMapper;
 	private final JdbcTemplate jdbcTemplate;
@@ -79,6 +105,24 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
 	private final Map<String, Set<String>> columnCache = new ConcurrentHashMap<>();
+
+	/**
+	 * 一次「保存表单设置」会由前端逐字段调用多个接口；此时抑制字段级捕获，
+	 * 全部保存完成后由前端统一调用 capture 接口生成单个版本。
+	 */
+	private static final ThreadLocal<Boolean> SKIP_CAPTURE = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+	public static void setSkipCapture(boolean skip) {
+		SKIP_CAPTURE.set(skip);
+	}
+
+	public static void clearSkipCapture() {
+		SKIP_CAPTURE.remove();
+	}
+
+	private boolean skipCapture() {
+		return Boolean.TRUE.equals(SKIP_CAPTURE.get());
+	}
 
 	// ------------------------------------------------------------------
 	// 版本捕获
@@ -95,15 +139,29 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 	}
 
 	private void captureInternal(Long formId, String changeType, String summary, boolean forced) {
-		if (formId == null) {
+		if (formId == null || skipCapture()) {
 			return;
 		}
 		try {
 			Map<String, Object> snapshot = buildSnapshot(formId);
 			String json = objectMapper.writeValueAsString(snapshot);
 			FormStructureVersion latest = latestVersion(formId);
-			if (!forced && latest != null && fingerprint(json).equals(fingerprint(latest.getStructureJson()))) {
+			String currentFingerprint = fingerprint(json);
+			if (!forced && latest != null && currentFingerprint.equals(fingerprint(latest.getStructureJson()))) {
 				return;
+			}
+
+			// 根据与上一版本的快照差异生成字段级摘要，让版本列表/日志直接显示改了哪些字段
+			String finalSummary = summary;
+			List<FormFieldChangeVO> fieldChanges;
+			if (latest != null) {
+				List<FormStructureDiffEntryVO> entries = computeDiffEntries(latest.getStructureJson(), json);
+				fieldChanges = computeFieldChanges(entries, latest.getStructureJson(), json);
+				finalSummary = buildChangeSummary(summary, entries);
+			} else {
+				// 首个版本没有可对比的上一版：全部字段都算新增
+				fieldChanges = computeInitialFieldChanges(snapshot);
+				finalSummary = buildInitialSummary(summary, snapshot.get("fields"));
 			}
 
 			int nextNo = latest == null ? 1 : latest.getVersionNo() + 1;
@@ -112,7 +170,8 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			version.setVersionNo(nextNo);
 			version.setVersionLabel("v" + nextNo);
 			version.setChangeType(changeType == null ? "UPDATE" : changeType);
-			version.setChangeSummary(summary);
+			version.setChangeSummary(finalSummary);
+			version.setChangedFieldsJson(toJson(fieldChanges));
 			version.setStructureJson(json);
 			version.setTenantId(currentTenant());
 			version.setOperatorId(currentUserId());
@@ -121,7 +180,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			version.setIsDeleted(0);
 			versionMapper.insert(version);
 
-			addLog(formId, version.getId(), nextNo, "VERSION_CREATE", summary, null);
+			addLog(formId, version.getId(), nextNo, "VERSION_CREATE", finalSummary, null);
 		} catch (Exception e) {
 			// 版本记录失败不能阻断业务保存
 			log.error("[formmode][VERSION] 捕获表单结构版本失败 formId={}, type={}", formId, changeType, e);
@@ -162,11 +221,48 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 
 	private List<Map<String, Object>> querySafely(String sql, Object... args) {
 		try {
-			return jdbcTemplate.queryForList(sql, args);
+			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, args);
+			List<Map<String, Object>> normalized = new ArrayList<>();
+			for (Map<String, Object> row : rows) {
+				normalized.add(normalizeRow(row));
+			}
+			return normalized;
 		} catch (Exception e) {
 			log.warn("[formmode][VERSION] 快照查询失败（表可能尚未创建）: {}", e.getMessage());
 			return new ArrayList<>();
 		}
+	}
+
+	/**
+	 * 把 JDBC 返回的时间类型统一转成字符串，避免快照 JSON 序列化时
+	 * LocalDateTime 缺少 JSR-310 模块导致整个版本捕获失败。
+	 */
+	private Map<String, Object> normalizeRow(Map<String, Object> row) {
+		Map<String, Object> out = new LinkedHashMap<>();
+		if (row == null) {
+			return out;
+		}
+		for (Map.Entry<String, Object> entry : row.entrySet()) {
+			out.put(entry.getKey(), normalizeValue(entry.getValue()));
+		}
+		return out;
+	}
+
+	private Object normalizeValue(Object value) {
+		if (value instanceof Map) {
+			return normalizeRow((Map<String, Object>) value);
+		}
+		if (value instanceof List) {
+			List<Object> list = new ArrayList<>();
+			for (Object item : (List<?>) value) {
+				list.add(normalizeValue(item));
+			}
+			return list;
+		}
+		if (value instanceof LocalDateTime || value instanceof java.sql.Timestamp || value instanceof java.util.Date) {
+			return String.valueOf(value);
+		}
+		return value;
 	}
 
 	private Map<String, Object> firstOrEmpty(List<Map<String, Object>> rows) {
@@ -189,6 +285,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		for (FormStructureVersion item : raw.getRecords()) {
 			FormStructureVersionVO vo = new FormStructureVersionVO();
 			BeanUtils.copyProperties(item, vo);
+			vo.setChangedFields(parseChangedFields(item.getChangedFieldsJson()));
 			records.add(vo);
 		}
 		result.setRecords(records);
@@ -205,6 +302,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			"查看版本 v" + entity.getVersionNo(), null);
 		FormStructureVersionVO vo = new FormStructureVersionVO();
 		BeanUtils.copyProperties(entity, vo);
+		vo.setChangedFields(parseChangedFields(entity.getChangedFieldsJson()));
 		return vo;
 	}
 
@@ -216,43 +314,14 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			throw new IllegalArgumentException("版本不存在");
 		}
 
-		Map<String, String> fromFlat = flatten(canonical(parse(from.getStructureJson())));
-		Map<String, String> toFlat = flatten(canonical(parse(to.getStructureJson())));
-		TreeSet<String> keys = new TreeSet<>(fromFlat.keySet());
-		keys.addAll(toFlat.keySet());
-
-		List<FormStructureDiffEntryVO> entries = new ArrayList<>();
+		List<FormStructureDiffEntryVO> entries = computeDiffEntries(from.getStructureJson(), to.getStructureJson());
 		int added = 0;
 		int removed = 0;
 		int changed = 0;
-		for (String key : keys) {
-			String[] parts = key.split("\\|", 3);
-			if (parts.length < 3) {
-				continue;
-			}
-			String oldValue = fromFlat.get(key);
-			String newValue = toFlat.get(key);
-			FormStructureDiffEntryVO entry = new FormStructureDiffEntryVO();
-			entry.setSection(parts[0]);
-			entry.setKey(parts[1]);
-			entry.setField(parts[2]);
-			if (oldValue == null) {
-				entry.setChangeType("added");
-				entry.setNewValue(displayValue(parts[2], newValue));
-				added++;
-			} else if (newValue == null) {
-				entry.setChangeType("removed");
-				entry.setOldValue(displayValue(parts[2], oldValue));
-				removed++;
-			} else if (!Objects.equals(oldValue, newValue)) {
-				entry.setChangeType("changed");
-				entry.setOldValue(displayValue(parts[2], oldValue));
-				entry.setNewValue(displayValue(parts[2], newValue));
-				changed++;
-			} else {
-				continue;
-			}
-			entries.add(entry);
+		for (FormStructureDiffEntryVO entry : entries) {
+			if ("added".equals(entry.getChangeType())) added++;
+			else if ("removed".equals(entry.getChangeType())) removed++;
+			else changed++;
 		}
 
 		FormStructureDiffVO vo = new FormStructureDiffVO();
@@ -272,6 +341,212 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			"对比 v" + from.getVersionNo() + " 与 v" + to.getVersionNo(),
 			toJson(detail));
 		return vo;
+	}
+
+	/** 计算两份快照的差异明细（不写日志，供 diff 与版本摘要复用）。 */
+	private List<FormStructureDiffEntryVO> computeDiffEntries(String fromJson, String toJson) {
+		Map<String, String> fromFlat = flatten(canonical(parse(fromJson)));
+		Map<String, String> toFlat = flatten(canonical(parse(toJson)));
+		TreeSet<String> keys = new TreeSet<>(fromFlat.keySet());
+		keys.addAll(toFlat.keySet());
+
+		List<FormStructureDiffEntryVO> entries = new ArrayList<>();
+		for (String key : keys) {
+			String[] parts = key.split("\\|", 3);
+			if (parts.length < 3) {
+				continue;
+			}
+			String oldValue = fromFlat.get(key);
+			String newValue = toFlat.get(key);
+			FormStructureDiffEntryVO entry = new FormStructureDiffEntryVO();
+			entry.setSection(parts[0]);
+			entry.setKey(parts[1]);
+			entry.setField(parts[2]);
+			if (oldValue == null) {
+				entry.setChangeType("added");
+				entry.setNewValue(displayValue(parts[2], newValue));
+			} else if (newValue == null) {
+				entry.setChangeType("removed");
+				entry.setOldValue(displayValue(parts[2], oldValue));
+			} else if (!Objects.equals(oldValue, newValue)) {
+				entry.setChangeType("changed");
+				entry.setOldValue(displayValue(parts[2], oldValue));
+				entry.setNewValue(displayValue(parts[2], newValue));
+			} else {
+				continue;
+			}
+			entries.add(entry);
+		}
+		return entries;
+	}
+
+	/** 把字段级差异拼成人类可读摘要，如「保存表单结构：新增字段 f1、修改字段 f2.fieldLabel」。 */
+	private String buildChangeSummary(String baseSummary, List<FormStructureDiffEntryVO> entries) {
+		if (entries == null || entries.isEmpty()) {
+			return baseSummary;
+		}
+		Map<String, String> actions = new LinkedHashMap<>();
+		for (FormStructureDiffEntryVO entry : entries) {
+			if (!"FIELD".equals(entry.getSection())) {
+				continue;
+			}
+			String fieldName = entry.getKey().split("@", 2)[0];
+			String label = "added".equals(entry.getChangeType()) ? "新增"
+				: "removed".equals(entry.getChangeType()) ? "删除" : "修改";
+			actions.putIfAbsent(fieldName, label);
+		}
+		if (actions.isEmpty()) {
+			return baseSummary;
+		}
+		StringBuilder sb = new StringBuilder(baseSummary == null || baseSummary.isBlank() ? "保存表单结构" : baseSummary);
+		sb.append("：");
+		int i = 0;
+		for (Map.Entry<String, String> action : actions.entrySet()) {
+			if (i >= 10) {
+				sb.append("等").append(actions.size()).append("个字段");
+				break;
+			}
+			if (i > 0) {
+				sb.append("、");
+			}
+			sb.append(action.getValue()).append("字段 ").append(action.getKey());
+			i++;
+		}
+		return sb.toString();
+	}
+
+	/** 首个版本：按当前字段列表生成「新增字段 xxx」摘要。 */
+	private String buildInitialSummary(String baseSummary, Object fieldsObj) {
+		if (!(fieldsObj instanceof List)) {
+			return baseSummary;
+		}
+		List<String> names = new ArrayList<>();
+		for (Object item : (List<?>) fieldsObj) {
+			if (item instanceof Map) {
+				Object fieldName = ((Map<String, Object>) item).get("fieldname");
+				if (fieldName != null) {
+					names.add(String.valueOf(fieldName));
+				}
+			}
+		}
+		if (names.isEmpty()) {
+			return baseSummary;
+		}
+		StringBuilder sb = new StringBuilder(baseSummary == null || baseSummary.isBlank() ? "保存表单结构" : baseSummary);
+		sb.append("：新增字段 ").append(String.join("、", names.subList(0, Math.min(10, names.size()))));
+		if (names.size() > 10) {
+			sb.append(" 等").append(names.size()).append("个字段");
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * 把字段差异明细按字段分组，生成「本次变化字段」列表。
+	 * 未出现在 entries 中的字段（即值未变化）不会进入结果。
+	 */
+	private List<FormFieldChangeVO> computeFieldChanges(List<FormStructureDiffEntryVO> entries,
+		String fromJson, String toJson) {
+		Map<String, String> labels = buildFieldLabelMap(fromJson, toJson);
+		Map<String, FormFieldChangeVO> grouped = new LinkedHashMap<>();
+		for (FormStructureDiffEntryVO entry : entries) {
+			if (!"FIELD".equals(entry.getSection())) {
+				continue;
+			}
+			String key = entry.getKey();
+			FormFieldChangeVO change = grouped.get(key);
+			if (change == null) {
+				change = new FormFieldChangeVO();
+				String[] parts = key.split("@", 2);
+				change.setFieldName(parts[0]);
+				try {
+					change.setDetailTable(parts.length > 1 ? Integer.valueOf(parts[1]) : 0);
+				} catch (Exception e) {
+					change.setDetailTable(0);
+				}
+				change.setFieldLabel(labels.get(key));
+				change.setChangeType(entry.getChangeType());
+				change.setChanges(new ArrayList<>());
+				grouped.put(key, change);
+			}
+			FormFieldPropertyChangeVO property = new FormFieldPropertyChangeVO();
+			property.setProperty(entry.getField());
+			property.setPropertyLabel(FIELD_PROPERTY_LABELS.getOrDefault(entry.getField(), entry.getField()));
+			property.setOldValue(entry.getOldValue());
+			property.setNewValue(entry.getNewValue());
+			change.getChanges().add(property);
+		}
+		return new ArrayList<>(grouped.values());
+	}
+
+	private Map<String, String> buildFieldLabelMap(String... jsons) {
+		Map<String, String> labels = new HashMap<>();
+		for (String json : jsons) {
+			Map<String, Object> snapshot = parse(json);
+			if (!(snapshot.get("fields") instanceof List)) {
+				continue;
+			}
+			for (Object item : (List<?>) snapshot.get("fields")) {
+				if (!(item instanceof Map)) {
+					continue;
+				}
+				Map<String, Object> row = (Map<String, Object>) item;
+				String key = String.valueOf(row.get("fieldname")) + "@" + row.get("detailtable");
+				Object label = row.get("fieldlabel") == null ? row.get("fieldname") : row.get("fieldlabel");
+				labels.putIfAbsent(key, String.valueOf(label));
+			}
+		}
+		return labels;
+	}
+
+	/** 首版：当前所有字段均为新增，属性旧值为空。 */
+	private List<FormFieldChangeVO> computeInitialFieldChanges(Map<String, Object> snapshot) {
+		List<FormFieldChangeVO> result = new ArrayList<>();
+		if (!(snapshot.get("fields") instanceof List)) {
+			return result;
+		}
+		for (Object item : (List<?>) snapshot.get("fields")) {
+			if (!(item instanceof Map)) {
+				continue;
+			}
+			Map<String, Object> row = (Map<String, Object>) item;
+			FormFieldChangeVO change = new FormFieldChangeVO();
+			change.setFieldName(String.valueOf(row.get("fieldname")));
+			Object label = row.get("fieldlabel") == null ? row.get("fieldname") : row.get("fieldlabel");
+			change.setFieldLabel(String.valueOf(label));
+			change.setChangeType("added");
+			try {
+				change.setDetailTable(row.get("detailtable") == null ? 0 : Integer.valueOf(String.valueOf(row.get("detailtable"))));
+			} catch (Exception e) {
+				change.setDetailTable(0);
+			}
+			List<FormFieldPropertyChangeVO> props = new ArrayList<>();
+			for (Map.Entry<String, Object> entry : row.entrySet()) {
+				if (VOLATILE_KEYS.contains(entry.getKey())) {
+					continue;
+				}
+				FormFieldPropertyChangeVO property = new FormFieldPropertyChangeVO();
+				property.setProperty(entry.getKey());
+				property.setPropertyLabel(FIELD_PROPERTY_LABELS.getOrDefault(entry.getKey(), entry.getKey()));
+				property.setOldValue(null);
+				property.setNewValue(String.valueOf(entry.getValue()));
+				props.add(property);
+			}
+			change.setChanges(props);
+			result.add(change);
+		}
+		return result;
+	}
+
+	private List<FormFieldChangeVO> parseChangedFields(String json) {
+		if (json == null || json.isBlank()) {
+			return new ArrayList<>();
+		}
+		try {
+			return objectMapper.readValue(json, new TypeReference<List<FormFieldChangeVO>>() { });
+		} catch (Exception e) {
+			log.warn("[formmode][VERSION] 解析变化字段列表失败: {}", e.getMessage());
+			return new ArrayList<>();
+		}
 	}
 
 	@Override

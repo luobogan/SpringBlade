@@ -1,4 +1,6 @@
 package org.springblade.workflow.entity;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -19,6 +21,9 @@ import org.springblade.core.mp.base.TenantEntity;
 public class WfFreeLink extends TenantEntity {
 
     private static final long serialVersionUID = 1L;
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
+
 
     /** 合并策略：按比例通过 */
     public static final int MERGE_BY_RATIO = 1;

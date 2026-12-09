@@ -2,11 +2,11 @@ package org.springblade.workflow.odoc.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springblade.workflow.service.helper.WfSeqIdGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.workflow.odoc.entity.WfOdocNumber;
 import org.springblade.workflow.odoc.entity.WfOdocNumberSeq;
@@ -30,6 +30,7 @@ public class WfOdocNumberSeqServiceImpl implements IWfOdocNumberSeqService {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    private final WfSeqIdGenerator seqIdGenerator;
     private final WfOdocNumberSeqMapper seqMapper;
     private final WfNumberBizLogService bizLogService;
 
@@ -118,7 +119,7 @@ public class WfOdocNumberSeqServiceImpl implements IWfOdocNumberSeqService {
             seq.setId(exists.getId());
             seqMapper.updateById(seq);
         } else {
-            seq.setId(IdWorker.getId());
+            seq.setId(seqIdGenerator.nextId());
             seqMapper.insert(seq);
         }
     }
@@ -143,7 +144,7 @@ public class WfOdocNumberSeqServiceImpl implements IWfOdocNumberSeqService {
 
     private void insert(WfOdocNumber rule, NumberDimension dim, int serial) {
         WfOdocNumberSeq row = new WfOdocNumberSeq();
-        row.setId(IdWorker.getId());
+        row.setId(seqIdGenerator.nextId());
         row.setNumberId(rule.getId());
         row.setDefId(dim.getDefId());
         row.setFormId(dim.getFormId());
