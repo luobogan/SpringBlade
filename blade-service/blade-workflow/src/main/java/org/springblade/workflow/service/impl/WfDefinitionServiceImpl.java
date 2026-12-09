@@ -71,7 +71,6 @@ import org.springblade.workflow.vo.InstanceVO;
 import org.springblade.workflow.vo.SimulateResultVO;
 import org.springblade.workflow.utils.WfConditionUtil;
 import org.springblade.workflow.vo.VersionDiffVO;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springblade.workflow.config.WfRetirementProperties;
@@ -145,7 +144,6 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     }
 
     private final WfProcessDefinitionMapper defMapper;
-    private final JdbcTemplate jdbcTemplate;
     private final WfProcessNodeMapper nodeMapper;
     private final WfNodeLinkMapper linkMapper;
     private final WfNodeOperatorMapper operatorMapper;
@@ -216,22 +214,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         if (def.getId() == null) {
             def.setVersion(def.getVersion() == null ? 1 : def.getVersion());
             defMapper.insert(def);
-            // 子类显式 @TableId(AUTO) 与父类 id 字段并存，且全局 id-type=ASSIGN_ID（雪花）：
-            // MP 生成的雪花ID可能回填到父类字段，子类 def.getId() 仍为 null；同时表是 AUTO_INCREMENT，
-            // LAST_INSERT_ID() 返回的是自增计数器而非真实雪花ID，旧逻辑据此回填会拿到错误ID。
-            // 改为按业务唯一键 proc_key + version 查回刚插入的真实主键，保证接口返回/节点归属正确。
-            if (def.getId() == null && def.getProcKey() != null) {
-                WfProcessDefinition saved = defMapper.selectOne(
-                    Wrappers.<WfProcessDefinition>lambdaQuery()
-                        .eq(WfProcessDefinition::getProcKey, def.getProcKey())
-                        .eq(WfProcessDefinition::getVersion, def.getVersion() == null ? 1 : def.getVersion())
-                        .orderByDesc(WfProcessDefinition::getId)
-                        .last("LIMIT 1")
-                );
-                if (saved != null && saved.getId() != null) {
-                    def.setId(saved.getId());
-                }
-            }
+            // 实体 @TableId(AUTO) 对应 bigint 自增主键，MP insert 后会把自增 id 回填到 def。
         } else {
             defMapper.updateById(def);
         }
