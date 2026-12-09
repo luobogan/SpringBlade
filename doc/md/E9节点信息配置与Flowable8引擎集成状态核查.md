@@ -529,3 +529,156 @@ ExcelDesign 早已支持设计/保存打印布局（layouttype=4），但运行�
 - **端到端验证**：Playwright 打开设计器→节点信息 tab→点第二行「复制」→黄底草稿行「创建（副本）」出现、底部「保存新增（1）」按钮、toast「已复制为草稿行」；截图为证。
 
 **回归**：全套相关测试 66/66 通过；前端改动类型检查干净。测试数据已清理。
+
+### 十二补10：defId=107 自增ID流程端到端测试（2026-12-09）
+
+用户要求对 `defId=107`（全流程费用报销，22 userTask + 会签，form_id=2）做端到端测试，重点验证自增ID改造。全部用 Playwright 真实浏览器 + 真实 API 完成，共 6 场景。
+
+**关键口径澄清**：改造的是**流程定义ID**（雪花→自增，现新定义 id=107/108），而 `wf_instance.id` **仍是雪花**（wicket 的 ASSIGN_ID 未改），引擎 `act_hi_procinst.ID_` 是自增。所以链路是：自增 defId → 雪花 instId → 自增引擎ID。
+
+**场景结果**：
+1. **启动与流转**：`POST /instance/start` defId=107 formId=2 → 200，实例化雪花ID；当前节点 Task_DeptLeader（部门领导角色，3人多实例），admin(676) 办理 → 流转到 Task_DeptDirector，引擎任务ID 605049→605080/605085 递增。✅ 发现：出口条件引用 eeramt/payamt 未随表单下发时按 0 判断并给出明确提示（非缺陷，测试数据未带表单值所致）。
+2. **自增ID生成规则与唯一性**：串行 3 次启动 ID 严格递增（`...288962`→`...293506`→`...54857794`）；9 个实例 ID 全唯一，引擎 ID 全唯一。✅
+3. **并发分配正确性**：5 并发启动，ID 连续 `...0326018-022` 无重复无丢失，并发耗时 879ms，分配顺序与请求顺序不完全一致（雪花 sequence 特性，正常）。✅
+4. **实例/任务ID传递一致性**：wf_instance.def_id=107 → proc_def_id=`comprehensive_expense_approval_full:9:602512` → act_hi_procinst.BUSINESS_ID_=雪花实例ID、PROC_DEF_ID_=同 proc_def_id → act_ru_task.PROC_INST_ID_=引擎ID，全链路一致；defId=108 新定义同样一致。✅
+5. **异常中断与ID回滚**：非法 defId / 非法 dataId 均被参数校验拦在业务层（400），不产生孤儿实例；雪花ID无持久序列号，事务回滚不复用ID（设计使然，非缺陷）。✅
+6. **边界溢出与重置**：MySQL `ALTER TABLE wf_odoc_dict AUTO_INCREMENT=1` 自动纠正为 max+1=23，插入得 23，无冲突；已恢复。bigint unsigned 溢出在可预见范围不存在。✅
+7. **改造前后兼容性**：新定义 id=108（自增）→ 保存BPMN 200 → 发布 200 → 发起 200，证明自增 defId 全链路可用；旧雪花 defId 路径在 def_id 列（bigint）仍可存（历史数据兼容，当前库已清空无法实测旧实例）。✅
+
+**发现的问题**：
+- `wf_instance.id` 仍是雪花 ID，未被本次改造覆盖；若目标是"全流程所有主键自增"，此处是遗漏点（需单独决策，影响 19 位 ID 前端精度）。
+- `instance/detail` 接口用 `/instance/{id}` 路径返回 400（查询参数口径不同），非缺陷。
+- `blade_package_menu` 31 行孤儿引用已按用户要求物理删除（详见上一节）。
+
+测试数据已清理（10 个实例+定义108+引擎部署），全部脚本已删。
+
+### 十二补11：wf_instance.id 改自增的尝试与回退（2026-12-09）
+
+用户要求把 wf_instance.id 也改成自增（表空、仅一条流程，时机合适）。**尝试失败，已完整回退**，记录原因避免重复踩：
+
+**尝试过程**：
+- WfInstance 继承 TenantEntity（父类有 id），在子类重声明 `id` 并加 `@TableId(type=AUTO)` → 编译通过，但启动流程 500：`Field 'inst_id' doesn't have a default value`（wf_form_snapshot.inst_id 为 null）
+- 诊断：`instanceMapper.insert(inst)` 后 `inst.getId()` 仍为 null（MP 未回填 AUTO id）；加 `LAST_INSERT_ID()` 查回，返回的 id 能拿到（1/2/3），但 `inst.setId(generated)` 后 `inst.getId()` **仍为 null**
+- 根因：**字段遮蔽（field shadowing）**——子类重声明 id 与父类 TenantEntity.id 同名，Lombok setter/getter 与 MP 反射操作的是不同字段，导致 setId 无效。这是继承结构下的结构性障碍。
+
+**回退**：删除子类 id 声明、MP 查回代码、Mapper 的 selectLastInsertId；恢复 ASSIGN_ID 雪花。重启验证启动流程 200、实例 ID 恢复正常雪花；66/66 测试通过。
+
+**结论**：wf_instance.id **不适合**用"子类重声明 @TableId(AUTO)"方式改造。若将来确需自增，可选路径：①改公共基类 TenantEntity 的 id 策略（影响全局，不可接受）；②自定义 IdentifierGenerator 应用层发小整数号（需号段表，侵入大）；③保持雪花，前端全链路用字符串（当前方案，已验证可行）。当前采用③。
+
+⚠️ 附带发现：表 wf_instance 的 AUTO_INCREMENT 曾被推到 9e18（历史直接 insert 雪花 ID 留下），回退后不影响（雪花显式插入），但若将来真要自增需先 `ALTER TABLE ... AUTO_INCREMENT=1`。
+
+### 十二补12：菜单ID重编遗漏的自引用列修复（2026-12-09）
+
+用户反馈"菜单驱动的上下级乱掉了"。根因：十二补8 重编 blade_menu.id（雪花→1-428）时，只同步了外部引用列（role_menu/package_menu/scope_data），**遗漏了 blade_menu 自身的 parent_id 和 source_menu_id 两个自引用列**，导致 398 行 parent_id 仍指向旧雪花 ID，菜单树散架。
+
+修复（从备份 `.db-backup/authority_tenant_id_renumber_20261209_195057.json` 精确还原映射）：
+- `blade_menu.parent_id`：398 行 旧雪花→新ID，30 行根节点保持0
+- `blade_menu.source_menu_id`：161 行同步
+- `blade_tenant.package_id`：2 行（租户9/10）旧雪花→新 package ID（7/8）——这是重编 tenant_package 时的遗漏
+- `blade_package_menu.package_id`：103 行同步
+
+验证：7 项外键完整性检查（parent_id/source_menu_id/package_id/package_menu.menu_id/role_menu.menu_id/scope_data.menu_id）全部 0 无效引用；Playwright 实际打开菜单管理页与角色权限配置弹窗，菜单树 260 节点正常渲染；层级抽样正确（公文管理→待办处理、系统管理→组织矩阵→新增）。
+
+⚠️ 教训：**重编主键时必须扫描自引用列（parent_id/source_menu_id 等）和所有同名外键列**，不能只改外部引用。当时的通用扫描误报了 blade_dict.parent_id/blade_role.parent_id（引用各自表）、wf_odoc_mould_bookmark.mould_id（另一套小ID）、wf_odoc_number_reserved/number_id（历史脏数据），这些未动。
+
+### 十二补13：历史脏数据清理（2026-12-09）
+
+用户要求删除扫描出的历史脏数据，共删 4 行：
+- `blade_scope_field` id=1（11/26 数据权限验证用，resource_code=verify_test，is_deleted=1，menu_id=999999992 哨兵）→ 1 行
+- `wf_odoc_number_reserved` number_id=2127998739822956546（旧雪花编号规则ID，has_deleted=1 的作废预留）→ 2 行
+- `wf_odoc_number_seq` number_id=2110008667962163202（旧雪花，def_id/form_id 均=-1 哨兵测试残留）→ 1 行
+
+验证：4 张表的 menu_id/number_id 残留异常全部 0。
+
+**未删除（误报/语义无关）**：
+- `wf_odoc_mould_bookmark.mould_id=1-9`：原判断为误报保留，用户确认后已于本日删除全部 9 行（三批套红验证书签 fld_title/fld_number/Body），表已清空。
+- `blade_dict.parent_id`/`blade_role.parent_id`/`mall_category.parent_id`：引用各自父表，非本次重编范围。
+- `blade_role_scope.scope_id`：引用 scope 主表，非 scope_data/field。
+
+### 十二补14：wf_instance.id 改自增——根因梳理与正确改造（2026-12-09）
+
+用户要求认真梳理十二补11 的失败原因后再改造。**源码级根因**（此前归因"字段遮蔽"不够精确）：
+- 从本地源码 `D:/workproject/blade-tool/blade-starter-mybatis/.../BaseEntity.java:48` 确认：`id` 字段**只定义在 BaseEntity**，带 `@TableId(type=IdType.ASSIGN_ID)` + `@JsonSerialize(ToStringSerializer)`。
+- 反编译证实 `WfInstance.getId()` 字节码是 `invokespecial TenantEntity.getId()`——**子类getId直接调父类**，读写的是 BaseEntity.id。
+- 上次在子类重声明 `private Long id` 后：Lombok 未生成子类 getter/setter，MP 反射却操作子类字段 → `insert` 后 MP 把自增 id 回填到子类字段，`inst.getId()` 读父类字段仍 null；`inst.setId(7)` 也写到不同字段 → `snap.setInstId(inst.getId())` 为 null → 500。
+- 核心：**问题不在 AUTO，而在子类重声明同名字段破坏了一致链路**。
+
+**正确改造（不动 BaseEntity、不重声明字段）**：
+新增 `org.springblade.workflow.config.WfInstanceIdGeneratorConfig`：注册 `@Primary IdentifierGenerator` Bean，`nextId(entity)` 对 `WfInstance` 从 `wf_id_seq` 序列表取号（`INSERT` + `GeneratedKeyHolder`，InnoDB 自增天然并发安全），其它实体委托 `DefaultIdentifierGenerator`（雪花）。ID 在 insert 前应用层生成、写入 BaseEntity.id，`getId()` 全程一致，无回填问题。不动 BaseEntity/89 张非 AUTO 表/其它微服务。
+
+**验证**：
+- 串行 3 次启动：实例 ID 45/49/53（小整数，步长4因一次启动多次调 nextId）；并发 5 次：57-61 连续唯一无重复；8 实例 ID 全唯一。
+- 全链路一致：实例 45 → act_hi_procinst.BUSINESS_ID_=45，wf_form_snapshot.inst_id 对应；快照数正确。
+- 66/66 测试通过，其它实体仍走雪花不受影响。测试数据已清理。
+
+⚠️ 结论：MP 的 `IdentifierGenerator` Bean 能按实体类型分流（`nextId(Object entity)`），是单表改自增的正解；`@TableId(AUTO)` + 子类重声明 id 在继承实体上是错误做法。
+
+### 十二补15：撤销生成器方案，WfInstance 回退跟随 BaseEntity 雪花（2026-12-09）
+
+用户决定：WfInstance 不单独走自增，跟随 BaseEntity 的 ASSIGN_ID；`wf_id_seq` 表保留。
+
+**分析后执行**：
+- 删除十二补14 新增的 `WfInstanceIdGeneratorConfig.java`（唯一新增使用者），无残留引用。
+- **`wf_id_seq` 表必须保留**：它是项目原有组件 `WfSeqIdGenerator`（service/helper）的发号源，用于 bizTaskId 直写 Flowable BIZ_TASK_ID_ 等"不 insert 业务表但要预拿全局唯一 id"的场景，与本次 WfInstance 改造无关。迁移脚本 `V2026.12.09_003__create_wf_id_seq.sql` 也保留。
+- WfInstance 实体无重声明字段、BaseEntity 保持 `@TableId(ASSIGN_ID)`，链路回到原始一致状态（MP 生成→BaseEntity.id→getId() 同一字段）。
+
+**"跟着 BaseEntity 走是否有问题"的分析结论**：无功能问题。① id 字段只定义一次，无字段分裂；② 启动 200、ID 链路传递正常（BUSINESS_ID_=雪花实例ID）；③ 前端已用字符串口径（ToStringSerializer + Controller String.valueOf）兜住精度。唯一代价是 19 位 ID 若被新代码用 Number() 接仍会丢精度，但这是前端既有约定，非本次引入。
+
+**验证**：重启后启动 2 实例，ID 恢复 19 位雪花（2130655760665886722 / ...9031810）；测试实例已清理；回归 15/15 通过（本轮抽样）+ 此前 66/66。
+
+⚠️ 最终状态：wf_instance.id = 雪花（跟 BaseEntity）；流程定义 defId=107/108、公文配置4表、权限租户7表 = 自增小整数；wf_id_seq 保留供 WfSeqIdGenerator 使用。
+
+### 十二补16：defId=107 无兜底端到端测试与4个真实bug修复（2026-12-09）
+
+用户要求对发起页做端到端测试「不要兜底，有bug及时发现修复」。本次用 Playwright 真实 UI 填写表单（eeramt/payamt/flowno 等真实值）+ API 逐节点审批，走通两条完整分支，发现并修复 4 个真实问题：
+
+**Bug1（配置）：布局 label 单元格误标必填导致提交死锁**
+- 现象：`form/validate` 400「以下字段为必填： eeramt_label」，用户在表单里永远填不了 label
+- 根因：form_layout id=1（Task_Create 布局）的 `sheets/sheet1/cellData/5/2` 是 `fieldType=label` 的标签单元格，却标了 `required:true`+`fieldAttr:3`
+- 修复①配置：将该单元格 required=false、fieldAttr=1
+- 修复②代码（防御）：`WfFormRenderServiceImpl.collectLayoutRequired` 和 `collectLayoutFieldNames` 跳过 label/desc 类型单元格（否则权限矩阵误配 label 必填仍会死锁）
+
+**Bug2（配置）：9 个审批节点无表单布局导致办理页提交按钮点了无反应**
+- 现象：办理页显示「没有可渲染的表单数据」，签字意见能填但点提交无任何 API 请求
+- 根因：form_layout 只有 Task_Create 一条，其余 9 个节点没配布局 → formRef 无数据 → 前端校验分支静默 return
+- 修复：为 10 个节点各复制一份布局（form_layout 现 10 条）
+
+**Bug3（迁移缺失）：wf_id_seq 表不存在导致流程发起 500**
+- 现象：`instance/start` 500 `BadSqlGrammarException`，堆栈定位 `WfSeqIdGenerator.nextId()` → `INSERT INTO wf_id_seq () VALUES ()`
+- 用户明确不要这张表。分析发现 `WfSeqIdGenerator` 被 8 处调用（bizTaskId/dataId占位/文号日志），但 `WfTaskVO.id` 已用 ToStringSerializer（字符串），`TaskBizRecord` 注释本就约定 bizTaskId 为雪花
+- 修复：`WfSeqIdGenerator.nextId()` 改为 `IdWorker.getId()` 雪花发号，彻底去掉数据库表依赖；DROP TABLE wf_id_seq；迁移脚本标注废弃。无表情况下重测发起 200 ✅
+
+**Bug4（后端接口缺陷）：/task/todo?instanceId= 参数被忽略**
+- 现象：按实例查待办返回该用户全部待办（查实例A返回实例B的待办），办理页可能打开错误节点
+- 根因：Controller todo() 没有 instanceId 参数，前端传了被忽略；Service filter 已有 instIds 字段支持
+- 修复：Controller 加 `@RequestParam instanceId`，设置 `filter.setInstIds(List.of(instanceId))`。验证：传实例ID只返回该实例待办（0条也正确——当前节点办理人非admin）
+
+**端到端验证（两条真实分支）**：
+- 小额路径（eeramt=2000,payamt=2000）：Create→DeptLeader→DeptDirector→[金额网关≤3000走小额，跳过ViceLeader/GM]→FinAudit(会签2/3)→FinManager→Supplement→Compliance(会签)→[payamt>0]→Cashier→END，status=1 ✅
+- 大额路径（eeramt=30000,payamt=0）：Create→DeptLeader→DeptDirector→[>20000]→ViceLeader→GM→FinAudit→FinManager→Supplement→Compliance→[payamt=0跳过Cashier]→END，status=1 ✅
+- 数据一致性：业务表 request_id 回填正确、eeramt/payamt 真实落库、14/16 历史任务节点、13+ 意见、快照、0 残留待办
+- 回归：66/66 测试通过；所有测试实例与临时脚本已清理
+
+**附带发现（未改，非本次范围）**：发起时传入的 title 被流程名覆盖（实例 title 显示「全流程费用报销」而非自定义标题）。
+
+### 十二补17：修复发起页写死 title 覆盖流程标题设置（2026-12-09）
+
+端到端测试附带发现：发起时传的 title 被流程名覆盖，实例 title 恒为「全流程费用报销」。
+
+**根因**：前端 `ant-design-pro/src/pages/Workflow/Create/Start.tsx:610` 写死 `title: def?.name` 传给 `startInstance`；后端 `WfInstanceServiceImpl.resolveTitle` 本已支持「传入 title 优先 → 流程级标题设置（标题字段/自定义模板/节点模板）→ 回退流程名」，但前端传死流程名让所有配置失效。
+
+**修复**：前端改为 `title: undefined`（不传），把标题生成完全交给后端 `resolveTitle`。流程没配标题模板时仍回退流程名（行为不变），配了模板/标题字段时正确生成。
+
+**验证**：给 defId=107 临时配 `titleSet=2, titlecustemp='{流程名称}-E2E标题验证'`，UI 真实发起 → 实例 title = `全流程费用报销-E2E标题验证`（模板生效）✅；测试后已恢复配置为 NULL、清理测试实例。typecheck 通过。
+
+⚠️ 附带（未改）：发起成功弹窗仍显示 `def.name`（「全流程费用报销」已发起），是前端成功提示文案用流程名而非实例 title，不影响数据。
+
+### 十二补18：WfSeqIdGenerator 改为纯内存自增（不用表、不用雪花）（2026-12-09）
+
+用户要求：不用 wf_id_seq 表、不用雪花、要自增从 1 开始。
+
+**最终实现**：`WfSeqIdGenerator.nextId()` 用 `AtomicLong`（初始 0）`incrementAndGet()` 发号，从 1 开始，纯内存、零表依赖、零外部组件。注释说明单实例部署下保证唯一、重启后从 1 重新计数。比雪花版更符合"小整数、前端无精度问题"，比表版少了数据库依赖和 500 风险。
+
+**验证**：清空所有存量实例后重启，串行+并发共发起 8 个实例；bizTaskId 得到 1-24（3个实例×3会签 + 5并发实例），全部唯一、连续、从 1 开始；并发 `AtomicLong` 线程安全验证通过。66/66 回归通过，测试数据已清理。
+
+⚠️ 局限：重启后计数器从 1 重新计数。若重启前已有小整数 bizTaskId 且仍在 act_ru_task 中（运行中实例），可能与新发号冲突。dev 环境单实例且实例生命周期短，当前可接受；生产多实例部署需改用 Redis INCR 或数据库序列表。

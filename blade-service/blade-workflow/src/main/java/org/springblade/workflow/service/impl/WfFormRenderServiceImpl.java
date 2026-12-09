@@ -804,6 +804,16 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
                 while (cells.hasNext()) {
                     JsonNode meta = cells.next().getValue().get("fieldMeta");
                     if (meta != null && meta.isObject()) {
+                        // 标签/说明单元格不是可填写字段，不应进入「真实字段」集合，
+                        // 否则权限矩阵里误配的 label 必填会通过幽灵过滤、进而死锁提交。
+                        JsonNode ft = meta.get("fieldType");
+                        JsonNode ct = meta.get("cellType");
+                        if (ft != null && ("label".equals(ft.asText()) || "desc".equals(ft.asText()))) {
+                            continue;
+                        }
+                        if (ct != null && "label".equals(ct.asText())) {
+                            continue;
+                        }
                         JsonNode fn = meta.get("fieldName");
                         if (fn != null && fn.isTextual() && !fn.asText().isEmpty()) {
                             out.add(prefix + fn.asText());
@@ -908,6 +918,16 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
                         }
                         JsonNode cellType = fieldMeta.get("cellType");
                         if (cellType != null && "detailTableMarker".equals(cellType.asText())) {
+                            continue;
+                        }
+                        // 标签/说明类单元格不是可填写字段：即使被误标 required（fieldAttr=3），
+                        // 用户在表单里也无法为其赋值，按必填校验会造成提交死锁。跳过。
+                        JsonNode fieldType = fieldMeta.get("fieldType");
+                        if (fieldType != null && ("label".equals(fieldType.asText())
+                            || "desc".equals(fieldType.asText()))) {
+                            continue;
+                        }
+                        if (cellType != null && "label".equals(cellType.asText())) {
                             continue;
                         }
                         boolean required = false;

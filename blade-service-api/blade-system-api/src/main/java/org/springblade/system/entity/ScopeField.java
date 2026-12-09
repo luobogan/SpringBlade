@@ -29,7 +29,7 @@ public class ScopeField extends BaseEntity {
 	private static final long serialVersionUID = 1L;
 
 	@Schema(description = "主键")
-	@TableId(value = "id", type = IdType.ASSIGN_ID)
+	@TableId(value = "id", type = IdType.AUTO)
 	@JsonSerialize(using = ToStringSerializer.class)
 	private Long id;
 

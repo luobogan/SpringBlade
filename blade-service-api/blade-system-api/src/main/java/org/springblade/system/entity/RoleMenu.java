@@ -43,7 +43,7 @@ public class RoleMenu implements Serializable {
 	 * 主键
 	 */
 	@Schema(description = "主键")
-	@TableId(value = "id", type = IdType.ASSIGN_ID)
+	@TableId(value = "id", type = IdType.AUTO)
 	@JsonSerialize(using = ToStringSerializer.class)
 	private Long id;
 

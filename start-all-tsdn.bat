@@ -15,6 +15,8 @@ REM     4) 前端(8000)   —— 重启（先杀掉占用 8000 的旧进程再拉起）
 REM
 REM  行为：启动前先探端口 —— 已在监听的组件直接跳过，不会重复启动/端口冲突。
 REM       所有日志（后端各服务 + 前端 + Nacos）统一落到 D:\workproject\springbladeandreact\log。
+REM       DO_BUILD=1 时，构建前会先停服、释放 jar 锁，并显式清理各服务 target 下的
+REM       旧 jar 与 *.jar.original（见 CLEAN_OLD_JARS 开关），避免 clean 失败后误用旧包。
 REM ============================================================================
 setlocal EnableDelayedExpansion
 
@@ -37,6 +39,9 @@ REM   DO_BUILD=1  rebuild via Maven before start (fresh jars); =0 skip and run o
 REM   MVN_OPTS   build opts: -B batch mode, -DskipTests skip tests
 REM   BUILD_MODULES  modules to build (nested blade-service modules use / )
 set "DO_BUILD=1"
+REM   CLEAN_OLD_JARS=1  构建前显式删除各服务 target 下的 blade-*.jar 与 blade-*.jar.original
+REM   （maven clean package 本会清 target，但句柄延迟释放时 clean 失败旧包会残留；双重保险）
+set "CLEAN_OLD_JARS=1"
 set "MVN_OPTS=-B -DskipTests"
 set "BUILD_MODULES=blade-auth,blade-gateway,blade-service/blade-system,blade-service/blade-workflow,blade-service/blade-message,blade-service/blade-formmode,blade-service/blade-portal,blade-service/blade-doc,blade-ops/blade-resource"
 REM ---- core/starter 源头仓（org.springblade.core.* 构件来源，含 blade-core-boot）----
@@ -130,6 +135,14 @@ if "%DO_BUILD%"=="1" (
     pause
     exit /b 1
   )
+  if "%CLEAN_OLD_JARS%"=="1" (
+    call :cleanjars
+    if !errorlevel! neq 0 (
+      echo [ERROR] 构建中止：旧 jar 未能清理干净（可能被占用）。请手动删除后重试。
+      pause
+      exit /b 1
+    )
+  )
   call :buildtool
   if !errorlevel! neq 0 (
     echo [ERROR] 构建中止：blade-tool^(core/starter^) 构建失败，.m2 中的核心构件不是最新，不启动服务。
@@ -217,6 +230,44 @@ REM 预检：是否仍有进程持有服务 jar（存在则 maven repackage 必然锁死）。
 echo [check] verifying no process holds service jars ...
 powershell -NoProfile -Command "$m={ $_.Name -eq 'java.exe' -and $_.CommandLine -match 'springBlade' -and $_.CommandLine -match 'blade-[a-zA-Z-]+\.jar' }; $p=Get-CimInstance Win32_Process | Where-Object $m; if($p){ $p | ForEach-Object { Write-Host ('[check] LOCKED: PID ' + $_.ProcessId + ' -> ' + $_.CommandLine) }; exit 1 }; Write-Host '[check] OK: no process holds service jars.'"
 exit /b %errorlevel%
+
+REM ---------------------------------------------------------------------------
+:cleanjars
+REM 显式清理各服务 target 下的旧 jar 与 Spring Boot repackage 备份 (*.jar.original)。
+REM 尽管 :build 用 maven clean package 会重建 target，但历史上 JVM 被强杀后句柄释放
+REM 有延迟，clean 可能没删掉旧包，随后 package 失败却仍留下旧 jar 被 :start 误用
+REM （表现：改了代码但端点还是 404）。这里在 :stop + :checkjars 之后再做一次强制清理。
+REM 只处理 springBlade 下 BUILD_MODULES 对应的服务 jar，不碰本地仓库(.m2)与其它目录。
+echo [cleanjars] removing stale service jars and *.jar.original backups ...
+set "CLEAN_RC=0"
+for %%r in (
+  "%ROOT%\blade-auth\target\blade-auth.jar"
+  "%ROOT%\blade-gateway\target\blade-gateway.jar"
+  "%ROOT%\blade-service\blade-system\target\blade-system.jar"
+  "%ROOT%\blade-service\blade-workflow\target\blade-workflow.jar"
+  "%ROOT%\blade-service\blade-message\target\blade-message.jar"
+  "%ROOT%\blade-service\blade-formmode\target\blade-formmode.jar"
+  "%ROOT%\blade-service\blade-portal\target\blade-portal.jar"
+  "%ROOT%\blade-ops\blade-resource\target\blade-resource.jar"
+  "%ROOT%\blade-service\blade-doc\target\blade-doc.jar"
+) do (
+  for %%f in ("%%~r" "%%~dpnr.jar.original") do (
+    if exist %%f (
+      echo [cleanjars] del %%f
+      del /F /Q %%f >nul 2>&1
+      if exist %%f (
+        echo [cleanjars] ERROR: still locked: %%f
+        set "CLEAN_RC=1"
+      )
+    )
+  )
+)
+if not "%CLEAN_RC%"=="0" (
+  echo [cleanjars] FAILED: some jars could not be removed.
+  exit /b 1
+)
+echo [cleanjars] done.
+exit /b 0
 
 REM ---------------------------------------------------------------------------
 :buildtool

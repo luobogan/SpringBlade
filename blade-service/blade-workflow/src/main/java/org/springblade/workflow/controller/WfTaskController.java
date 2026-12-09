@@ -62,6 +62,8 @@ public class WfTaskController {
     @Operation(summary = "我的待办", description = "支持按标题/流程定义/表单/时间范围筛选（去 wf_ 表 T-10）")
     public R<List<WfTaskVO>> todo(
         @Parameter(description = "办理人，默认当前登录人") @RequestParam(value = "assignee", required = false) Long assignee,
+        @Parameter(description = "流程实例ID（办理页按实例取当前待办时使用；不传=全部）")
+            @RequestParam(value = "instanceId", required = false) Long instanceId,
         @Parameter(description = "流程标题模糊") @RequestParam(value = "title", required = false) String title,
         @Parameter(description = "流程定义ID") @RequestParam(value = "defId", required = false) Long defId,
         @Parameter(description = "表单ID") @RequestParam(value = "formId", required = false) Long formId,
@@ -75,6 +77,11 @@ public class WfTaskController {
         filter.setFormId(formId);
         filter.setBeginTime(beginTime);
         filter.setEndTime(endTime);
+        // 办理页按实例取当前待办：此前前端传 instanceId 但后端无此参数，导致返回该用户全部待办、
+        // 办理页可能打开错误实例的节点（无兜底端到端测试发现）。
+        if (instanceId != null) {
+            filter.setInstIds(java.util.List.of(instanceId));
+        }
         return R.data(taskService.todo(resolveAssignee(assignee), filter));
     }
 

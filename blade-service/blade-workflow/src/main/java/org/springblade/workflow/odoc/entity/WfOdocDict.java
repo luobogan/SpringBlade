@@ -1,5 +1,7 @@
 package org.springblade.workflow.odoc.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -28,6 +30,10 @@ import org.springblade.core.mp.base.TenantEntity;
 public class WfOdocDict extends TenantEntity {
 
 	private static final long serialVersionUID = 1L;
+
+	@TableId(value = "id", type = IdType.AUTO)
+	@Schema(description = "主键（自增）")
+	private Long id;
 
 	@Schema(description = "字典类型 secret_level/urgency/doc_type/topic_type/org_abbr")
 	private String dictType;
