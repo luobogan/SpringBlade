@@ -682,3 +682,28 @@ ExcelDesign 早已支持设计/保存打印布局（layouttype=4），但运行�
 **验证**：清空所有存量实例后重启，串行+并发共发起 8 个实例；bizTaskId 得到 1-24（3个实例×3会签 + 5并发实例），全部唯一、连续、从 1 开始；并发 `AtomicLong` 线程安全验证通过。66/66 回归通过，测试数据已清理。
 
 ⚠️ 局限：重启后计数器从 1 重新计数。若重启前已有小整数 bizTaskId 且仍在 act_ru_task 中（运行中实例），可能与新发号冲突。dev 环境单实例且实例生命周期短，当前可接受；生产多实例部署需改用 Redis INCR 或数据库序列表。
+
+### 十二补19：wf_instance.id 最终改为内存自增（不用转换表、不用雪花）（2026-12-09）
+
+用户最终决定：wf_instance.id 也要自增、不用转换表。撤销十二补15 的"跟 BaseEntity 走雪花"决定。
+
+**实现**：重建 `WfInstanceIdGeneratorConfig`（十二补14 验证过的 IdentifierGenerator 方案），注册 `@Primary IdentifierGenerator`，对 `WfInstance` 复用 `WfSeqIdGenerator.nextId()`（内存 AtomicLong）发号，其它实体委托默认雪花。不动 BaseEntity、不重声明子类 id 字段、不依赖任何数据库表。实例 ID 与 bizTaskId 共用同一全局序列（穿插递增但全局唯一）。
+
+**验证**：清空存量后重启，发起 3 实例 → wf_instance.id = 1/2/3（1位小整数）✅；引擎 BUSINESS_ID_=1/2/3、快照 inst_id 对应；66/66 回归通过；测试数据已清理。
+
+⚠️ 局限同十二补18：重启后计数器从 1 重新计数；生产多实例需换 Redis INCR。
+
+### 十二补20：WfSeqIdGenerator 改为 Redis INCR（生产级发号，避免内存方案风险）（2026-12-09）
+
+用户指出内存 AtomicLong 在"流程量大+重启"下必然撞主键、多实例部署必然撞号，要求改 Redis INCR 以免生产 bug。
+
+**分析确认的风险**（源码+DB 实证）：
+- wf_instance.id 有 PRIMARY KEY，列虽 AUTO_INCREMENT 但显式插入小 ID 时 MySQL 不参与分配；内存计数器重启归零 → 新实例撞存量运行中实例主键
+- 多 JVM 各自 AtomicLong → 必然撞号
+- bizTaskId 虽无唯一索引，但 WfFreeFlowController/WfTimeoutJob/OdocSealAdvancer 按 BIZ_TASK_ID_ 反查，撞号导致静默数据错乱
+
+**实现**：`WfSeqIdGenerator` 注入 `BladeRedis`（blade-starter-redis 自动配置 Bean，RedisTemplateConfiguration:77），`nextId()` 调 `bladeRedis.incr("blade:workflow:seq")`。key 不设过期。WfInstanceIdGeneratorConfig 继续复用此类发号（实例ID与bizTaskId共用全局序列）。不用表、不用雪花、不用内存。
+
+**验证**：清 Redis key + 清库 → 重启 → 发起3实例得 ID=1/2/3（并发穿插）；**再次重启** → 发起3实例得 ID=13/14/15（不归零，核心验证通过）；6实例ID全唯一、18个bizTaskId全唯一；Redis seq=24 持久化；66/66 回归通过；测试数据已清理。
+
+⚠️ 注意：Redis 若执行 FLUSHDB/清 key，序列会重置，需与业务数据清理同步（dev 清库时一并 DEL key）。生产 Redis 需开启 AOF/RDB 持久化。
