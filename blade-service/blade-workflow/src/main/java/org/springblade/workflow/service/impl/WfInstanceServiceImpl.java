@@ -37,6 +37,7 @@ import java.util.LinkedHashSet;
 import org.springblade.workflow.executor.NodeActionExecutor;
 import org.springblade.workflow.dto.FormSaveDTO;
 import org.springblade.workflow.dto.StartProcessDTO;
+import org.springblade.workflow.dto.ValidateDTO;
 import org.springblade.workflow.enums.AdvanceSrc;
 import org.springblade.workflow.entity.WfApprovalLog;
 import org.springblade.workflow.entity.WfDefinitionGray;
@@ -75,6 +76,7 @@ import org.springblade.workflow.vo.RejectCandidateVO;
 import org.springblade.workflow.vo.RejectCandidatesVO;
 import org.springblade.workflow.exception.WfAccessDeniedException;
 import org.springblade.workflow.service.IProcessService;
+import org.springblade.workflow.service.IWfFormRenderService;
 import org.springblade.workflow.service.IWfSubflowService;
 import org.springblade.workflow.service.IWfTimeoutService;
 import org.springblade.workflow.service.helper.WfWriteHelper;
@@ -163,6 +165,12 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     /** 灰度规则（方案 §4.3：新版本按白名单/比例先行生效，出问题置停用即秒级回退） */
     private final WfDefinitionGrayMapper grayMapper;
     private final IProcessService processService;
+    /**
+     * 发起端必填守门：/instance/start 此前不做服务端校验，直接调 API 可在必填项缺失时发起成功。
+     * 与前端 /form/validate 同口径，覆盖所有调用方（前端/Feign/测试页/API 直调）。
+     * @Lazy 避免与 WfFormRenderServiceImpl 依赖 IWfInstanceService 形成循环。
+     */
+    private final org.springframework.beans.factory.ObjectProvider<IWfFormRenderService> formRenderServiceProvider;
     /** 自由流程步骤/链路级联清理（仅依赖 Mapper，无 Bean 循环） */
     private final org.springblade.workflow.freeflow.WfFreeFlowManager freeFlowManager;
     /** 灰度是否对「单据自动触发」生效（默认 false：单据触发不走灰度，避免生产单据被静默切到灰度版） */
@@ -493,6 +501,27 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             }
             bizKey = buildBizKey(formId, dataId);
             inst = new WfInstance();
+        }
+
+        // 发起端服务端必填守门（P1）：/instance/start 此前完全不校验，直接调 API 可在必填项
+        // 缺失时发起成功——前端 /form/validate 是唯一防线，绕过即失效。此处与前端同口径补上，
+        // 覆盖所有调用方（前端/Feign/测试页/API 直调）。
+        // 跳过场景：草稿提升（草稿期已校验）、测试态（测试页自有校验且故意传部分值走分支）、
+        // 单据发起（表单值由单据侧维护）、无表单数据（如纯 API 触发）。
+        boolean needValidate = !promote && !Boolean.TRUE.equals(dto.getTestFlag())
+            && !Boolean.TRUE.equals(dto.getBillInitiated())
+            && dto.getFieldValues() != null && !dto.getFieldValues().isEmpty();
+        if (needValidate && def != null) {
+            ValidateDTO vdto = new ValidateDTO();
+            vdto.setDefId(def.getId());
+            vdto.setNodeKey(resolveFirstNodeKey(def.getId()));
+            vdto.setFormData(dto.getFieldValues());
+            java.util.List<org.springblade.workflow.vo.FieldErrorVO> errs = formRenderServiceProvider.getObject().validateFields(vdto);
+            if (!errs.isEmpty()) {
+                String fields = errs.stream().map(org.springblade.workflow.vo.FieldErrorVO::getFieldName)
+                    .distinct().collect(Collectors.joining("、"));
+                throw new ServiceException("以下字段为必填： " + fields);
+            }
         }
 
         Map<String, Object> vars = new HashMap<>(16);
@@ -3341,21 +3370,27 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
         // 引擎无活动任务 → 流程结束
         if (engineTasks.isEmpty()) {
-            // ── 双轨开关 archive-signal（2026-11-17，flowtable 扩展安全垫）──
-            // 旧轨(false)：沿用下方「ACT_RU_TASK 空即归档」全部原逻辑，逐字节保留。
-            // 新轨(true)：ReceiveTask/Timer 等「引擎仍 active 但无 UserTask」的等待态不得归档，
-            //            否则误置终态且 actWriter.writeLifecycle 双写不可逆。
-            if (compatProperties.isArchiveSignal()
-                && !processService.isProcessInstanceEnded(inst.getEngineInstId())) {
+            // ── 引擎 active 但未结束：绝不归档（无关于 archive-signal 开关）──
+            // 典型场景：排他网关带 camunda:asyncAfter=true，财务审核提交后引擎把后续流转挂到
+            // 异步作业，此刻 ACT_RU_TASK 为空但实例仍 active。旧轨（archive-signal=false）
+            // 只看「无 UserTask」就置 APPROVED，导致付款/回查节点被整体跳过、流程假归档。
+            // 正确性缺陷修复：无论开关如何，只要引擎实例仍 active 就不归档，保持 RUNNING
+            // 由后续 advance / 异步作业继续执行到真正的结束事件。
+            if (!processService.isProcessInstanceEnded(inst.getEngineInstId())) {
                 String waitNode = processService.activeWaitActivityId(inst.getEngineInstId());
                 String shownNode = waitNode == null ? inst.getCurrentNodeKey() : waitNode;
                 inst.setCurrentNodeKey(shownNode);
                 instanceMapper.updateById(inst);
                 actWriter.writeCurrentNodeKey(inst.getEngineInstId(), shownNode);
-                log.info("[compat-archive] 引擎等待态不归档（archive-signal=true）. instId={}, waitNode={}",
+                log.info("[archive-guard] 引擎仍 active（无UserTask但有异步作业/等待态），不归档. instId={}, waitNode={}",
                     instId, shownNode);
                 return;
             }
+            // ── 双轨开关 archive-signal（2026-11-17，flowtable 扩展安全垫）──
+            // 旧轨(false)：沿用下方「ACT_RU_TASK 空即归档」全部原逻辑，逐字节保留。
+            // 新轨(true)：ReceiveTask/Timer 等「引擎仍 active 但无 UserTask」的等待态不得归档，
+            //            否则误置终态且 actWriter.writeLifecycle 双写不可逆。
+            // （上面的无条件守卫已覆盖 active 场景，此处保留开关语义兼容既有调用方）
             String lastNodeKey = inst.getCurrentNodeKey();
             // 子流程：全部归档才能提交 —— 主流程若仍有未归档子流程，暂缓归档（保持进行中）
             if (subflowService.holdForSubflow(instId)) {

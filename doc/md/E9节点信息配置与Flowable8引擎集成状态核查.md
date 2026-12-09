@@ -707,3 +707,13 @@ ExcelDesign 早已支持设计/保存打印布局（layouttype=4），但运行�
 **验证**：清 Redis key + 清库 → 重启 → 发起3实例得 ID=1/2/3（并发穿插）；**再次重启** → 发起3实例得 ID=13/14/15（不归零，核心验证通过）；6实例ID全唯一、18个bizTaskId全唯一；Redis seq=24 持久化；66/66 回归通过；测试数据已清理。
 
 ⚠️ 注意：Redis 若执行 FLUSHDB/清 key，序列会重置，需与业务数据清理同步（dev 清库时一并 DEL key）。生产 Redis 需开启 AOF/RDB 持久化。
+
+### 十二补21：补后端发起必填守门 + 6条归档数据（2026-12-09）
+
+用户质疑"此前必填项未填却能提交"。排查结论：`/instance/start` Controller 直接调 service.start，**后端完全不校验**；必填校验只在前端发起页调 `/form/validate`（Start.tsx:595）。所以直接调 API 绕过前端即可在 eeramt 缺失时发起成功——这是后端守门缺失，不是校验逻辑 bug。
+
+**修复**：`WfInstanceServiceImpl.start()` 在 vars 构造前插入服务端守门，注入 `IWfFormRenderService.validateFields(ValidateDTO)`（用 `ObjectProvider` 延迟获取避免循环依赖——直接 @Lazy 字段被 Lombok 构造器注入忽略，曾导致启动失败 `WfInstanceServiceImpl→WfFormRenderServiceImpl→WfInstanceServiceImpl` 循环）。校验条件：`!promote && !testFlag && !billInitiated && fieldValues非空`，用首节点 key。缺失时抛 `ServiceException("以下字段为必填： eeramt")`。
+
+**验证**：API 不传 eeramt → 400「以下字段为必填： eeramt」；传 eeramt=1000 → 200 发起成功。66/66 回归通过。
+
+**归档数据**：用 API 造 6 条实例（eeramt 覆盖 800/1000/5000/15000/25000，pay 覆盖 0/500/800/3000/10000），逐节点审批至全部 status=1 归档。路径验证：小额跳过 ViceLeader/GM、中额经 ViceLeader、大额经 ViceLeader+GM、pay=0 跳过 Cashier。监控页显示总实例6、运行中0、异常0、业务行缺失0；6条归档数据保留供查看。Redis seq=117 持久化正常。

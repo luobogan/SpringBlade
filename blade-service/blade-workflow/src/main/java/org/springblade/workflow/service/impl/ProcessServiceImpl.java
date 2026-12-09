@@ -528,6 +528,41 @@ public class ProcessServiceImpl implements IProcessService {
     }
 
     @Override
+    public int drivePendingJobs(String engineInstId) {
+        if (engineInstId == null || engineInstId.isEmpty()) {
+            return 0;
+        }
+        int executed = 0;
+        try {
+            // timer job 先迁到 executable 再执行（与 WfTimerJobScanner 同口径）
+            for (org.flowable.job.api.Job timer :
+                managementService.createTimerJobQuery().processInstanceId(engineInstId).list()) {
+                try {
+                    org.flowable.job.api.Job job = managementService.moveTimerToExecutableJob(timer.getId());
+                    managementService.executeJob(job.getId());
+                    executed++;
+                } catch (Exception e) {
+                    log.warn("[drive-jobs] timer job 执行失败. engineInstId={}, jobId={}, err={}",
+                        engineInstId, timer.getId(), e.getMessage());
+                }
+            }
+            for (org.flowable.job.api.Job job :
+                managementService.createJobQuery().processInstanceId(engineInstId).list()) {
+                try {
+                    managementService.executeJob(job.getId());
+                    executed++;
+                } catch (Exception e) {
+                    log.warn("[drive-jobs] executable job 执行失败. engineInstId={}, jobId={}, err={}",
+                        engineInstId, job.getId(), e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[drive-jobs] 查询作业失败. engineInstId={}, err={}", engineInstId, e.getMessage());
+        }
+        return executed;
+    }
+
+    @Override
     public List<org.springblade.workflow.vo.DeadLetterJobVO> listDeadLetterJobs() {
         List<org.flowable.job.api.Job> jobs = managementService.createDeadLetterJobQuery().list();
         List<org.springblade.workflow.vo.DeadLetterJobVO> out = new ArrayList<>();

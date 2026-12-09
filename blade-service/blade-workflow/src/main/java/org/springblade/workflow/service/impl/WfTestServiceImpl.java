@@ -350,10 +350,21 @@ public class WfTestServiceImpl implements IWfTestService {
                 closeStalePendingRows(inst, logLines, fmt);
                 List<WfTask> todos = pendingTestTasks(instId);
                 if (todos.isEmpty()) {
+                    // 引擎无 UserTask 时先驱动异步作业（asyncAfter 网关会把后续流转挂到作业表），
+                    // 再重查待办；不再把「无待办」直接当结束，避免跳过付款/回查等后续节点。
+                    int driven = processService.drivePendingJobs(inst.getEngineInstId());
+                    if (driven > 0) {
+                        logLines.add(fmt.format(new Date())
+                            + " 无待办，已驱动 " + driven + " 个引擎异步作业继续流转");
+                    }
                     instanceService.advance(instId);
                     inst = instanceMapper.selectById(instId);
                     if (pendingTestTasks(instId).isEmpty()) {
                         if (inst != null && WfInstance.STATUS_RUNNING == inst.getStatus()) {
+                            // 仍有作业可驱动时不要中止，继续循环直到作业耗尽
+                            if (processService.drivePendingJobs(inst.getEngineInstId()) > 0) {
+                                continue;
+                            }
                             logLines.add(fmt.format(new Date())
                                 + " 引擎无待办但实例仍运行中，可能存在未同步节点，已中止驱动");
                         }
@@ -491,7 +502,53 @@ public class WfTestServiceImpl implements IWfTestService {
                 list.add(new Scenario("分支覆盖：" + abbreviate(expr), merged, false));
             }
         }
+        // ── 默认出口（else）场景 ──
+        // 默认出口没有 conditionExpr，上面的循环会跳过它，导致「另一条分支」永远覆盖不到
+        // （如 payment_mode != FINANCE 的 OA 独立分支）。做法：取同网关其它出口的条件取反，
+        // 反推出能让所有条件出口都不命中、从而走默认出口的变量值。
+        for (WfNodeLink def : links) {
+            if (!Integer.valueOf(1).equals(def.getIsDefault())) {
+                continue;
+            }
+            List<String> siblings = links.stream()
+                .filter(o -> o != def && o.getFromNodeKey() != null
+                    && o.getFromNodeKey().equals(def.getFromNodeKey())
+                    && o.getConditionExpr() != null && !o.getConditionExpr().isBlank())
+                .map(WfNodeLink::getConditionExpr)
+                .collect(Collectors.toList());
+            if (siblings.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> negated = new LinkedHashMap<>(base);
+            for (String expr : siblings) {
+                negated.putAll(deriveValues(negateCondition(expr)));
+            }
+            if (seen.add(JsonUtil.toJson(negated))) {
+                list.add(new Scenario("分支覆盖：默认出口（" + abbreviate(siblings.get(0)) + " 取反）",
+                    negated, false));
+            }
+        }
         return list;
+    }
+
+    /** 把简单条件取反，供默认出口反推样本值：== → !=，>= → <，> → <=，<= → >，< → >=，!= → == */
+    private static String negateCondition(String expr) {
+        if (expr == null || expr.isBlank()) {
+            return expr;
+        }
+        return COND_PATTERN.matcher(expr).replaceAll(m -> {
+            String op = m.group(2);
+            String neg = switch (op) {
+                case "==" -> "!=";
+                case "!=" -> "==";
+                case ">=" -> "<";
+                case ">" -> "<=";
+                case "<=" -> ">";
+                case "<" -> ">=";
+                default -> op;
+            };
+            return m.group(1) + " " + neg + " " + m.group(3);
+        });
     }
 
     /** 条件表达式取值样本：从「变量 运算符 字面量」反推一组能满足该条件的变量值 */
@@ -996,12 +1053,16 @@ public class WfTestServiceImpl implements IWfTestService {
                 passed++;
             } else {
                 vo.setStatus(0);
-                vo.setMessage("未走到该节点（与起点不连通或网关条件未命中）");
+                vo.setMessage("未覆盖：本次场景未走到（多为排他网关的互斥分支，可开启分支覆盖补测）");
             }
             vo.setOperators(toOperatorVos(instId, n.getNodeKey()));
             nodeVos.add(vo);
         }
-        boolean allPassed = !aborted && reachedEnd && passed == nodeTotal;
+        // 互斥分支未走到不是失败：单场景（coverBranches=false）下，排他网关的其它出口
+        // 天然不会被选中，把这类节点计入 nodeTotal 会导致「主链全部走通且已归档」仍判失败。
+        // 正确判据：无配置问题 + 未中止 + 到达结束事件（真实归档）即通过；
+        // 未走到的节点标为「未覆盖（互斥分支）」供人工核对，不计入失败。
+        boolean allPassed = !aborted && reachedEnd && issues.isEmpty();
         result.setNodeTotal(nodeTotal);
         result.setNodePassed(passed);
         result.setReachedEnd(reachedEnd);
@@ -2782,13 +2843,16 @@ public class WfTestServiceImpl implements IWfTestService {
     private String buildSummary(int passed, int total, boolean reachedEnd, boolean aborted) {        if (aborted) {
             return "测试中断：自动驱动步数达到上限或流程仍停留在运行中（可能存在未同步节点/成环），请检查流程配置。";
         }
-        if (reachedEnd && passed == total) {
-            return "测试通过：流程从创建节点真实走到归档节点，共 " + total + " 个节点全部经过，各节点操作者可正常解析。";
+        if (reachedEnd) {
+            if (passed == total) {
+                return "测试通过：流程从创建节点真实走到归档节点，共 " + total + " 个节点全部经过，各节点操作者可正常解析。";
+            }
+            // 真实走到归档即通过；未经过的节点为排他网关互斥分支，不算失败
+            return "测试通过：流程从创建节点真实走到归档节点（经过 " + passed + "/" + total
+                + " 个节点，其余 " + (total - passed) + " 个为本次场景的互斥分支未覆盖，可开启分支覆盖补测）。";
         }
         StringBuilder sb = new StringBuilder("测试未通过：");
-        if (!reachedEnd) {
-            sb.append("未能走到归档节点；");
-        }
+        sb.append("未能走到归档节点；");
         if (passed < total) {
             sb.append((total - passed)).append(" 个节点未走到（连通性或网关条件未命中）；");
         }

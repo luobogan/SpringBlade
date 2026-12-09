@@ -406,4 +406,14 @@ public interface IProcessService {
      */
     String activeWaitActivityId(String engineInstId);
 
+    /**
+     * 手动驱动指定实例的可执行作业（含 timer 迁移到 executable 后执行）。
+     *
+     * <p>用于测试/监控场景：引擎带 asyncAfter 的网关在无 UserTask 时把流转挂到作业表，
+     * 若不主动执行作业，ACT_RU_TASK 空会被误判为流程结束（跳过后续节点）。</p>
+     *
+     * @return 实际执行的作业数
+     */
+    int drivePendingJobs(String engineInstId);
+
 }
