@@ -1824,6 +1824,44 @@ public class WfTaskServiceImpl implements IWfTaskService {
         return null;
     }
 
+    /**
+     * E9 第二套菜单：接收人批注/回复/批示。
+     * 服务端守门：节点未配置第二套菜单 → 不限制（沿用系统默认意见入口）；
+     * 已配置则必须命中 (operatorType, menu) 才允许，防绕过 API 直调。
+     */
+    @Override
+    public boolean recordParticipantOpinion(Long instId, String nodeKey, int operatorType,
+                                             String menu, String opinion, Integer feedbackChoice) {
+        if (instId == null || nodeKey == null || menu == null || opinion == null || opinion.isBlank()) {
+            throw new ServiceException("接收人意见参数不完整");
+        }
+        WfInstance inst = instanceMapper.selectById(instId);
+        if (inst == null) {
+            throw new ServiceException("流程实例不存在");
+        }
+        WfProcessNode node = loadNode(inst.getDefId(), nodeKey);
+        if (node == null) {
+            throw new ServiceException("节点不存在");
+        }
+        if (!WfNodeSettingsUtil.allowParticipantOperate(node, operatorType, menu)) {
+            throw new ServiceException("当前节点未开放该接收人操作");
+        }
+        Long me = WfAuthUtil.userId();
+        Integer fb = WfNodeSettingsUtil.participantFeedbackControl(node, operatorType, menu);
+        StringBuilder sb = new StringBuilder();
+        String label = menu;
+        sb.append("【").append(label).append("】").append(opinion.trim());
+        if (fb != null && fb == WfNodeSettingsUtil.FB_UNIFIED_NO) {
+            sb.append("（不需反馈）");
+        } else if (fb != null && fb == WfNodeSettingsUtil.FB_OPERATOR_CHOICE
+            && feedbackChoice != null && feedbackChoice == 1) {
+            sb.append("（操作者选择不需反馈）");
+        }
+        instanceService.recordLog(instId, nodeKey, me == null ? 0L : me,
+            WfApprovalLog.LOG_COMMENT, sb.toString());
+        return true;
+    }
+
     /** 加载定义全部节点（只读收口）：开关开启时读 BPMN wf:node，回退 wf_process_node；退役开启时禁用回退 */
     private List<WfProcessNode> loadNodes(Long defId) {
         if (defId == null) {

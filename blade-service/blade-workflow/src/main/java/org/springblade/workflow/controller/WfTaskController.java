@@ -210,6 +210,19 @@ public class WfTaskController {
         return R.data(taskService.urge(id, dto), "已催办");
     }
 
+    @PostMapping("/participant-opinion")
+    @Operation(summary = "其他流程参与人提交批注/回复/批示（E9 第二套菜单）",
+        description = "服务端按节点第二套菜单配置守门；未配置时不限制，已配置须命中(操作主体,菜单)")
+    public R<Boolean> participantOpinion(@RequestParam Long instId,
+                                         @RequestParam String nodeKey,
+                                         @RequestParam int operatorType,
+                                         @RequestParam String menu,
+                                         @RequestParam String opinion,
+                                         @RequestParam(required = false) Integer feedbackChoice) {
+        return R.data(taskService.recordParticipantOpinion(
+            instId, nodeKey, operatorType, menu, opinion, feedbackChoice), "已提交");
+    }
+
     @PostMapping("/{id}/view")
     @Operation(summary = "标记已查看",
         description = "办理人打开待办/办理页时调用，记录首次查看时间；流程图「操作者」面板据此区分「已查看」与「未操作」")

@@ -115,6 +115,19 @@ public class FormRenderVO implements Serializable {
     @Schema(description = "操作菜单是否未配置（true=不限制，全部可用）")
     private Boolean allowMenusUnset;
 
+    /**
+     * E9 第二套菜单（其他流程参与人）：明细含 key/name/operatorType/feedbackControl/defaultSign。
+     * 与第一套 allowMenus 正交，未配置时 participantMenusUnset=true 表示不限制。
+     */
+    @Schema(description = "其他流程参与人菜单明细（E9 第二套）")
+    private java.util.List<java.util.Map<String, Object>> participantMenus;
+
+    @Schema(description = "第二套菜单是否未配置（true=不限制）")
+    private Boolean participantMenusUnset;
+
+    /** 当前登录人在本实例里的接收人主体（0-6；null=非接收人/办理人） */
+    private Integer participantOperatorType;
+
     /** 当前节点签字意见是否必填（旧口径：等价于 mustInput=all） */
     @Schema(description = "签字意见是否必填（旧口径）")
     private Boolean opinionRequired;

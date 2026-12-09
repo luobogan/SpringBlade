@@ -220,6 +220,83 @@ public final class WfNodeSettingsUtil {
         return menus == null || menus.contains(menu);
     }
 
+    // ---- E9 第二套菜单「其他流程参与人」（operateMenu.participantItems）----
+
+    /** 操作主体常量（对齐 E9 CustomOperationUtil.OPERATORTYPE） */
+    public static final int OT_NODE = 0, OT_CC = 1, OT_FORWARD = 2, OT_CONSULT = 3,
+        OT_SUPERINTEND = 4, OT_MONITOR = 5, OT_CIRCULATE = 6;
+    /** 反馈控制三态：0=需反馈 1=统一不需反馈 2=操作者选择 */
+    public static final int FB_REQUIRED = 0, FB_UNIFIED_NO = 1, FB_OPERATOR_CHOICE = 2;
+
+    /**
+     * 第二套菜单明细：未配置（participantItems 键不存在）返回 null = 不限制；
+     * 配置过但为空数组 = 接收人侧不显示任何自定义操作。
+     */
+    public static List<Map<String, Object>> participantItems(WfProcessNode node) {
+        if (node == null) {
+            return null;
+        }
+        Map<String, Object> m = setting(node.getExtJson(), "operateMenu");
+        if (!m.containsKey("participantItems")) {
+            return null;
+        }
+        return listMaps(node.getExtJson(), "operateMenu", "participantItems");
+    }
+
+    /** 按主体 + 菜单 code 判定接收人侧操作是否开放（未配置不限制，与第一套口径一致） */
+    public static boolean allowParticipantOperate(WfProcessNode node, int operatorType, String menu) {
+        List<Map<String, Object>> items = participantItems(node);
+        if (items == null) {
+            return true;
+        }
+        for (Map<String, Object> it : items) {
+            if (menu != null && menu.equals(String.valueOf(it.get("key")))
+                && operatorType == ToInteger(it.get("operatorType"), -1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 反馈控制：未命中返回 null（由调用方按默认"需反馈"处理） */
+    public static Integer participantFeedbackControl(WfProcessNode node, int operatorType, String menu) {
+        List<Map<String, Object>> items = participantItems(node);
+        if (items == null) {
+            return null;
+        }
+        for (Map<String, Object> it : items) {
+            if (menu != null && menu.equals(String.valueOf(it.get("key")))
+                && operatorType == ToInteger(it.get("operatorType"), -1)) {
+                return ToInteger(it.get("feedbackControl"), FB_REQUIRED);
+            }
+        }
+        return null;
+    }
+
+    /** 第二套菜单项的默认审批意见（未命中返回 null） */
+    public static String participantDefaultSign(WfProcessNode node, int operatorType, String menu) {
+        List<Map<String, Object>> items = participantItems(node);
+        if (items == null) {
+            return null;
+        }
+        for (Map<String, Object> it : items) {
+            if (menu != null && menu.equals(String.valueOf(it.get("key")))
+                && operatorType == ToInteger(it.get("operatorType"), -1)) {
+                Object v = it.get("defaultSign");
+                return v == null ? null : String.valueOf(v);
+            }
+        }
+        return null;
+    }
+
+    private static int ToInteger(Object v, int def) {
+        if (v instanceof Number) return ((Number) v).intValue();
+        if (v instanceof String) {
+            try { return Integer.parseInt(((String) v).trim()); } catch (NumberFormatException ignored) { }
+        }
+        return def;
+    }
+
     /**
      * 签字意见必填模式（按「意见必填」三态）：
      * never=从不要求（缺省，不改变既有行为）/ all=所有操作均必填 / byOperation=仅指定操作必填。

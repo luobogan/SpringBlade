@@ -511,3 +511,21 @@ ExcelDesign 早已支持设计/保存打印布局（layouttype=4），但运行�
 **过程中踩坑**：JS 数字字面量传雪花 ID 被舍入（`...674` → `...700`），后端报"procKey与defId不能同时为空"——项目既有坑（雪花 ID 必须用字符串），改用字符串后通过。
 
 测试数据已清理（2 个 doc + 版本 + 版式文件 + process_set + 定义逻辑删）。
+
+### 十二补9：⑤⑥真实现 + Playwright 端到端（2026-12-08）
+
+用户要求「真正实现⑤⑥，不做文档标注收敛」，已完成并端到端验证：
+
+**⑤ 两套操作菜单（真实现）**：
+- 数据契约：wfDict 加 OPERATOR_TYPES(0-6)/FEEDBACK_CONTROLS(0/1/2)/PARTICIPANT_MENU_OPTIONS；nodeSettings.ts 加 ParticipantMenuItem+normalizeParticipantMenu+participantMenusFromItems，normalizeOperateMenu 展开保字段，defaultOperateMenu 追加 participantItems（独立 key，绝不混入 menus）
+- 配置 UI：NodeOperateMenuModal Tabs 双表格，第二套含操作主体/反馈控制/默认审批意见/增删行，保存只追加 participantItems
+- 后端读取：WfNodeSettingsUtil.participantItems/allowParticipantOperate/participantFeedbackControl/participantDefaultSign
+- 下发：FormRenderVO + WfFormRenderServiceImpl render/preview 两处下发 participantMenus/Unset + participantOperatorType（由 WfExtTask.type 3=抄送→1、4=传阅→6 判定）
+- 运行期：IWfTaskService.recordParticipantOpinion 服务端守门+写意见，Controller /task/participant-opinion，前端 InstanceFlow 按 operatorType 过滤渲染接收人按钮+意见弹窗
+- **端到端验证**：Playwright 造流程配第二套菜单（抄送接收人 comment 需反馈）→ 给 admin 建抄送 extTask → render 包返回 participantMenus + operatorType=1；授权主体提交→200且意见落 act_hi_comment（【comment】…）、越权主体(传阅未配)→400「当前节点未开放该接收人操作」。**防绕过守门生效**。
+
+**⑥ 节点复制入口（真实现）**：
+- NodeInfoTable 操作列加「复制」按钮：从 operatorsMap 取操作者、画布 wf:node.extJson 取配置，构造预填 DraftNode（名称加"副本"），复用现有「保存新增」链路（画布生成新 nodeKey），无需新建画布逻辑
+- **端到端验证**：Playwright 打开设计器→节点信息 tab→点第二行「复制」→黄底草稿行「创建（副本）」出现、底部「保存新增（1）」按钮、toast「已复制为草稿行」；截图为证。
+
+**回归**：全套相关测试 66/66 通过；前端改动类型检查干净。测试数据已清理。

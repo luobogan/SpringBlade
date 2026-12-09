@@ -79,6 +79,8 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
 
     private final WfInstanceMapper instanceMapper;
     private final WfTaskMapper taskMapper;
+    /** E9 第二套菜单：按当前用户的抄送/传阅扩展待办判定接收人身份 */
+    private final org.springblade.workflow.mapper.WfExtTaskMapper extTaskMapper;
     private final WfFormSnapshotMapper snapshotMapper;
     private final WfProcessNodeMapper nodeMapper;
     private final IWfPermService permService;
@@ -245,6 +247,12 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         // 未配置节点会被误判为「全部禁用」→ 写操作按钮（提交/退回…）整体消失
         // （dev 实测：测试页手动提交开始节点后，首个审批节点只剩「保存」）。
         vo.setAllowMenusUnset(allowMenus == null);
+        // E9 第二套菜单（其他参与人）同口径下发，显式 unset 规避 nullToEmpty
+        java.util.List<java.util.Map<String, Object>> participantMenus =
+            WfNodeSettingsUtil.participantItems(node);
+        vo.setParticipantMenus(participantMenus);
+        vo.setParticipantMenusUnset(participantMenus == null);
+        vo.setParticipantOperatorType(resolveParticipantOperatorType(instanceId));
         fillSignOpinion(vo, node);
         // 节点信息 → 运行时消费：数据保护字段（强制压低 visible/editable，管理员豁免）。
         // 配置存 ext_json.settings.dataProtect，不新增 wf: 扩展字段；仅前端隐藏不够，
@@ -353,6 +361,12 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         // 未配置节点会被误判为「全部禁用」→ 写操作按钮（提交/退回…）整体消失
         // （dev 实测：测试页手动提交开始节点后，首个审批节点只剩「保存」）。
         vo.setAllowMenusUnset(allowMenus == null);
+            java.util.List<java.util.Map<String, Object>> participantMenus =
+                WfNodeSettingsUtil.participantItems(node);
+            vo.setParticipantMenus(participantMenus);
+            vo.setParticipantMenusUnset(participantMenus == null);
+            // preview 无真实实例，不判定接收人身份
+            vo.setParticipantOperatorType(null);
             fillSignOpinion(vo, node);
             vo.setPrintSet(WfNodeSettingsUtil.printSet(node));
             vo.setOpinionDisplay(WfNodeSettingsUtil.opinionDisplay(node));
@@ -961,5 +975,36 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             return sheetName.asText();
         }
         return "sheet1";
+    }
+
+    /**
+     * E9 第二套菜单：按当前登录用户在实例里的扩展待办判定「操作主体」。
+     * WfExtTask.type 3=抄送→operatorType=1；4=传阅→operatorType=6；其余（协办/加签等）返回 null。
+     */
+    private Integer resolveParticipantOperatorType(Long instanceId) {
+        Long me = WfAuthUtil.userId();
+        if (me == null || me <= 0 || instanceId == null) {
+            return null;
+        }
+        try {
+            java.util.List<org.springblade.workflow.entity.WfExtTask> rows = extTaskMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<org.springblade.workflow.entity.WfExtTask>lambdaQuery()
+                    .eq(org.springblade.workflow.entity.WfExtTask::getInstId, instanceId)
+                    .eq(org.springblade.workflow.entity.WfExtTask::getAssignee, me)
+                    .in(org.springblade.workflow.entity.WfExtTask::getType,
+                        org.springblade.workflow.entity.WfExtTask.TYPE_CIRCULATE,
+                        org.springblade.workflow.entity.WfExtTask.TYPE_READ));
+            for (org.springblade.workflow.entity.WfExtTask t : rows) {
+                if (t.getType() != null && t.getType() == org.springblade.workflow.entity.WfExtTask.TYPE_CIRCULATE) {
+                    return org.springblade.workflow.utils.WfNodeSettingsUtil.OT_CC;
+                }
+                if (t.getType() != null && t.getType() == org.springblade.workflow.entity.WfExtTask.TYPE_READ) {
+                    return org.springblade.workflow.utils.WfNodeSettingsUtil.OT_CIRCULATE;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 接收人身份判定失败（按非接收人处理）. instId={}, err={}", instanceId, e.getMessage());
+        }
+        return null;
     }
 }

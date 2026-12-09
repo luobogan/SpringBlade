@@ -169,4 +169,13 @@ public interface IWfTaskService {
      */
     WfTaskVO detail(Long taskId);
 
+    /**
+     * E9 第二套菜单：其他流程参与人（抄送/传阅/征询接收人）提交批注/回复/批示。
+     * 服务端按节点第二套配置守门（allowParticipantOperate），意见写入流转意见（ACT_HI_COMMENT）。
+     *
+     * @return 是否写入成功
+     */
+    boolean recordParticipantOpinion(Long instId, String nodeKey, int operatorType,
+                                     String menu, String opinion, Integer feedbackChoice);
+
 }
