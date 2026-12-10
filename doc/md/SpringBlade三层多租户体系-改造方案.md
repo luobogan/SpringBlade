@@ -1,7 +1,7 @@
 # SpringBlade 三层多租户体系改造方案
 
 > 日期：2026-12-09  
-> 状态：方案稿；Flowable fork patch、Spike 测试、tenant_id 补齐迁移已落地；业务表 ID 策略与异步用户身份规则待拍板  
+> 状态：方案稿 + dev 验证记录；Flowable fork patch、Spike 测试、tenant_id 补齐、dev ID 重编号已落地；**生产策略、运行服务部署、Nacos 发布、CI/分支治理仍待处理**  
 > 参照：`springBlade/doc/md/多租户.md`（泛微 E10 多租户机制）  
 > 目标：把当前「共享库 + `tenant_id` 行级隔离」升级为「物理层 / 逻辑层 / 中间件层」三层多租户体系。
 
@@ -546,9 +546,9 @@ P4 拆成两个子方案：
    blade_notice, blade_post, blade_log_api, blade_log_error, blade_log_usual
    ```
 
-5. **`exclude-tables` 当前为空**  
-   Nacos `blade.yaml` 里 `exclude-tables:` 是注释状态；源码里 `excludeTables` 默认是空集合。  
-   因此全局共享表必须显式加入 `exclude-tables`，不能只靠注释说明。
+5. **`exclude-tables` 历史状态为空**  
+   2026-12-09 审计时 Nacos `blade.yaml` 里 `exclude-tables:` 是注释状态；源码里 `excludeTables` 默认是空集合。  
+   当前已在仓库配置模板 `doc/nacos/blade.yaml` 中显式配置全局共享表清单，见第 22 节；**运行中的 Nacos 是否已发布需单独确认**。
 
 6. **扫描是懒加载 + 缓存**  
    首次 `ignoreTable()` 时扫描 `TableInfoHelper`，之后缓存。若某些实体在扫描后才初始化，可能不会被识别。需要启动时 `BladeTenantTableScanner.preloadAll()` 完整预热。
@@ -989,13 +989,15 @@ execute 线程再次 set tenant → 防止线程池复用丢上下文
 | 单引擎 + 动态数据源 + `CurrentTenant` 桥接 | 可行，但全局静态替换要谨慎 | 中等 |
 | 单引擎 + 动态数据源 + 自定义 `ExecuteAsyncRunnableFactory` | 可行，作用域更清晰 | 推荐（如果要走单引擎路由） |
 | 独立引擎 + 独立库 | 最稳，运维简单 | Dedicated 租户推荐 |
-| 直接 fork Flowable 改源码 | 能解决，但升级成本高 | 不推荐 |
+| 直接 fork Flowable 改源码 | 能解决，但升级成本高 | 历史结论：当时不推荐 |
 
-最终建议不变：
+最终建议（历史结论）：
 
 - SHARED 租户：共享引擎 + `TENANT_ID_`
 - DEDICATED 租户：优先独立引擎 + 独立库
-- 如果确实要做单引擎动态路由：采用方案 B（自定义 `ExecuteAsyncRunnableFactory`），不要直接改 Flowable 源码。
+- 如果确实要做单引擎动态路由：采用方案 B（自定义 `ExecuteAsyncRunnableFactory`）
+
+注意：第 15 节记录用户后续决策为“把 Flowable 改造成 SpringBlade 专用引擎”；第 16.8 节已完成最小 fork patch。本节保留为历史推导，不代表最终决策。
 
 ---
 
@@ -1318,7 +1320,8 @@ ProcessEngineProvider
 blade-service/blade-workflow/src/test/java/org/springblade/workflow/WfMysqlMultiSchemaSpringTxSpikeTest.java
 ```
 
-当前测试状态：`@Disabled`，仅作为复现用例，避免阻塞正常构建。
+历史状态：当时曾标记为 `@Disabled`，仅作为复现用例。  
+当前状态：第 16.8 节已完成 fork patch，该测试已恢复启用并通过全量回归。
 
 已验证事实：
 
@@ -2007,11 +2010,18 @@ blade-service/blade-workflow/.../service/helper/WfSeqIdGenerator.java
 Long id = bladeRedis.incr("blade:workflow:seq");
 ```
 
-当前 dev 状态：
+历史 dev 状态（重编号前）：
 
 ```text
 Redis blade:workflow:seq = 4406
 dev blade 库最大自增 ID = 2130709150481592321
+```
+
+当前 dev 状态（见 19.0.1 ~ 19.0.3）：
+
+```text
+全库最大自增 ID = 4000000035（blade_role.id）
+指定大 ID 表已降到 1..N 或安全号段
 ```
 
 因此**不能**直接把 `blade:workflow:seq` 推广给所有业务表，否则会撞历史 ID。
@@ -2105,11 +2115,19 @@ mybatis-plus.global-config.db-config.id-type: ASSIGN_ID
 
 ### 19.6 前端约束
 
-当前最大 ID 已超过 JS 安全整数：
+历史最大 ID 曾超过 JS 安全整数：
 
 ```text
 2130709150481592321 > 2^53
 ```
+
+当前 dev 最大自增 ID 已降至：
+
+```text
+4000000035
+```
+
+但生产/其它环境仍需按本节规则检查。
 
 因此：
 
@@ -2202,7 +2220,7 @@ IDEMPOTENT_OK
 
 - 添加 `tenant_id` 字段不等于自动开启租户过滤  
   只有实体继承 `TenantEntity` 或配置进 `blade.tenant.tables` 才会被 MyBatis-Plus 租户插件过滤
-- `blade_dict`、`blade_role_menu`、`blade_package_menu` 等若仍作为全局共享表，需确认在 `exclude-tables` 或实体设计上保持全局语义
+- `blade_dict`、`blade_role_menu`、`blade_package_menu` 等已确认作为全局共享表，见第 22 节；仓库配置模板已加入 `exclude-tables`，但运行中的 Nacos 发布状态需单独确认
 - 新增字段默认 `000000`，存量数据归到默认租户
 - 引擎表不要重复加小写 `tenant_id`，继续用 `TENANT_ID_`
 
@@ -2322,11 +2340,16 @@ blade_package_menu
 
 ---
 
-## 21. 待拍板决策：业务表 ID 与异步用户身份
+## 21. 业务表 ID 与异步用户身份决策
 
-本章把两个未决事项集中成决策清单。前面第 17/18/19 章是证据和验证，本章是最终选择项。
+本章集中记录两个决策。前面第 17/18/19 章是证据和验证，本章是选择项与最终口径。
+
+> 2026-12-10 更新：决策 A 的目标范围已明确；决策 B 已参考 E10 公开资料重新梳理。
 
 ### 21.1 决策 A：业务表主键策略
+
+> 已定范围（2026-12-10）：**跨租户交换 / 模板发布 / 平台审计表统一使用 Redis 按表发号**。  
+> 租户内部业务表仍保留本地自增，跨租户引用使用 `tenantId + id` 或全局 ID，不做全量雪花化。
 
 #### 目标
 
@@ -2428,6 +2451,78 @@ blade:id:seq:{table_name}
 
 ### 21.2 决策 B：异步用户身份规则
 
+#### E10 参考结论（2026-12-10）
+
+E10 公开资料没有一份专门文档系统说明“async/MQ/定时任务的 operator 上下文如何传播”，但从官方开关、帮助文档和二开资料可以确认：
+
+| E10 场景 | 身份处理 | 证据强度 |
+|---|---|---|
+| 页面提交的异步流程 | 异步只改变执行时机，不换操作人；提交人仍是页面当前用户 | 推断，基于接口/开关语义 |
+| openapi 创建/提交流程 | 请求必须显式带 `userid`，该 userid 即流程发起人/操作人 | 公开接口资料 |
+| openapi 异步提交 | 需 `wfc_openapi_submit_is_async=1`；userid 在进入异步前确定 | 官方开关说明 |
+| 机器人节点 | 默认是机器人身份；`wfc_robot_upload_2_creator=1` 可改为创建人身份 | 官方开关说明 |
+| 定时/日期触发动作流 | 配置里显式设置“操作人”，通常是系统管理员、动作流管理员或指定人员 | 官方帮助文档 |
+| 普通计划任务 | 无登录会话，`UserContext.getCurrentUser()` 通常取不到；必须显式传操作人 | 二开指南/通用机制 |
+
+关键开关：
+
+```text
+wfc_request_async_submit_use_mq
+  0 = 本地线程池
+  1 = MQ
+
+wfc_openapi_submit_is_async
+  0 = openapi 不可异步
+  1 = openapi 流程提交可异步
+
+wfc_robot_upload_2_creator
+  0 = 机器人身份保存/提交（默认）
+  1 = 以创建人身份保存/提交
+
+wfc_task_need_compensate
+  0 = 不做补偿
+  1 = 超时/机器人/限时征询走定时补偿
+```
+
+#### 对 SpringBlade 的启示
+
+E10 不是“所有异步任务都继承当前登录人”，而是按来源区分：
+
+```text
+用户提交的异步流程     -> 保留原提交人
+机器人 / 自动任务      -> 使用机器人或配置的系统身份
+定时任务 / 动作流      -> 显式配置操作人
+后台补偿 / MQ 消费     -> 不依赖登录上下文，显式传 operator
+```
+
+因此 SpringBlade 不应只做一个统一的“当前用户继承”方案，而应按异步来源区分身份。
+
+参考来源：
+
+```text
+E10 流程功能开关说明
+https://weapp.eteams.cn/build/techdoc/wdoc/index.html#/public/doc/0862a71b-c679-4573-a0d3-09e2be51b1ae
+
+E10 定时批量触发帮助（操作人配置）
+https://eteams.cn/community/help/1970537277505684048
+
+E10 按日期字段触发帮助（操作人可设系统管理员或指定人员）
+https://eteams.cn/community/help/1973027828182264444
+
+E10 后端二次开发指南（UserContext 在后台/远程调用中可能取不到当前用户）
+https://github.com/YaoLilin/weaver-dev-knowledge/blob/main/E10/E10%20%E5%90%8E%E7%AB%AF%E4%BA%8C%E6%AC%A1%E5%BC%80%E5%8F%91%E6%8C%87%E5%8D%97.md
+```
+
+证据边界：
+
+- 官方开关/帮助文档能直接证明：
+  - async 提交可走 MQ 或本地线程池
+  - openapi 异步需要单独开关
+  - 机器人身份可通过开关切换为创建人身份
+  - 定时/日期触发动作流显式配置操作人
+- “页面提交异步后不换操作人”是基于接口和开关语义的推断，不是官方一句原文
+- 普通计划任务/MQ 消费不能依赖 `UserContext` 是后端通用机制，E10 二开资料也提示远程调用可能取不到当前用户
+
 #### 目标
 
 确定 async / timer / 补偿 / 跨租户交换等异步操作时，审批日志、操作人、审计记录应显示谁。
@@ -2511,12 +2606,22 @@ TenantUtil.use(job.getTenantId(), () -> {
 
 结论：**不推荐**。
 
-#### 推荐规则
+#### 推荐规则（按 E10 口径对齐）
 
 ```text
-默认：系统触发异步任务，operator = 0
-用户触发异步后续：显式携带 operatorId，缺失则降级为 0
+用户提交的异步流程：保留原提交人 operatorId
+timer / 超时 / 自动流转 / 补偿 / 机器人：operator = 0（或配置的机器人身份）
+openapi / MQ 触发：请求或消息中必须显式携带 operatorId
 跨租户交换：使用交换协议登记的系统账号
+缺失 operator 上下文：降级为 0，并写审计标记
+```
+
+这条规则对齐 E10 的核心思路：
+
+```text
+用户动作不丢用户身份；
+系统动作使用系统/机器人身份；
+后台任务不依赖登录上下文，必须显式传 operator。
 ```
 
 #### 必须记录的审计字段
@@ -2539,17 +2644,162 @@ traceId
 
 ---
 
-### 21.3 当前建议拍板顺序
+### 21.3 当前结论与后续动作
 
-1. 先拍板 A：采用“租户内本地自增 + 跨租户 Redis 按表发号”的组合
-2. 再拍板 B：默认系统用户 `0`，用户继承作为第二阶段
-3. A 拍板后再决定是否改实体 `@TableId`
-4. B 拍板后再决定是否给 job 增加 operator 上下文
+#### A 已定
 
-在这两项未拍板前：
+```text
+租户内业务表：保留本地自增
+跨租户交换 / 模板发布 / 平台审计表：统一 Redis 按表发号
+不做全量雪花化
+```
 
-- 不批量改业务表主键策略
-- 不在异步链路里强行伪造 Blade 登录用户
-- 继续以现有 `WfAuthUtil.systemId()` 作为默认系统身份
+后续动作：
+
+- 先列出需要 Redis 按表发号的表清单
+- 增加 `blade_id_sequence` 高水位表或等效机制
+- 通过 `@Primary IdentifierGenerator` 按实体/表选择发号器
+- 覆盖 `assignId` 与 `nextId`，避免只改全局 `id-type` 误伤普通表
+
+#### B 已定口径
+
+```text
+用户提交的异步流程：保留原提交人
+系统自动任务：operator = 0
+openapi / MQ：显式携带 operatorId
+跨租户交换：使用交换协议登记的系统账号
+缺失上下文：降级为 0 + 审计标记
+```
+
+后续动作：
+
+- 在用户提交触发 async job 时写入 `async_operator_id`
+- 在异步 Runnable 中恢复 `TenantUtil` + `Authentication` + 业务 operator
+- 禁止异步链路依赖 `SecureUtil.getUserId()` 作为业务操作人
+- timer / 补偿 / 机器人节点统一使用 `WfAuthUtil.systemId()`
+
+---
+
+## 23. 当前状态复核与遗漏项（2026-12-10）
+
+### 23.1 当前已经落地的内容
+
+| 项目 | 状态 | 说明 |
+|---|---|---|
+| Flowable fork patch | 已改源码 + 本地 jar 已更新 | `DbSqlSessionFactory`、`TenantAwareDataSource`；本地 `E:\project\mavenLib` 与 `.m2` 已覆盖 |
+| 多 schema async/timer | 已通过 Spike | H2、MySQL、两种 executor 均通过 |
+| `tenant_id` 字段补齐 | dev 库已执行 | 非引擎物理表已补齐，共 293 张表有 `tenant_id` |
+| 全局共享表配置模板 | 已写入仓库配置 | `doc/nacos/blade.yaml` 已配置 `exclude-tables` |
+| dev 大 ID 治理 | 已执行 | 历史最大 ID 已降到 `4000000035` |
+| 指定 mall / wf 表从 1 重编号 | 已执行 | 详见 19.0.2、19.0.3 |
+| `WfTestLog` 自增修复 | 已改代码 + 编译通过 | 但运行服务尚未部署验证 |
+
+### 23.2 当前最重要的遗漏：运行环境和治理没有落地
+
+这是当前最不能漏掉的一点：
+
+```text
+很多改动已经在源码、脚本、dev 数据库和本地 Maven 仓库里完成，
+但还没有等价于“生产/共享 dev 运行时已经切换成功”。
+```
+
+具体未落地项：
+
+1. **运行中的 blade-workflow 服务未重新构建/部署/重启**
+   - `WfTestLog` 的 `@TableId(AUTO)` 修改只编译通过，未部署
+   - Flowable patch jar 只更新了本地 Maven 仓库
+   - 运行服务如果仍用旧 jar，仍可能走旧行为
+
+2. **运行中的 Nacos 配置未发布**
+   - 仓库模板 `doc/nacos/blade.yaml` 已配置 `exclude-tables`
+   - 但实际 Nacos 配置中心是否已发布未验证
+   - 未发布前，全局共享表仍可能被租户插件过滤
+
+3. **Flowable fork 没有正式分支/版本治理**
+   - 当前工作区是修改状态
+   - 没有 commit / tag / patch 版本说明
+   - CI 或其它开发者机器上不会自动获得这些修改
+   - 需要建立：
+     ```text
+     upstream/flowable-8.1.x
+     blade/flowable-8.1.x-springblade
+     BLADE-PATCH 标记
+     构建脚本
+     ```
+
+4. **其他环境未迁移**
+   - `tenant_id` 补齐迁移只在 dev 执行
+   - ID 重编号脚本只在 dev 执行
+   - test / prod 需要分别备份、核对、灰度执行，不能直接照搬 dev
+
+5. **迁移窗口未演练**
+   - 双读校验
+   - CDC 增量同步
+   - 灰度切流
+   - 一键回滚
+   都还没有生产级演练
+
+### 23.3 文档中需要按“历史 vs 当前”理解的地方
+
+以下章节保留为历史推导/审计过程，不代表当前最终状态：
+
+| 章节 | 当前理解 |
+|---|---|
+| 第 11 节 | `exclude-tables` 当时为空；当前仓库模板已配置，见第 22 节 |
+| 第 14.4 节 | “不推荐 fork”是历史建议；第 15 节已改为 fork-first |
+| 第 16.6 节 | 当时是阻塞复现；第 16.8 节已修复 |
+| 第 19.1 节 | `2130709150481592321` 是历史最大值；当前 dev 最大为 `4000000035` |
+| 第 19.6 节 | “当前最大 ID 超过 2^53”仅对历史数据成立；dev 已治理，生产仍需检查 |
+| 第 21 节 | 业务 ID 最终策略、异步身份最终规则仍未正式拍板 |
+
+### 23.4 当前还没拍板的两个业务决策
+
+#### A. 业务表 ID 最终策略
+
+dev 已做临时治理，但生产策略未正式拍板：
+
+```text
+租户内业务表：是否长期保留本地自增
+跨租户交换 / 模板 / 平台审计：是否统一 Redis 按表发号
+是否全量改 ASSIGN_ID：暂不建议
+```
+
+#### B. 异步用户身份规则
+
+技术上已验证，业务上仍需明确：
+
+```text
+系统触发异步任务：operator = 0
+用户触发异步后续：是否继承原操作人
+跨租户交换：使用哪个系统账号
+```
+
+### 23.5 当前优先级建议
+
+1. **先把运行服务切到新代码/新 jar**
+2. **发布 Nacos `exclude-tables` 配置**
+3. **建立 Flowable fork 分支和构建脚本**
+4. **拍板业务 ID 策略**
+5. **拍板异步身份规则**
+6. **做一次完整生产级迁移/回滚演练**
+
+### 23.6 当前最没把握的部分
+
+按不确定性排序：
+
+1. **生产切流与回滚**  
+   目前只做 dev 和 Spike，没有真实生产数据量、并发量、停机窗口、CDC 延迟验证。
+
+2. **Flowable fork 的长期维护**  
+   技术上已跑通，但分支、版本、CI、升级 rebase 策略还没建立。
+
+3. **业务 ID 策略的最终选择**  
+   dev 已重编号，但长期是“租户内自增 + 跨租户全局 ID”，还是更大范围 Redis 发号，还没正式拍板。
+
+4. **异步用户继承规则**  
+   技术可做，但产品口径未定。
+
+5. **实际 Nacos 与运行服务是否已同步**  
+   仓库文档和本地 jar 已更新，但运行时状态需要单独核验。
 ```
 
