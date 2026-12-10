@@ -181,6 +181,21 @@ public class WfInstanceController {
         return R.data(instanceService.withdraw(id, opinion), "已撤回");
     }
 
+    @GetMapping("/{id}/withdrawable-node")
+    @Operation(summary = "审批人撤回：查询当前用户可撤回的节点",
+        description = "返回自己最后办理过、且之后未被他人重操作的节点Key；无可撤回节点返回 null")
+    public R<String> withdrawableNode(@PathVariable("id") Long id) {
+        return R.data(instanceService.withdrawableNode(id));
+    }
+
+    @PostMapping("/{id}/withdraw-by-handler")
+    @Operation(summary = "审批人撤回（E9 requestWithdraw）",
+        description = "办理人把自己最后办理过的节点拉回重新办；实例保持运行、历史连续")
+    public R<String> withdrawByHandler(@PathVariable("id") Long id,
+                                       @RequestParam(value = "opinion", required = false) String opinion) {
+        return R.data(instanceService.withdrawByHandler(id, opinion), "已撤回至本人办理节点");
+    }
+
     @PostMapping("/{id}/stop")
     @Operation(summary = "终止/暂停",
         description = "「我的请求」的终止按钮：发起人本人或流程管理员可操作，暂停后不再推进")

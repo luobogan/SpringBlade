@@ -5,6 +5,7 @@ import org.flowable.engine.history.HistoricProcessInstance;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.springblade.workflow.vo.TaskVO;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -427,5 +428,16 @@ public interface IProcessService {
      * @param assignee    办理人用户ID
      */
     void setTaskAssignee(String engineTaskId, Long assignee);
+
+    /**
+     * 设置引擎任务的到期时间（办理期超时设置 / E9 timeoutSet）。
+     *
+     * <p>只改当前引擎任务的 DUE_DATE_（ACT_RU_TASK + 业务列），实例级设置覆盖 BPMN
+     * 设计期规则但不写回设计期配置；传 null 表示清除超时。</p>
+     *
+     * @param engineTaskId 引擎任务ID（ACT_RU_TASK.ID_）
+     * @param dueTime      到期时间；null=清除
+     */
+    void setTaskDueDate(String engineTaskId, Date dueTime);
 
 }

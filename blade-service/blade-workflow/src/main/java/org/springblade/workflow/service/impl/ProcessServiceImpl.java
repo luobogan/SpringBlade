@@ -22,6 +22,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -641,6 +642,22 @@ public class ProcessServiceImpl implements IProcessService {
         } catch (org.flowable.common.engine.api.FlowableException e) {
             log.warn("[blade-workflow] 设置引擎任务办理人失败. taskId={}, assignee={}, err={}",
                 engineTaskId, assignee, e.getMessage());
+        }
+    }
+
+    @Override
+    public void setTaskDueDate(String engineTaskId, Date dueTime) {
+        if (engineTaskId == null) {
+            return;
+        }
+        try {
+            // DUE_DATE_ 是 Flowable 原生列，WfTimeoutJob.scanDueFromAct 直接读它，
+            // 因此只调引擎 API 即可（无需 WfTaskActDirectWriter 业务列双写）。
+            // dueTime=null 表示清除超时。
+            taskService.setDueDate(engineTaskId, dueTime);
+        } catch (org.flowable.common.engine.api.FlowableException e) {
+            log.warn("[blade-workflow] 设置引擎任务到期时间失败. taskId={}, dueTime={}, err={}",
+                engineTaskId, dueTime, e.getMessage());
         }
     }
 

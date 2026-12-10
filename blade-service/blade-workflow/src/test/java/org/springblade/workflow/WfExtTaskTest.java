@@ -50,13 +50,22 @@ class WfExtTaskTest {
 			task(WfExtTask.TYPE_RESUBMIT, WfExtTask.STATUS_DONE).toWfTaskStatus());
 		assertEquals(WfTask.STATUS_FINISHED,
 			task(WfExtTask.TYPE_ADD_SIGN, WfExtTask.STATUS_REJECT).toWfTaskStatus());
+		assertEquals(WfTask.STATUS_TODO,
+			task(WfExtTask.TYPE_CONSULT, WfExtTask.STATUS_PENDING).toWfTaskStatus(),
+			"征询回复待办未回复时进待办段");
+		assertEquals(WfTask.STATUS_DONE,
+			task(WfExtTask.TYPE_CONSULT, WfExtTask.STATUS_DONE).toWfTaskStatus(),
+			"征询回复已回复后进已办段");
+		assertEquals(WfTask.STATUS_FINISHED,
+			task(WfExtTask.TYPE_CONSULT, WfExtTask.STATUS_REJECT).toWfTaskStatus());
 	}
 
 	@Test
-	@DisplayName("待办段判据：仅 type=2/6；协办(1) 不得误入待办段")
+	@DisplayName("待办段判据：仅 type=2/6/8；协办(1) 不得误入待办段")
 	void todoTypePredicate() {
 		assertTrue(WfExtTask.isTodoType(WfExtTask.TYPE_ADD_SIGN));
 		assertTrue(WfExtTask.isTodoType(WfExtTask.TYPE_RESUBMIT));
+		assertTrue(WfExtTask.isTodoType(WfExtTask.TYPE_CONSULT));
 		assertFalse(WfExtTask.isTodoType(WfExtTask.TYPE_COADJUTANT),
 			"协办是 status=7，属已办段，误入待办段会漂移");
 		assertFalse(WfExtTask.isTodoType(WfExtTask.TYPE_CIRCULATE));
@@ -71,6 +80,13 @@ class WfExtTaskTest {
 		assertTrue(WfExtTask.isDoneType(WfExtTask.TYPE_READ));
 		assertTrue(WfExtTask.isDoneType(WfExtTask.TYPE_READED));
 		assertFalse(WfExtTask.isDoneType(WfExtTask.TYPE_FREE_FLOW), "装饰行不进列表");
+	}
+
+	@Test
+	@DisplayName("待办段 SQL 白名单必须含征询(8)，与 countFromAct 同口径")
+	void todoTypeSqlIncludesConsult() {
+		assertTrue(WfExtTask.TODO_TYPE_SQL.split(",")[2].trim().equals("8"),
+			"TYPE_CONSULT 必须进 TODO_TYPE_SQL，否则角标漏算征询回复待办");
 	}
 
 	@Test

@@ -58,6 +58,9 @@ public class WfTask extends TenantEntity {
     /** 传阅 */
     public static final int STATUS_READ = 11;
 
+    /** 意见征询回复（E9 takisremark=2 对齐；扩展任务 TYPE_CONSULT 的展示状态） */
+    public static final int STATUS_CONSULT = 12;
+
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "流程实例ID")

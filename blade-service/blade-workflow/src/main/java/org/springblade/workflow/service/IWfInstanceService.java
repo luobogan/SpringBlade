@@ -297,6 +297,22 @@ public interface IWfInstanceService {
     boolean forceRecallTo(Long instId, String targetNodeKey, String opinion);
 
     /**
+     * 审批人撤回（E9 requestWithdraw）：办理人把自己在本实例<b>最后办理过</b>的节点拉回重新办理。
+     *
+     * <p>与监管级 {@link #forceRecallTo} 的区别：① 操作主体是普通办理人（非管理员），
+     * 目标只能是自己办过且之后未被他人重操作的节点；② 不走 recall_manage 监管策略闸门
+     * （个人撤回 ≠ 管理员强制收回）。实例保持运行、ID 与流转历史连续。</p>
+     *
+     * @return 实际撤回到的节点Key（供前端提示）
+     */
+    String withdrawByHandler(Long instId, String opinion);
+
+    /**
+     * 查询当前用户在本实例可撤回的节点（自己最后办理过、且之后未被他人重操作的节点）。
+     */
+    String withdrawableNode(Long instId);
+
+    /**
      * 监控级「可回退节点」查询：返回本实例已办理过的节点 + 创建节点（结构与运行时交集）。
      *
      * <p>区别于 {@link #forceRecallTo}：后者候选是全流程创建/审批节点（监管可越级），本方法按

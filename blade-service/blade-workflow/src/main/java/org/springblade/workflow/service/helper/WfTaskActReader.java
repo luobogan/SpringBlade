@@ -506,6 +506,49 @@ public class WfTaskActReader {
     }
 
     /**
+     * 审批人撤回：查当前用户在实例中<b>最后办理完成</b>的节点（E9 canWithdraw 口径）。
+     *
+     * <p>取 {@code END_TIME_ IS NOT NULL} 的历史任务，按结束时间倒序；若该节点在用户办理后
+     * 又被他人重新办理过，则不可撤回（返回 null）——对应 E9「之前的操作者就算已操作过也不能撤回」。</p>
+     */
+    public String lastHandledNodeByUserFromAct(Long instId, Long userId) {
+        if (instId == null || userId == null) {
+            return null;
+        }
+        String sql = "SELECT h.TASK_DEF_KEY_ AS nodeKey, h.BIZ_ASSIGNEE_ AS assignee "
+            + "FROM ACT_HI_TASKINST h LEFT JOIN ACT_HI_PROCINST p ON p.ID_=h.PROC_INST_ID_ "
+            + "WHERE p.BUSINESS_ID_=? AND h.END_TIME_ IS NOT NULL "
+            + "AND COALESCE(h.BIZ_ASSIGNEE_, h.ASSIGNEE_)=? "
+            + "ORDER BY h.END_TIME_ DESC, h.ID_ DESC";
+        try {
+            List<java.util.Map<String, Object>> rows = jdbcTemplate.queryForList(sql, instId, String.valueOf(userId));
+            if (rows == null || rows.isEmpty()) {
+                return null;
+            }
+            String nodeKey = (String) rows.get(0).get("nodeKey");
+            if (nodeKey == null) {
+                return null;
+            }
+            // 该节点若之后被他人重新办理（END_TIME_ 更晚且 assignee 不同）→ 不可撤回
+            String laterOtherSql = "SELECT COUNT(*) FROM ACT_HI_TASKINST h "
+                + "LEFT JOIN ACT_HI_PROCINST p ON p.ID_=h.PROC_INST_ID_ "
+                + "WHERE p.BUSINESS_ID_=? AND h.TASK_DEF_KEY_=? AND h.END_TIME_ IS NOT NULL "
+                + "AND COALESCE(h.BIZ_ASSIGNEE_, h.ASSIGNEE_)<>? "
+                + "AND h.END_TIME_ > (SELECT MAX(h2.END_TIME_) FROM ACT_HI_TASKINST h2 "
+                + "  LEFT JOIN ACT_HI_PROCINST p2 ON p2.ID_=h2.PROC_INST_ID_ "
+                + "  WHERE p2.BUSINESS_ID_=? AND h2.TASK_DEF_KEY_=? "
+                + "  AND COALESCE(h2.BIZ_ASSIGNEE_, h2.ASSIGNEE_)=?)";
+            Long laterOther = jdbcTemplate.queryForObject(laterOtherSql, Long.class,
+                instId, nodeKey, String.valueOf(userId), instId, nodeKey, String.valueOf(userId));
+            return (laterOther != null && laterOther > 0) ? null : nodeKey;
+        } catch (Exception e) {
+            log.warn("[WfTaskActReader] 审批人撤回节点查询失败. instId={}, userId={}, err={}",
+                instId, userId, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * direct 模式：取实例下<b>待收尾的残留待办</b>（待办 {@code TODO} / 协办 {@code COADJUTANT}、
      * 且引擎侧尚未结束），供撤销/撤回/不通过/归档时的关待办循环使用。
      *

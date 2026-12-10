@@ -61,8 +61,12 @@ public class WfTaskVO implements Serializable {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long assignee;
 
-    @Schema(description = "任务状态 0待办 2已办 4办结 6自动提交 7协办 8抄送 11传阅")
+    @Schema(description = "任务状态 0待办 2已办 4办结 6自动提交 7协办 8抄送 11传阅（征询回复见 taskType=8）")
     private Integer status;
+
+    @Schema(description = "扩展任务类型（可靠区分来源）：8=意见征询回复；null=引擎原生任务。"
+        + "对应 WfExtTask.TYPE_*，不参与 status 状态机，仅供列表展示与入口分流")
+    private Integer taskType;
 
     @Schema(description = "发起人")
     @JsonSerialize(using = ToStringSerializer.class)

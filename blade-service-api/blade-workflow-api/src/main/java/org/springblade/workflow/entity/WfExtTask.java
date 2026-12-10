@@ -50,6 +50,14 @@ public class WfExtTask extends TenantEntity {
     public static final int TYPE_RESUBMIT = 6;
     /** 自由流程步骤 */
     public static final int TYPE_FREE_FLOW = 7;
+    /**
+     * 意见征询（被征询人的回复待办）。
+     *
+     * <p>与协办/抄送的关键差异：征询期间宿主任务 token 不动，但业务上禁止提交（由引擎变量门禁）；
+     * 被征询人回复后该行 status 置 DONE，全部回复归零后清门禁变量放行。
+     * 该行不进 ACT_RU_TASK，因此对超时扫描 / 幽灵清理 / 引擎事件投影天然免疫。</p>
+     */
+    public static final int TYPE_CONSULT = 8;
 
     /** 待处理 / 未读 */
     public static final int STATUS_PENDING = 0;
@@ -59,7 +67,7 @@ public class WfExtTask extends TenantEntity {
     public static final int STATUS_REJECT = 2;
 
     /** 待办段 type（可办理扩展待办；必须为 status=0 才进待办） */
-    public static final String TODO_TYPE_SQL = "2,6";
+    public static final String TODO_TYPE_SQL = "2,6,8";
     /** 已办段 type（协办/抄送/传阅/已读，无论是否已读都进已办侧，与原 status=7/8/11 行为一致） */
     public static final String DONE_ONLY_TYPE_SQL = "1,3,4,5";
     /** 自由流程步骤名装饰行 type（非列表条目，任何判据都须排除） */
@@ -79,7 +87,7 @@ public class WfExtTask extends TenantEntity {
     @Schema(description = "节点Key")
     private String nodeKey;
 
-    @Schema(description = "扩展任务类型：1协办/转办 2加签协办 3抄送 4传阅 5已读 6退回重提交 7自由流程步骤")
+    @Schema(description = "扩展任务类型：1协办/转办 2加签协办 3抄送 4传阅 5已读 6退回重提交 7自由流程步骤 8意见征询")
     private Integer type;
 
     @Schema(description = "接收人/办理人")
@@ -153,6 +161,7 @@ public class WfExtTask extends TenantEntity {
                 return WfTask.STATUS_READ;
             case TYPE_ADD_SIGN:
             case TYPE_RESUBMIT:
+            case TYPE_CONSULT:
                 if (s == STATUS_REJECT) {
                     return WfTask.STATUS_FINISHED;
                 }
@@ -170,7 +179,7 @@ public class WfExtTask extends TenantEntity {
      * 不是列表条目，若计入会多算行。装饰行由 {@code decorateFreeFlowNames} 按 id 单独读取。</p>
      */
     public static boolean isTodoType(int type) {
-        return type == TYPE_ADD_SIGN || type == TYPE_RESUBMIT;
+        return type == TYPE_ADD_SIGN || type == TYPE_RESUBMIT || type == TYPE_CONSULT;
     }
 
     /** 该行是否属于「已办段」扩展任务（协办/抄送/传阅/已读，与原 status=7/8/11 行为一致）。 */

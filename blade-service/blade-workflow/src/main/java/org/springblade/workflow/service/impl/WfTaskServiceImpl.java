@@ -19,6 +19,7 @@ import org.springblade.workflow.dto.ApproveDTO;
 import org.springblade.workflow.dto.CirculateDTO;
 import org.springblade.workflow.dto.ForwardDTO;
 import org.springblade.workflow.dto.RejectDTO;
+import org.springblade.workflow.dto.TimeoutSetDTO;
 import org.springblade.workflow.dto.UrgeDTO;
 import org.springblade.workflow.entity.WfApprovalLog;
 import org.springblade.workflow.entity.WfInstance;
@@ -39,6 +40,7 @@ import org.springblade.workflow.mapper.WfTaskMapper;
 import org.springblade.workflow.mapper.WfExtTaskMapper;
 import org.springblade.workflow.entity.WfSubflowRequest;
 import org.springblade.workflow.service.IProcessService;
+import org.springblade.workflow.service.IWfConsultService;
 import org.springblade.workflow.service.IWfInstanceService;
 import org.springblade.workflow.service.IWfTaskService;
 import org.springblade.workflow.resolver.WfBpmnExtensionReader;
@@ -1171,6 +1173,29 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public boolean setTaskTimeout(Long taskId, TimeoutSetDTO dto) {
+        WfTask task = requireTodoTask(taskId);
+        // 记录级鉴权：只有该任务办理人本人（或流程管理员）能设超时
+        WfAuthUtil.requireOperateTask(task, "超时设置");
+        WfInstance inst = instanceMapper.selectById(task.getInstId());
+        if (inst == null) {
+            throw new ServiceException("流程实例不存在");
+        }
+        // 节点菜单守门：未配置超时设置菜单时 allowOperate 返回 true（不限制），配置过则须勾选
+        WfProcessNode node = loadNode(inst.getDefId(), task.getNodeKey());
+        requireOperate(node, "timeoutSet");
+        assertNotTestTask(task, "超时设置");
+        Date dueTime = dto == null ? null : dto.getDueTime();
+        processService.setTaskDueDate(task.getEngineTaskId(), dueTime);
+        appendLog(inst.getId(), task.getId(), task.getNodeKey(), SecureUtil.getUserId(),
+            WfApprovalLog.LOG_SUPERVISE,
+            (dueTime == null ? "清除超时设置" : "设置超时至 " + dueTime)
+                + (dto == null || dto.getOpinion() == null ? "" : "：" + dto.getOpinion()));
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean markViewed(Long taskId) {
         if (taskId == null) {
             return false;
@@ -1598,7 +1623,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 .eq(WfExtTask::getIsTest, 0)
                 .ne(WfExtTask::getType, WfExtTask.TYPE_DECORATION);
         if (onlyTodo) {
-            qw.in(WfExtTask::getType, WfExtTask.TYPE_ADD_SIGN, WfExtTask.TYPE_RESUBMIT)
+            // 待办段口径必须与 WfExtTask.TODO_TYPE_SQL / countFromAct 一致：
+            // TYPE_CONSULT(8) 是被征询人的回复待办，status=0 时进待办。
+            qw.in(WfExtTask::getType, WfExtTask.TYPE_ADD_SIGN, WfExtTask.TYPE_RESUBMIT,
+                WfExtTask.TYPE_CONSULT)
                 .eq(WfExtTask::getStatus, WfExtTask.STATUS_PENDING);
         } else {
             qw.in(WfExtTask::getType, WfExtTask.TYPE_COADJUTANT, WfExtTask.TYPE_CIRCULATE,
@@ -1617,7 +1645,8 @@ public class WfTaskServiceImpl implements IWfTaskService {
             } else if (st == WfTask.STATUS_READ) {
                 qw.in(WfExtTask::getType, WfExtTask.TYPE_READ, WfExtTask.TYPE_READED);
             } else if (st == WfTask.STATUS_TODO) {
-                qw.in(WfExtTask::getType, WfExtTask.TYPE_ADD_SIGN, WfExtTask.TYPE_RESUBMIT)
+                qw.in(WfExtTask::getType, WfExtTask.TYPE_ADD_SIGN, WfExtTask.TYPE_RESUBMIT,
+                    WfExtTask.TYPE_CONSULT)
                     .eq(WfExtTask::getStatus, WfExtTask.STATUS_PENDING);
             } else {
                 // 2/4/6 为引擎任务本体状态，扩展任务不可能命中 → 恒不成立
@@ -1684,6 +1713,8 @@ public class WfTaskServiceImpl implements IWfTaskService {
         vo.setNodeKey(t.getNodeKey());
         vo.setAssignee(t.getAssignee());
         vo.setStatus(t.toWfTaskStatus());
+        // 扩展任务类型透出：前端据此可靠区分"意见征询回复"等待办（不靠 nodeKey/title 猜）
+        vo.setTaskType(t.getType());
         vo.setReceiveTime(t.getReceiveTime());
         vo.setOperateTime(t.getOperateTime());
         vo.setDueTime(t.getDueTime());
@@ -1701,6 +1732,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
             WfProcessNode node = loadNode(inst.getDefId(), t.getNodeKey());
             if (node != null) {
                 vo.setNodeName(node.getNodeName());
+            }
+            // 征询回复待办：节点名后缀标明来源，前端列表与详情直接可见
+            if (Integer.valueOf(WfExtTask.TYPE_CONSULT).equals(t.getType())) {
+                vo.setNodeName((vo.getNodeName() == null ? "" : vo.getNodeName() + " · ") + "征询回复");
             }
         }
         if (vo.getTitle() == null && t.getTitle() != null) {
@@ -2074,6 +2109,19 @@ public class WfTaskServiceImpl implements IWfTaskService {
         WfTask task = resolveTask(taskId);
         if (task == null) {
             throw new ServiceException("任务不存在（可能该流程已被删除），请刷新页面后重试");
+        }
+        // ★ 意见征询门禁：宿主任务处于"征询中"时禁止一切办理动作（同意/退回/转办/加签）。
+        // 放在 requireTodoTask 一处即可覆盖所有写操作入口（doApprove/reject/forward/addSign），
+        // 不要只加在 doApprove——否则其余入口仍可在征询中推进流程。
+        // wfConsulting_<bizTaskId> 由 WfConsultServiceImpl 发出/回复/收回时维护，>0=待回复人数。
+        if (task.getId() != null) {
+            WfInstance gateInst = instanceMapper.selectById(task.getInstId());
+            Object consulting = gateInst == null ? null : processService.getVariable(
+                gateInst.getEngineInstId(), IWfConsultService.gateVarName(task.getId()));
+            if (consulting instanceof Number n && n.intValue() > 0) {
+                throw new ServiceException("当前任务有 " + n.intValue()
+                    + " 人意见征询待回复，请等待回复或收回征询后再办理");
+            }
         }
         if (!Integer.valueOf(WfTask.STATUS_TODO).equals(task.getStatus())) {
             throw new ServiceException(staleTaskReason(task));

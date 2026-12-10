@@ -16,6 +16,7 @@ import org.springblade.workflow.dto.BatchApproveDTO;
 import org.springblade.workflow.dto.CirculateDTO;
 import org.springblade.workflow.dto.ForwardDTO;
 import org.springblade.workflow.dto.RejectDTO;
+import org.springblade.workflow.dto.TimeoutSetDTO;
 import org.springblade.workflow.dto.UrgeDTO;
 import org.springblade.workflow.service.IWfTaskService;
 import org.springblade.workflow.utils.WfNoticeContext;
@@ -215,6 +216,14 @@ public class WfTaskController {
     @Operation(summary = "催办/督办")
     public R<Boolean> urge(@PathVariable("id") Long id, @RequestBody(required = false) UrgeDTO dto) {
         return R.data(taskService.urge(id, dto), "已催办");
+    }
+
+    @PostMapping("/{id}/timeout")
+    @Operation(summary = "办理期超时设置（E9 timeoutSet）",
+        description = "对当前任务设/清到期时间；实例级设置覆盖设计期 BPMN 规则但不写回设计期配置")
+    public R<Boolean> setTaskTimeout(@PathVariable("id") Long id, @RequestBody TimeoutSetDTO dto) {
+        return R.data(taskService.setTaskTimeout(id, dto), dto != null && dto.getDueTime() == null
+            ? "已清除超时设置" : "已设置超时");
     }
 
     @PostMapping("/participant-opinion")

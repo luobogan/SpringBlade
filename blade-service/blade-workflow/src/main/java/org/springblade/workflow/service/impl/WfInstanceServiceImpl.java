@@ -227,6 +227,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     private final WfApprovalLogActReader actLogReader;
     /** 任务业务列读器（去 wf_ 表读侧）：nodeOperators / fresh 的任务维度读源=act 由此还原 */
     private final WfTaskActReader taskActReader;
+    /** 任务双模式解析器：兼容 bizTaskId 与引擎 Task.getId()（消息中心/待办链接传的可能是后者） */
+    private final org.springblade.workflow.service.helper.WfTaskBizResolver taskBizResolver;
     /** 退回候选算法（纯 BPMN 反向 BFS，已剔除引擎停不住的类型）：监控回退复用，零改动 */
     private final WfRejectManager rejectManager;
 
@@ -1782,13 +1784,13 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         // 界面所在节点：显式入参 > 界面持有的任务所属节点 > 实例当前节点
         String uiNodeKey = (nodeKey != null && !nodeKey.isEmpty()) ? nodeKey : null;
         if (uiNodeKey == null && taskId != null) {
-            if (taskActReader.actRead()) {
-                uiNodeKey = taskActReader.findNodeKeyByBizIdFromAct(taskId);
-            } else {
-                WfTask task = taskMapper.selectById(taskId);
-                if (task != null && task.getNodeKey() != null && !task.getNodeKey().isEmpty()) {
-                    uiNodeKey = task.getNodeKey();
-                }
+            // ★ taskId 可能是 bizTaskId（办理页）也可能是引擎 Task.getId()（消息中心/审批页链接）。
+            // 旧代码在 act 读源下直接 findNodeKeyByBizIdFromAct(taskId) 用 queryForObject，
+            // 传引擎 ID 时查 0 行抛 EmptyResultDataAccessException → fresh 500、渲染包为空、
+            // 办理页菜单与另一条 URL 不一致。改用双模式 resolver，与 requireTodoTask 同口径。
+            WfTask uiTask = taskBizResolver.resolve(taskId);
+            if (uiTask != null && uiTask.getNodeKey() != null && !uiTask.getNodeKey().isEmpty()) {
+                uiNodeKey = uiTask.getNodeKey();
             }
         }
         boolean uiNodeKnown = uiNodeKey != null && !uiNodeKey.isEmpty();
@@ -1823,13 +1825,10 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         //     这不是「界面太久没刷新」——刷新也回不到可办理状态，只能从「待办」打开最新任务。
         //     提示必须与此区分，否则用户会照着「请刷新」反复操作却毫无变化。
         if (taskId != null) {
-            boolean uiTaskDone;
-            if (taskActReader.actRead()) {
-                uiTaskDone = taskActReader.isTaskDoneFromAct(taskId);
-            } else {
-                WfTask uiTask = taskMapper.selectById(taskId);
-                uiTaskDone = uiTask != null && !Integer.valueOf(WfTask.STATUS_TODO).equals(uiTask.getStatus());
-            }
+            // 同样用双模式解析：引擎 ID 传进来时不能再按 bizTaskId countOne（会误判为"已办结"）
+            WfTask uiTask = taskBizResolver.resolve(taskId);
+            boolean uiTaskDone = uiTask != null
+                && !Integer.valueOf(WfTask.STATUS_TODO).equals(uiTask.getStatus());
             if (uiTaskDone) {
                 String curText = (vo.getCurrentNodeName() == null || vo.getCurrentNodeName().isEmpty())
                     ? "" : "，流程当前节点为「" + vo.getCurrentNodeName() + "」";
@@ -2608,6 +2607,70 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         //    REJECT 语义：收回链路的「流程异常处理」兜底不生效（按「退回忽略异常处理」）
         advance(instId, inst.getStarter() != null ? inst.getStarter() : admin, null, null, AdvanceSrc.REJECT);
         return true;
+    }
+
+    @Override
+    public String withdrawableNode(Long instId) {
+        WfInstance inst = instanceMapper.selectById(instId);
+        if (inst == null || inst.getStatus() == null || inst.getStatus() != WfInstance.STATUS_RUNNING) {
+            return null;
+        }
+        Long me = WfAuthUtil.userId();
+        if (me == null) {
+            return null;
+        }
+        // 用专用查询：END_TIME_ 非空=已办结，且校验该节点之后未被他人重新办理
+        String myLastNode = taskActReader.lastHandledNodeByUserFromAct(instId, me);
+        if (myLastNode == null || myLastNode.equals(resolveCurrentNodeKey(inst))) {
+            return null;
+        }
+        return myLastNode;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String withdrawByHandler(Long instId, String opinion) {
+        WfInstance inst = instanceMapper.selectById(instId);
+        if (inst == null) {
+            throw new ServiceException("流程实例不存在");
+        }
+        if (inst.getStatus() == null || inst.getStatus() != WfInstance.STATUS_RUNNING) {
+            throw new ServiceException("仅运行中的实例可撤回（已归档/终止的请走监控回退）");
+        }
+        String target = withdrawableNode(instId);
+        if (target == null) {
+            throw new ServiceException("您在该流程中没有可撤回的已办节点（或该节点之后已由他人重新办理）");
+        }
+        String currentNodeKey = resolveCurrentNodeKey(inst);
+        if (inst.getEngineInstId() == null) {
+            throw new ServiceException("实例无引擎运行态，无法撤回");
+        }
+        requireRecallTargetNode(inst.getDefId(), target); // 必须是引擎能停住的 UserTask
+
+        Long me = WfAuthUtil.userId();
+        // ① 关闭当前节点未办任务并同步 ACT 业务列
+        for (WfTask t : collectPendingCloseTasks(instId)) {
+            t.setStatus(WfTask.STATUS_DONE);
+            t.setOperateTime(new Date());
+            taskActWriter.sync(t);
+        }
+        // ② 留痕：复用退回日志类型，前缀标注为办理人撤回
+        recordLog(instId, currentNodeKey, me, WfApprovalLog.LOG_REJECT,
+            "[审批人撤回]" + (opinion == null ? "" : opinion));
+        // ③ 引擎回退：与 forceRecallTo/reject 同一链路（不经过监管策略闸门）
+        Map<String, Object> vars = new LinkedHashMap<>();
+        injectMiCollectionVars(inst.getDefId(), inst, vars, me);
+        try {
+            processService.removeVariables(inst.getEngineInstId(), List.of(VAR_RESUBMIT_DIRECT_NODE));
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 审批人撤回清理直达标记失败（忽略）: instId={}, err={}", instId, e.getMessage());
+        }
+        processService.moveActivity(inst.getEngineInstId(), currentNodeKey, target, vars);
+        // ④ 重建目标节点待办
+        advance(instId, me, null, null, AdvanceSrc.REJECT);
+        log.info("[blade-workflow] 审批人撤回完成. instId={}, from={}, to={}, operator={}",
+            instId, currentNodeKey, target, me);
+        return target;
     }
 
     /**

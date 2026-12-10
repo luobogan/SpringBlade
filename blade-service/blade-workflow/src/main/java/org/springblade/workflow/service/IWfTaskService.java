@@ -6,6 +6,7 @@ import org.springblade.workflow.dto.ApproveDTO;
 import org.springblade.workflow.dto.CirculateDTO;
 import org.springblade.workflow.dto.ForwardDTO;
 import org.springblade.workflow.dto.RejectDTO;
+import org.springblade.workflow.dto.TimeoutSetDTO;
 import org.springblade.workflow.dto.UrgeDTO;
 import org.springblade.workflow.dto.WfTaskListFilter;
 import org.springblade.workflow.vo.RejectCandidatesVO;
@@ -140,6 +141,13 @@ public interface IWfTaskService {
      * 催办 / 督办
      */
     boolean urge(Long taskId, UrgeDTO dto);
+
+    /**
+     * 办理期超时设置（E9 timeoutSet）：对当前任务设/清到期时间。
+     *
+     * <p>实例级设置覆盖设计期 BPMN wf:timeout 规则，但不写回设计期配置。</p>
+     */
+    boolean setTaskTimeout(Long taskId, TimeoutSetDTO dto);
 
     /**
      * 待办 / 已办计数（供 /monitor/count 使用）
