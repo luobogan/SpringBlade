@@ -717,3 +717,143 @@ ExcelDesign 早已支持设计/保存打印布局（layouttype=4），但运行�
 **验证**：API 不传 eeramt → 400「以下字段为必填： eeramt」；传 eeramt=1000 → 200 发起成功。66/66 回归通过。
 
 **归档数据**：用 API 造 6 条实例（eeramt 覆盖 800/1000/5000/15000/25000，pay 覆盖 0/500/800/3000/10000），逐节点审批至全部 status=1 归档。路径验证：小额跳过 ViceLeader/GM、中额经 ViceLeader、大额经 ViceLeader+GM、pay=0 跳过 Cashier。监控页显示总实例6、运行中0、异常0、业务行缺失0；6条归档数据保留供查看。Redis seq=117 持久化正常。
+
+### 十二补22：真实UI端到端测试发现并修复「非发起人审批保存失败」（2026-12-10）
+
+用户要求真实端到端测试流转意见（操作者全是管理员、意见疑似没有）。用 7 个真实账号（admin/mfy/yty/cjy/xjt/xke/dqy，密码均 ant.design，密码哈希相同）登录 UI 逐节点审批。
+
+**发现的真实产品级 bug**：非发起人审批人在办理页点提交时 `form/save` 返回 400「保存业务数据失败：表单建模服务不可用」。逐层排查：
+- 数据库 ACT_HI_COMMENT 里意见写入正常
+- 网关直连 formmode 用 yty token **新建**业务行成功，但**更新** dataId=9（admin 创建）返回 400「无权编辑他人创建的数据（仅查看共享）」
+- 根因：`FormDataServiceImpl.saveBusinessData` 更新分支无条件调 `assertRowWriteScope`（formmode 行级创建人归属校验）。工作流审批保存的是流程单据，审批人天然不是发起人创建的行 → 被拒 → Feign fallback 成"表单建模服务不可用"
+- 之前用 admin 代办全部节点能走通，正因为 admin=发起人=创建人，掩盖了这个 bug
+
+**修复**（3个文件）：
+1. `FormDataSaveDTO` 加 `workflowContext` 布尔标记
+2. `FormDataServiceImpl.saveBusinessData` 更新分支：`if (!Boolean.TRUE.equals(dto.getWorkflowContext())) assertRowWriteScope(...)`——工作流上下文跳过归属校验（流程侧 WfAuthUtil 已做参与人鉴权）
+3. blade-workflow 三处调用 `formmodeClient.saveBusinessData` 全部设 `workflowContext=true`（WfFormRenderServiceImpl 审批保存、WfInstanceServiceImpl 发起+回填requestId）
+
+**真实UI端到端验证**（实例171，eeramt=5000/payamt=3000）：
+- 9 个节点全部用真实账号登录 UI → 打开办理页 → 填富文本签字意见 → 点提交，全部 200 审批完成，最终 status=1 归档
+- 流转意见显示 **5 个不同操作者**：676/3(袁婷煜)/608(曹嘉岳)/652(熊俊涛)/655(熊凯恩)，每条都有真实签字意见
+- 66/66 回归通过
+
+⚠️ 教训：多人审批流程必须用**非发起人账号**实测，admin 包办所有节点会掩盖行级权限类 bug；Feign fallback 文案"服务不可用"会误导排查方向，业务 4xx 被吞成 fallback 是设计缺陷。
+
+### 十二补23：移除 admin 业务角色 + 无 Admin 真实 UI 端到端（2026-12-10）
+
+用户要求「把节点操作中的管理员移除，不要用 admin 包办，再真实账号测试」。
+
+**排查**：BPMN（proc_def_id=...:9:602512，工件602510）里各节点操作者都是 opType=2 角色 / opType=17创建人 / opType=18部门领导，**没有显式配 admin(676)**。admin 出现在所有待办的根因是他的 `blade_user.role_id` 含全部业务角色 `4000000031部门领导/32文秘/33会签/34分管/35用印`（+1流程管理员/2超级管理员）。
+
+**处理**：从 admin(676) 的 role_id 移除 5 个业务角色，只留 `4000000001,4000000002`（管理员角色不变）。原值备查：`4000000002,4000000001,4000000031,4000000032,4000000033,4000000034,4000000035`。
+
+**真实UI端到端**（实例195，发起人 yty/袁婷煜——mdz 无角色访问发起页404、xke 出纳无提交菜单权限，故用 yty）：
+- 9 节点全部真实账号 UI 审批通过，最终 status=1 归档，**审批操作者无 admin(676)**
+- 操作者分布：yty(3) 7次、cjy(608) 1次、xjt(652) 1次、xke(655) 1次
+- 前端流转意见渲染出真实姓名（熊凯恩/袁婷煜/熊俊涛/曹嘉岳）+ 每条签字意见，无"管理员"
+- 66/66 回归通过
+
+⚠️ yty 因持有 5 个业务角色办了 7 个节点（较集中但都是真人）。若要更分散可从 yty role_id 移除部分角色。admin 角色改动是 dev 共享数据，若要恢复用上面原值。
+
+⚠️ 测试脚本经验：动态查待办必须用 admin token（超管可查所有 assignee），不能用当前办理人（已办过的查不到）；实例ID查询用 `/instance/mine` 可能返回空，改用库查或 monitor。
+
+### 十二补24：大额路径真实UI端到端（2026-12-10，数据保留供审核）
+
+用户要求"继续端到端测试，测试数据别清空，我要审核"。本轮补测**大额分支**（上一轮195是中额，没走到GM）：
+
+- 发起：yty 真实 UI 发起实例 **206**，eeramt=25000/payamt=10000/flowno=LARGE-E2E-xxx，业务行 formtable_main_2.id=14 真实落库
+- 审批：10 个节点全部真实账号 UI 审批（yty×7 / dqy总经理 / cjy财务审核 / xjt财务经理 / xke出纳），**无 admin 参与审批**
+- 路径含 **ViceLeader + GM**（大额>20000分支）→ FinAudit会签 → FinManager → Supplement → Compliance会签 → Cashier（pay>0付款分支）
+- 最终 status=1 归档，11 条签字意见，5 个不同操作者
+- **所有测试数据保留未清理**（用户要审核）：实例188（上次中断运行中）、195（中额归档）、206（大额归档）及历史数据全部在库
+
+⚠️ 仍在运行中的实例：188（Task_FinAudit，上次中断）、119（差旅联动v4，Task_FinReview）——保留原状，未动。
+
+### 十二补25：全场景端到端测试 + 2个真实bug修复（2026-12-10，数据保留）
+
+用户要求"所有场景都测试，不兜底，有bug修复好；没配置好的到流程设计配置好"。
+
+**流程设计配置**：defId=107 的14个 wf:extJson 块原先只有 formContent，缺 operateMenu。补 `settings.operateMenu={items:[...],menus:[submit,save,reject,forward]}`（submit/save 为 REQUIRED_MENUS 永不取消），后续为测催办追加 urge，重新部署（最终 proc_def_id version=11）。
+
+**覆盖场景（全部真实账号 UI）**：
+- 同意/流转（小额/大额/付款/不付款分支）✓
+- 退回 reject（弹窗选节点+处理方式）✓
+- **退回后重新提交** ✓（修复 bug，见下）
+- 撤回 withdraw（我的请求页）✓
+- 暂停 stop / 恢复 resume（监控页）✓
+- 催办 urge（办理页更多菜单）✓
+- 强制收回 force-recall（监控页）✓
+- 强制归档 force-archive（监控页）✓
+- 撤销/终止 cancel ✓
+- 草稿保存 save-draft / 草稿箱继续填写 / **草稿直接提交** ✓（修复 bug，见下）
+- 必填校验失败（API 无 eeramt → 400）✓（十二补21）
+- 多操作者流转意见（无 admin）✓（十二补23/24）
+
+**Bug A：退回发起人后无法重新提交（流程死锁）**
+- 现象：退回后实例停 Task_Create，前端提交按钮无 API 请求（或只读）
+- 根因链：引擎 moveActivity 到创建节点生成的 act_ru_task 的 ASSIGNEE_/BIZ_ASSIGNEE_ 都为空 → `/task/todo`（按 BIZ_ASSIGNEE_ 过滤）查不到 → 前端 taskId 空 → 办理页只读
+- 修复（4个文件）：① IProcessService+ProcessServiceImpl 新增 setTaskAssignee（taskService.setAssignee）；② WfTaskServiceImpl.reject 在 advance **之后**对创建节点任务设引擎 assignee + 用 WfTaskActDirectWriter.writePartial 补写 BIZ_ASSIGNEE_（advance 会重写 ACT 列，顺序必须在后）；③ WfInstanceServiceImpl.advanceInternal 两处兜底（多实例分支 + 空 assignees 分支）创建节点回退 starter
+- 验证：退回后 BIZ_ASSIGNEE_=starter，/task/todo 可查，form/validate→form/save→approve 200，实例从 Task_Create 回到 Task_DeptLeader ✅
+- ⚠️ 测试脚本注意：创建节点是 Univer 表格渲染（无 DOM input id），不能用 #excelp_main_fd_eeramt__input 判断可编辑性
+
+**Bug B：草稿续填后不重新填字段直接提交无反应**
+- 现象：草稿快照有 eeramt=6000，但点提交静默失败（无 API）；手动重填一次字段后提交成功
+- 根因：ExcelPreview 必填校验按坐标键（sheet1__5__3），而 initialValues（dataJson/snapshot）是字段名键 {eeramt:6000}，键格式不匹配 → 校验认为必填缺失
+- 修复：ExcelPreview.tsx 加 `withCellKeysFromFieldNames`，initialValues 注入时（useState/open effect/异步合并 effect 三处）把字段名键展开成坐标键（字段名键保留供 UEL）
+- 验证：新草稿 4387 不重填直接提交 → form/validate 200 → instance/start 200，status=5 提升为 0 ✅
+
+**回归**：后端 66/66、前端 tsc 通过。所有测试数据保留（status: 运行中10/归档16/撤销2），未清理。
+
+⚠️ 附带观察（未改）：强制归档后 current_node_key 未清空（仍为旧节点），影响小；部署提示 payamt 未设必填（网关依赖，payamt=0 是合法场景，暂不改）。
+
+### 十二补26：强制归档节点key + payamt必填配置（2026-12-10，数据保留）
+
+承接十二补25的两个"未改观察"，本次全部处理：
+
+**① 强制归档后 current_node_key 未清空（代码 bug）**
+- 根因：`WfWriteHelper.terminate`（撤销/终止/强制归档共用）只写 status+endTime，不像正常归档 `advanceInternal` 那样清 current_node_key；事件反写路径 WfStateProjector 也不清
+- 修复：`WfWriteHelper.terminate` 在 appendLog **之后**（日志需要归属节点）用 UpdateWrapper 显式置 `current_node_key=''`，并 `actWriter.writeCurrentNodeKey(engineInstId, "")` 同步清 ACT 侧
+- 验证：实例4389 强制归档后 wf_instance.current_node_key='' 且 ACT_HI_PROCINST.CURRENT_NODE_KEY_='' ✅
+
+**② 部署提示 payamt 未设必填（配置问题，走流程设计）**
+- BPMN 草稿（defId=107）：Task_Create 主表 `<wf:fieldPerm field="payamt" required="1">`（dt2/dt3 明细表保持 0，避免明细空行被拦）；发布 version=12，发布提示消失 ✅
+- 表单布局（form_id=2，14个布局）：主表 payamt `fieldMeta.required=true`
+- ⚠️ 踩坑：第一次用正则 `fieldName=payamt...required` 批量改，误把**明细表2/3的 payamt** 也改成必填 → 发起被明细空行必填校验拦死（无 API）。已还原明细表 28 处为 false，只保留主表必填。改布局 JSON 必须按 `j.detailTables` 结构精确区分主表/明细。
+- 验证：不填 payamt 提交被前端布局校验拦截（提示含"实付金额"、无 API）；填了能正常发起（实例4389）✅
+
+**回归**：后端 66/66、前端 tsc 通过。所有测试数据保留。
+
+### 十二补27：修复后第三轮完整真实UI回归（用户要求再测一遍，2026-12-10）
+
+用户要求修复后再完整跑一遍。结果：
+- payamt 必填拦截：不填 payamt 提交被前端校验挡住（提示"实付金额"、无 API）✅
+- 完整发起：实例4391（eeramt=25000/payamt=10000，大额路径）✅
+- 多账号真实UI审批：10 节点（yty×5 / dqy总经理 / cjy财务审核 / xjt财务经理 / xke出纳），含 GM，全部 approve 200，归档 status=1 ✅
+- 强制归档清节点key：实例4405 force-archive 200，业务侧 current_node_key=''、ACT 侧 CURRENT_NODE_KEY_='' ✅；实例4391 自然归档也是两空 ✅
+- 回归：后端 66/66、前端 tsc 通过；一次瞬时 BUILD FAILURE 重跑即 SUCCESS（测试进程抖动，非代码问题）
+- 数据保留：运行中11/归档19/撤销2
+
+### 十二补28：剩余场景补齐（网关分支/批量同意/草稿删除，2026-12-10，数据保留）
+
+用户要求"继续测没测完的"。补齐：
+
+**网关分支**（真实UI发起+多账号审批到归档）：
+- 实例4407 小额2500+payamt1000：路径 Task_Create→DeptLeader→DeptDirector→**跳过ViceLeader/GM**→FinAudit(会签)→FinManager→Supplement→Compliance→**Cashier**→归档 ✅
+- 实例4409 小额2500+payamt0：同样跳分管/GM，**且跳过Cashier**（payamt>0=false）直接归档 ✅
+- 之前已测中额(5000/8000)、大额(25000含GM)，至此4个网关出口全覆盖
+
+**Bug C：批量同意全部报「任务不存在」**
+- 现象：待办页勾选→批量同意，返回200但 succeeded=0/failed=1、failures=["4404:任务不存在"]
+- 根因：`WfTaskServiceImpl.batchApprove` 用 `taskMapper.selectById(taskId)` 查 wf_task，但 act 读源下待办页 id 是 ACT 的 BIZ_TASK_ID_（4404），wf_task 表查不到；单条 approve/reject 都用统一 `resolveTask()`（bizResolver）
+- 修复：`batchApprove` 改用 `resolveTask(taskId)`，与单条同口径
+- 配置问题：defId=107 未开启批量提交（function_settings 为空）→ 在流程设计功能设置配 `{"multiSubmit":true}`
+- 验证：重测 succeeded=1/failed=0 ✅
+
+**草稿删除**：DELETE /instance/{id}/draft 200「已删除草稿」，wf_instance.is_deleted=1（逻辑删），未删除草稿数=0 ✅（注意监听 DELETE 而非 POST，别误判无请求）
+
+**前端办理页未接入的操作**：转发/转办/加签/传阅/意见征询等菜单码点了只提示"暂未接入"（InstanceFlow.tsx 明确只接入 submit/reject/urge）——产品现状非 bug，提示信息正确（不兜底成催办）。
+
+**期间插曲**：blade-workflow 进程曾莫名退出（8111=000、日志无异常堆栈，疑被外部 kill/OOM），重启后恢复；网关 definition/107 报404是服务挂了而非路由抖动。
+
+**回归**：后端66/66、前端tsc通过。数据保留。

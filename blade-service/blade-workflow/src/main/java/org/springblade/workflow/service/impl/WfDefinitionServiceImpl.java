@@ -3743,7 +3743,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 return;
             }
             WfNodeConfigAudit a = new WfNodeConfigAudit();
-            a.setId(null); // 由雪花 ID 生成器填充
+            a.setId(null); // 由数据库自增填充
             a.setDefId(defId);
             WfProcessNode src = after != null ? after : before;
             a.setNodeKey(src == null ? null : src.getNodeKey());

@@ -2048,8 +2048,14 @@ public class FormDataServiceImpl implements IFormDataService {
             }, keyHolder);
             dataId = keyHolder.getKey() == null ? null : keyHolder.getKey().longValue();
         } else {
-            // 行级写权限：仅本人创建 / 命中共享规则可编辑（新建分支无需校验）
-            assertRowWriteScope(tableName, dto.getFormId(), dataId);
+            // 行级写权限：仅本人创建 / 命中共享规则可编辑（新建分支无需校验）。
+            // 工作流上下文豁免：流程审批保存的是流程单据，审批人天然不是业务行创建人；
+            // 若按「他人数据」拒绝，除发起人外的审批人在办理页 form/save 都会失败
+            // （Feign 侧表现为「表单建模服务不可用」）。工作流调用已经过流程参与人鉴权
+            // （WfAuthUtil），行级归属由流程侧保证，此处跳过 formmode 的创建人校验。
+            if (!Boolean.TRUE.equals(dto.getWorkflowContext())) {
+                assertRowWriteScope(tableName, dto.getFormId(), dataId);
+            }
             String setSql = row.keySet().stream().map(c -> "`" + c + "`=?").collect(Collectors.joining(","));
             List<Object> args = new ArrayList<>(row.values());
             args.add(dataId);

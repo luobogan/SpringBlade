@@ -484,6 +484,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             saveDto.setDataId(dto.getDataId());
             saveDto.setFieldValues(fieldValues);
             saveDto.setDetailRows(detailRowsOf(fieldValues));
+            // 工作流审批保存：业务行由发起人创建，审批人并非创建人。
+            // 必须标记工作流上下文，跳过 formmode 的行级创建人归属校验，
+            // 否则非发起人审批时 form/save 报「无权编辑他人创建的数据」→ 流转卡死。
+            saveDto.setWorkflowContext(true);
             R<Long> r = formmodeClient.saveBusinessData(saveDto);
             if (r == null || !r.isSuccess() || r.getData() == null) {
                 throw new ServiceException("保存业务数据失败：" + (r == null ? "无响应" : r.getMsg()));

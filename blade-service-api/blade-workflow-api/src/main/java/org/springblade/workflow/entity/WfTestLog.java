@@ -1,5 +1,7 @@
 package org.springblade.workflow.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -33,6 +35,9 @@ import java.util.Date;
 @TableName("wf_test_log")
 @Schema(description = "流程测试日志")
 public class WfTestLog extends TenantEntity {
+
+    @TableId(value = "id", type = IdType.AUTO)
+    private Long id;
 
     /** 测试结论：未通过 */
     public static final int TEST_FAILED = 0;

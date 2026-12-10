@@ -57,4 +57,15 @@ public class FormDataSaveDTO implements Serializable {
     @Schema(description = "明细表号 → 行列表（物理表名 = 主表名_dt{明细表号}）")
     private Map<String, List<Map<String, Object>>> detailRows;
 
+    /**
+     * 工作流上下文标记：true=本次保存由流程发起/审批驱动（业务行由流程创建，审批人并非数据创建人）。
+     *
+     * <p>formmode 的行级写权限默认只允许「本人创建 / 共享规则可编辑」的数据，
+     * 但流程审批保存的是流程单据，审批人天然不是发起人创建的行。工作流调用必须置 true
+     * 跳过归属校验，否则除发起人外的所有审批人在办理页保存都会报
+     * 「无权编辑他人创建的数据」，Feign fallback 成「表单建模服务不可用」。</p>
+     */
+    @Schema(description = "工作流上下文（跳过行级创建人归属校验）")
+    private Boolean workflowContext;
+
 }

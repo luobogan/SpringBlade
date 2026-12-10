@@ -181,6 +181,8 @@ public class WfTaskServiceImpl implements IWfTaskService {
     private final org.springblade.workflow.resolver.WfOperatorResolver operatorResolver;
     /** 任务业务列双写收口器（去 wf_ 表写侧，方案 A1：扩展 ACT_RU_TASK/ACT_HI_TASKINST） */
     private final WfTaskActWriter taskActWriter;
+    /** ACT 业务列局部更新（退回发起人时补写 BIZ_ASSIGNEE_，待办列表按此列过滤） */
+    private final org.springblade.workflow.service.helper.WfTaskActDirectWriter taskActDirectWriter;
     /** 待办/已办读源=act 时的 ACT_* 读取器（含读源开关，默认 wf，零行为变化） */
     private final WfTaskActReader taskActReader;
     /** 定义期节点配置读取（BPMN wf: 扩展） */
@@ -299,7 +301,9 @@ public class WfTaskServiceImpl implements IWfTaskService {
         int succeeded = 0;
         for (Long taskId : taskIds) {
             try {
-                WfTask task = taskMapper.selectById(taskId);
+                // 待办列表在 act 读源下返回的 id 是 ACT BIZ_TASK_ID_（不是 wf_task.id），
+                // 必须走统一解析器（与单条 approve/reject 同口径），否则批量同意全部报「任务不存在」。
+                WfTask task = resolveTask(taskId);
                 if (task == null) {
                     failures.add(taskId + ":任务不存在");
                     continue;
@@ -840,6 +844,22 @@ public class WfTaskServiceImpl implements IWfTaskService {
         // 同步 wf_task / 当前节点：advance 读引擎当前活动任务，为目标节点生成待办
         // 来源标记 REJECT：退回链路的「流程异常处理」兜底不生效（按「退回忽略异常处理设置」）
         instanceService.advance(inst.getId(), task.getAssignee(), null, null, AdvanceSrc.REJECT);
+        // ★ 退回发起人（创建节点）：引擎 moveActivity 生成的任务 assignee 为空，
+        // 前端 /task/todo 按当前用户查不到 taskId → 办理页只读、无法重新提交，流程永久卡住。
+        // 注意必须在 advance 之后修正：advance 的 insertTask 会重写 ACT 业务列。
+        WfProcessNode targetNode = loadNode(inst.getDefId(), targetNodeKey);
+        if (targetNode != null && Integer.valueOf(0).equals(targetNode.getNodeType()) && inst.getStarter() != null) {
+            String engTaskId = processService.currentTasks(inst.getEngineInstId()).stream()
+                .filter(t -> targetNodeKey.equals(t.getTaskDefinitionKey()))
+                .map(t -> t.getTaskId()).findFirst().orElse(null);
+            if (engTaskId != null) {
+                processService.setTaskAssignee(engTaskId, inst.getStarter());
+                // 待办列表按 BIZ_ASSIGNEE_ 过滤（业务权威列），只改引擎原生 ASSIGNEE_ 不够
+                java.util.LinkedHashMap<String, Object> cols = new java.util.LinkedHashMap<>();
+                cols.put("BIZ_ASSIGNEE_", inst.getStarter());
+                taskActDirectWriter.writePartial(engTaskId, cols);
+            }
+        }
         // 自由流程：退回后重置目标步骤及其后步骤的「已流转」状态，否则重新提交仍按 flowOrder 前进
         if (freeFlowDriver.isEnabled(inst)) {
             freeFlowDriver.onReject(inst.getId(), targetNodeKey);

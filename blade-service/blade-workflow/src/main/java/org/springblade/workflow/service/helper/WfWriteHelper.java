@@ -145,6 +145,18 @@ public class WfWriteHelper {
         appendLog(inst.getId(), null, inst.getCurrentNodeKey(), SecureUtil.getUserId(),
             WfApprovalLog.LOG_SUPERVISE, action + "：" + (opinion == null ? "" : opinion));
 
+        // ★ 终态统一清「当前节点」：正常归档路径 advanceInternal 会清 current_node_key，
+        // 但本 terminate 路径（撤销 / 终止 / 强制归档）此前只写 status+endTime，
+        // 导致归档/撤销后详情头仍显示旧节点（与「已归档」状态自相矛盾）。
+        // 注意顺序：必须在上面 appendLog 之后清（日志需要记录归属节点）。
+        // 用 UpdateWrapper 显式置空串：eventDriven 路径下 inst 实体的 status 尚未写入，
+        // 不能在这里用 updateById(inst) 写全量字段。
+        instanceMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers.<WfInstance>lambdaUpdate()
+            .set(WfInstance::getCurrentNodeKey, "")
+            .eq(WfInstance::getId, inst.getId()));
+        // ACT 读源下详情头按引擎侧的 currentNodeKey 回显，业务侧清了还不够，同步清引擎侧
+        actWriter.writeCurrentNodeKey(inst.getEngineInstId(), "");
+
         // 同步终结引擎运行态实例（必留：这是产生 PROCESS_CANCELLED 事件的动作本身）
         processService.deleteProcessInstance(inst.getEngineInstId(), action);
         // 去 wf_ 表预热：终态写回 ACT_HI_PROCINST（开关关闭时无操作）

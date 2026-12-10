@@ -631,4 +631,17 @@ public class ProcessServiceImpl implements IProcessService {
         }
     }
 
+    @Override
+    public void setTaskAssignee(String engineTaskId, Long assignee) {
+        if (engineTaskId == null || assignee == null) {
+            return;
+        }
+        try {
+            taskService.setAssignee(engineTaskId, String.valueOf(assignee));
+        } catch (org.flowable.common.engine.api.FlowableException e) {
+            log.warn("[blade-workflow] 设置引擎任务办理人失败. taskId={}, assignee={}, err={}",
+                engineTaskId, assignee, e.getMessage());
+        }
+    }
+
 }

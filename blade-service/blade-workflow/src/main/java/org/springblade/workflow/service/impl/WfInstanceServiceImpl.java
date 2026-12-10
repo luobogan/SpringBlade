@@ -323,6 +323,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             saveDto.setFormId(formId);
             saveDto.setFieldValues(values);
             saveDto.setDetailRows(detailRowsOf(values));
+            // 工作流发起保存：新建分支无需归属校验，但回填 request_id 时走更新分支，
+            // 同样标记工作流上下文以跳过 formmode 创建人校验（审批人/系统回填非创建人场景）。
+            saveDto.setWorkflowContext(true);
             R<Long> r = formmodeClient.saveBusinessData(saveDto);
             if (r != null && r.isSuccess() && r.getData() != null) {
                 log.info("[blade-workflow] 已创建业务数据行. formId={}, dataId={}", formId, r.getData());
@@ -354,6 +357,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             saveDto.setFormId(formId);
             saveDto.setDataId(dataId);
             saveDto.setRequestId(instId);
+            saveDto.setWorkflowContext(true); // 流程回填：系统行为，跳过 formmode 创建人归属校验
             R<Long> r = formmodeClient.saveBusinessData(saveDto);
             if (r == null || !r.isSuccess()) {
                 log.warn("[blade-workflow] 回填 request_id 失败. formId={}, dataId={}, msg={}",
@@ -784,6 +788,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             saveDto.setFormId(formId);
             saveDto.setDataId(dto.getDataId());
             saveDto.setFieldValues(values);
+            saveDto.setWorkflowContext(true); // 工作流上下文：跳过 formmode 创建人归属校验
             try {
                 R<Long> r = formmodeClient.saveBusinessData(saveDto);
                 if (r == null || !r.isSuccess() || r.getData() == null) {
@@ -3463,9 +3468,21 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                     if (!existsTask(instId, t.getTaskId(), a)) {
                         insertTask(inst, t, a, tk);
                     }
-                } else if (!existsTask(instId, t.getTaskId(), null)) {
-                    // 引擎未给办理人（异常兜底情形）：保持原有单条占位行为
-                    insertTask(inst, t, null, tk);
+                } else {
+                    // 引擎未给办理人：创建节点（申请人填单）回退到发起人，保证退回重提交时
+                    // 前端 /task/todo 能按发起人查到 taskId、办理页可编辑（否则 assignee=null
+                    // 生成无人可办的占位待办 → 流程永久卡在创建节点，端到端测试实测）。
+                    Long fallback = null;
+                    WfProcessNode terminalNode = loadNode(inst.getDefId(), tk);
+                    if (terminalNode != null && Integer.valueOf(0).equals(terminalNode.getNodeType())
+                        && inst.getStarter() != null) {
+                        fallback = inst.getStarter();
+                        log.warn("[blade-workflow] 创建节点多实例任务未给办理人，回退发起人: "
+                                + "instId={}, nodeKey={}, starter={}", instId, tk, fallback);
+                    }
+                    if (!existsTask(instId, t.getTaskId(), fallback)) {
+                        insertTask(inst, t, fallback, tk);
+                    }
                 }
                 createCoadjutantTasks(inst, t, tk);
                 continue;
@@ -3505,12 +3522,25 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 String nodeLabel = (emptyNode != null && emptyNode.getNodeName() != null && !emptyNode.getNodeName().isBlank())
                     ? emptyNode.getNodeName() + "(" + tk + ")" : tk;
                 Integer emptyType = emptyNode == null ? null : emptyNode.getNodeType();
-                // 终端/非办理节点（创建0 / 归档3 / 网关7）：解析不到操作者是常态，保持历史「卡住+占位待办」语义，不阻断。
+                // 终端/非办理节点（创建0 / 归档3 / 网关7）：解析不到操作者不阻断流转。
+                // ★ 创建节点（nodeType=0）特殊处理：创建节点 = 申请人填单，办理人就是发起人。
+                //   退回发起人重提交场景下，opType=4(所有人) 解析可能因用户服务抖动返回空，
+                //   旧逻辑生成 assignee=null 的占位待办 → 前端 /task/todo 按当前用户查不到 taskId
+                //   → 办理页只读、无提交按钮 → 流程永久卡在创建节点（端到端测试实测）。
+                //   这里显式回退到发起人，保证退回后发起人能重新提交。
                 if (emptyType != null && (emptyType == 0 || emptyType == 3 || emptyType == 7)) {
-                    if (!existsTask(instId, t.getTaskId(), null)) {
-                        log.error("[blade-workflow] 终端/网关节点未解析到操作者，已生成占位待办（无人可办，需人工介入）: "
-                                + "instId={}, nodeKey={}, engineAssignee={}", instId, tk, engineAssignee);
-                        insertTask(inst, t, engineAssignee, tk);
+                    Long terminalAssignee = engineAssignee;
+                    if (emptyType == 0 && terminalAssignee == null && inst.getStarter() != null) {
+                        terminalAssignee = inst.getStarter();
+                        log.warn("[blade-workflow] 创建节点未解析到操作者，回退发起人作为办理人（退回重提交链路）: "
+                                + "instId={}, nodeKey={}, starter={}", instId, tk, terminalAssignee);
+                    }
+                    if (!existsTask(instId, t.getTaskId(), terminalAssignee)) {
+                        if (terminalAssignee == null) {
+                            log.error("[blade-workflow] 终端/网关节点未解析到操作者，已生成占位待办（无人可办，需人工介入）: "
+                                    + "instId={}, nodeKey={}, engineAssignee={}", instId, tk, engineAssignee);
+                        }
+                        insertTask(inst, t, terminalAssignee, tk);
                     }
                     continue;
                 }

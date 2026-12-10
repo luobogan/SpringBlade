@@ -302,16 +302,24 @@ blade:
       - mode_customtree
       - mode_triggerworkflowset
       - mode_workflowtomodeset
-    # 排除多租户的数据表 — 这些表虽然实体继承 TenantEntity，但实际是全局共享的
+    # 排除多租户的数据表 — 这些表作为全局共享表，不参与 tenant_id 自动过滤
     # blade_menu: 菜单表，所有租户共享同一套菜单结构
     # blade_role_menu: 角色-菜单关联表
     # blade_role_scope: 角色-数据权限/接口权限关联表
-    # blade_top_menu_setting: 顶部菜单设置表
-    # blade_tenant_package: 产品包定义表
+    # blade_top_menu_setting: 顶部菜单设置表（实体继承 TenantEntity，必须排除）
+    # blade_tenant_package: 产品包定义表（实体继承 TenantEntity，必须排除）
     # blade_package_menu: 产品包-菜单关联表
-    # blade_dict: 字典表（通常全局共享）
+    # blade_dict: 字典表（全局共享）
     # blade_dict_option: 字典选项表
-    # exclude-tables:
+    exclude-tables:
+      - blade_menu
+      - blade_role_menu
+      - blade_role_scope
+      - blade_top_menu_setting
+      - blade_tenant_package
+      - blade_package_menu
+      - blade_dict
+      - blade_dict_option
 
 # 微信小程序配置
 wechat:

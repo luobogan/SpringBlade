@@ -416,4 +416,16 @@ public interface IProcessService {
      */
     int drivePendingJobs(String engineInstId);
 
+    /**
+     * 设置引擎任务的办理人（assignee）。
+     *
+     * <p>用于退回发起人重提交：引擎 moveActivity 到创建节点时生成的任务 assignee 为空，
+     * 前端 /task/todo 按当前用户查不到该任务 → 办理页只读、无法重新提交。
+     * 退回链路需把创建节点任务的 assignee 显式设为发起人。</p>
+     *
+     * @param engineTaskId 引擎任务ID（ACT_RU_TASK.ID_）
+     * @param assignee    办理人用户ID
+     */
+    void setTaskAssignee(String engineTaskId, Long assignee);
+
 }
