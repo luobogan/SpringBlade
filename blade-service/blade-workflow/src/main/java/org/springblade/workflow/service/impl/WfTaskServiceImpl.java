@@ -1945,7 +1945,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
     /**
      * 校验该节点的「操作菜单」是否允许某操作。
-     * 未配置菜单（null）表示不限制，保持既有行为。
+     * 未配置菜单按默认四项（提交/保存/退回/转发）放行，不再全部放行。
      */
     private void requireOperate(WfProcessNode node, String menu) {
         if (!WfNodeSettingsUtil.allowOperate(node, menu)) {

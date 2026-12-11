@@ -4207,7 +4207,14 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         Long count = taskMapper.selectCount(Wrappers.<WfTask>lambdaQuery()
             .eq(WfTask::getInstId, inst.getId())
             .eq(WfTask::getAssignee, me));
-        return count != null && count > 0;
+        if (count != null && count > 0) {
+            return true;
+        }
+        // 被征询人不是 wf_task 办理人，只有 wf_ext_task 行；E9 口径下征询参与人同样可见流程表单。
+        Long extCount = extTaskMapper.selectCount(Wrappers.<WfExtTask>lambdaQuery()
+            .eq(WfExtTask::getInstId, inst.getId())
+            .eq(WfExtTask::getAssignee, me));
+        return extCount != null && extCount > 0;
     }
 
     /** §1.3：当前用户是否被授权监控该实例（按 wf_monitor_scope 的范围判定） */
@@ -4382,6 +4389,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             case "2" -> "submit";
             case "3" -> "reject";
             case "7" -> "forward";
+            case "a" -> "consult";
+            case "b" -> "consultReply";
             case "h" -> "transfer";
             case "t" -> "circulate";
             default -> logType;

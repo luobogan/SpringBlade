@@ -15,7 +15,7 @@ import java.util.Date;
  * 审批流转记录实体
  *
  * <p>按{@code workflow_requestlog}，log_type 按 {@code RequestLogType}：</p>
- * <p>0批准 2提交 3退回 7转发 9批注 h转办 s督办 t抄送 y批示；
+ * <p>0批准 2提交 3退回 7转发 9批注 a意见征询 b回复 h转办 s督办 t抄送 y批示；
  * <b>正常流转仅认定 SUBMIT(2) 与 APPROVE(0)</b>。</p>
  * <p>本表为日志大表，已按月 RANGE 分区（分区列 operate_time 纳入主键，含 p_max 兜底分区）。</p>
  */
@@ -35,6 +35,10 @@ public class WfApprovalLog extends TenantEntity {
     public static final String LOG_FORWARD = "7";
     /** 批注 */
     public static final String LOG_COMMENT = "9";
+    /** 意见征询（E9 RequestLogType.CONSULTATION） */
+    public static final String LOG_CONSULT = "a";
+    /** 征询回复（E9 RequestLogType.REPLY） */
+    public static final String LOG_CONSULT_REPLY = "b";
     /** 转办 */
     public static final String LOG_TRANSFER = "h";
     /** 督办 */

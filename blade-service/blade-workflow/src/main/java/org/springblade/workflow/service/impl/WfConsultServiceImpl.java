@@ -12,6 +12,7 @@ import org.springblade.message.dto.NoticeSendDTO;
 import org.springblade.message.feign.INoticeClient;
 import org.springblade.workflow.dto.ConsultDTO;
 import org.springblade.workflow.dto.ConsultReplyDTO;
+import org.springblade.workflow.entity.WfApprovalLog;
 import org.springblade.workflow.entity.WfExtTask;
 import org.springblade.workflow.entity.WfInstance;
 import org.springblade.workflow.entity.WfTask;
@@ -20,6 +21,7 @@ import org.springblade.workflow.mapper.WfInstanceMapper;
 import org.springblade.workflow.service.IProcessService;
 import org.springblade.workflow.service.IWfConsultService;
 import org.springblade.workflow.service.helper.WfTaskBizResolver;
+import org.springblade.workflow.service.helper.WfWriteHelper;
 import org.springblade.workflow.utils.WfAuthUtil;
 import org.springblade.workflow.utils.WfNodeSettingsUtil;
 import org.springblade.workflow.vo.ConsultStatusVO;
@@ -52,6 +54,8 @@ public class WfConsultServiceImpl implements IWfConsultService {
     private final WfTaskBizResolver bizResolver;
     /** 消息中心通知客户端：征询发出/回复/收回的通知投递与状态回写 */
     private final INoticeClient noticeClient;
+    /** 流转意见唯一写入口：征询 a/b 与普通审批意见共用 ACT_HI_COMMENT 意见源（E9 口径） */
+    private final WfWriteHelper writeHelper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -92,6 +96,9 @@ public class WfConsultServiceImpl implements IWfConsultService {
             extTaskMapper.insert(row);
             assigneeExtTaskIds.put(uid, row.getId());
         }
+        // E9 RequestLogType.CONSULTATION('a')：发出征询本身也是一条流转意见，与被征询人回复('b')同表不同 logType
+        writeHelper.appendLog(inst.getId(), host.getId(), host.getNodeKey(), AuthUtil.getUserId(),
+            WfApprovalLog.LOG_CONSULT, dto.getOpinion());
         // 写门禁变量：待回复人数 > 0
         processService.setProcessVariable(inst.getEngineInstId(), IWfConsultService.gateVarName(host.getId()), assignees.size());
         // 消息中心：给被征询人发「征询回复」通知（bizRefId=扩展行ID，前端据此直接回复）；
@@ -125,6 +132,9 @@ public class WfConsultServiceImpl implements IWfConsultService {
         mine.setOpinion(dto == null ? null : dto.getOpinion());
         mine.setOperateTime(new Date());
         extTaskMapper.updateById(mine);
+        // E9 RequestLogType.REPLY('b')：征询回复写入流转意见，前端「流转意见」按节点/时间即可看到
+        writeHelper.appendLog(host.getInstId(), host.getId(), host.getNodeKey(), AuthUtil.getUserId(),
+            WfApprovalLog.LOG_CONSULT_REPLY, dto == null ? null : dto.getOpinion());
         clearGateIfAllReplied(host, inst);
         // 消息中心：该被征询人的回复通知回写为已处理；若全部回复，宿主汇总通知也回写
         markConsultNoticeHandled(mine, "WF_CONSULT");
@@ -185,6 +195,15 @@ public class WfConsultServiceImpl implements IWfConsultService {
     public ConsultStatusVO status(Long taskId) {
         WfTask host = requireHost(taskId, "查询征询状态");
         ConsultStatusVO vo = new ConsultStatusVO();
+        // 下发流程定位信息：消息中心不能只给回复框，还要能打开流程表单（与 E9 流程提醒一致）
+        vo.setTaskId(host.getId());
+        vo.setInstanceId(host.getInstId());
+        vo.setNodeKey(host.getNodeKey());
+        WfInstance inst = host.getInstId() == null ? null : instanceMapper.selectById(host.getInstId());
+        if (inst != null) {
+            vo.setDefId(inst.getDefId());
+            vo.setTitle(inst.getTitle());
+        }
         List<WfExtTask> rows = extTaskMapper.selectList(Wrappers.<WfExtTask>lambdaQuery()
             .eq(WfExtTask::getBizTaskId, host.getId())
             .eq(WfExtTask::getType, WfExtTask.TYPE_CONSULT)

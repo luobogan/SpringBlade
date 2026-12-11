@@ -39,13 +39,17 @@ import java.util.Map;
  * }
  * }</pre>
  *
- * <p>设计原则：<b>读不到就返回「未配置/不限制」的默认值，绝不抛异常阻塞流转主链路。</b></p>
+ * <p>设计原则：<b>读不到就返回安全默认配置（如操作菜单默认四项），绝不抛异常阻塞流转主链路；
+ * 不再把「未配置」当作全部放行。</b></p>
  */
 @Slf4j
 public final class WfNodeSettingsUtil {
 
     private WfNodeSettingsUtil() {
     }
+
+    /** 未配置操作菜单时的默认集合（与设计器新建节点默认菜单一致） */
+    public static final List<String> DEFAULT_OPERATE_MENUS = List.of("submit", "save", "reject", "forward");
 
     // ---------------- 基础读取 ----------------
 
@@ -201,23 +205,25 @@ public final class WfNodeSettingsUtil {
     /**
      * 操作菜单：该节点允许的操作集合（submit/reject/forward/sign/opinion/attach/print/urge）。
      *
-     * @return 未配置时返回 {@code null}，表示「不限制（按系统默认全部可用）」；配置过则返回具体集合（可能为空=全部禁用）
+     * @return 未配置时返回 {@link #DEFAULT_OPERATE_MENUS}（提交/保存/退回/转发），
+     *         不再把未配置当作「全部可用」；配置过则返回具体集合（空集合=全部禁用）
      */
     public static List<String> operateMenus(WfProcessNode node) {
         if (node == null) {
-            return null;
+            return DEFAULT_OPERATE_MENUS;
         }
         Map<String, Object> m = setting(node.getExtJson(), "operateMenu");
         if (!m.containsKey("menus")) {
-            return null;
+            return DEFAULT_OPERATE_MENUS;
         }
-        return list(node.getExtJson(), "operateMenu", "menus");
+        List<String> configured = list(node.getExtJson(), "operateMenu", "menus");
+        return configured == null ? DEFAULT_OPERATE_MENUS : configured;
     }
 
-    /** 是否允许某个操作（未配置菜单时不限制） */
+    /** 是否允许某个操作（未配置菜单时按默认四项放行，非全量） */
     public static boolean allowOperate(WfProcessNode node, String menu) {
         List<String> menus = operateMenus(node);
-        return menus == null || menus.contains(menu);
+        return menus != null && menus.contains(menu);
     }
 
     // ---- E9 第二套菜单「其他流程参与人」（operateMenu.participantItems）----
