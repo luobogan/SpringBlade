@@ -32,6 +32,8 @@ import org.springframework.web.bind.annotation.*;
 public class ParamPublicController extends BladeController {
 
 	private final IParamService paramService;
+	/** T3-4: 租户级配置层（feature config），优先于旧 blade_param */
+	private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
 	/**
 	 * 公开获取参数值（无需登录，用于登录页等场景，支持按租户隔离）
@@ -43,6 +45,19 @@ public class ParamPublicController extends BladeController {
 	public R<String> publicValue(@RequestParam String paramKey, @RequestParam(required = false, defaultValue = "000000") String tenantId) {
 		BladeTenantHolder.setIgnore(true);
 		try {
+			// T3-4: 先查租户级配置层（captcha_mode 等公共开关统一走 feature config）
+			try {
+				String featureValue = jdbcTemplate.queryForObject(
+					"SELECT config_value FROM blade_tenant_feature_config "
+						+ "WHERE config_key=? AND tenant_id IN (?, '*') AND status=1 AND is_deleted=0 "
+						+ "ORDER BY CASE WHEN tenant_id=? THEN 0 ELSE 1 END LIMIT 1",
+					String.class, paramKey, tenantId, tenantId);
+				if (featureValue != null && !featureValue.isBlank()) {
+					return R.data(featureValue);
+				}
+			} catch (org.springframework.dao.EmptyResultDataAccessException ignore) {
+				// 配置层无值 → 回退 blade_param
+			}
 			String effectiveKey = paramKey + ":" + tenantId;
 			QueryWrapper<Param> qw = new QueryWrapper<>();
 			qw.eq("param_key", effectiveKey);

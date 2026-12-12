@@ -30,6 +30,15 @@ public interface IProcessService {
     String startInstance(String procKey, String bizKey, Map<String, Object> variables);
 
     /**
+     * 按租户发起引擎流程实例（P1-T1-4）。
+     *
+     * <p>共享引擎下同一 procKey 可部署多个租户的定义；必须按 tenantId 解析，
+     * 否则会跨租户跑错定义。等价于 Flowable
+     * {@code runtimeService.startProcessInstanceByKeyAndTenantId()}。</p>
+     */
+    String startInstance(String procKey, String bizKey, String tenantId, Map<String, Object> variables);
+
+    /**
      * 按**流程定义ID**发起引擎流程实例（方案 §3 —— 定义级隔离的技术根）。
      *
      * <p>与 {@link #startInstance} 的区别：后者由引擎解析「该 key 的<b>最新部署</b>」，

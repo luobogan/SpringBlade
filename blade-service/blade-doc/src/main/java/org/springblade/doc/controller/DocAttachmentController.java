@@ -72,6 +72,12 @@ public class DocAttachmentController {
     @PostMapping("/rename")
     @Operation(summary = "重命名附件", description = "canManage 校验")
     public R<DocImageFile> rename(@RequestParam Long id, @RequestParam String fileName) {
+        // T3-3: 文件归属租户校验（防跨租户按 fileId 操作）
+        var attach = attachmentService.getById(id);
+        if (attach == null) {
+            return R.fail("附件不存在");
+        }
+        org.springblade.common.tenant.FileTenantGuard.verify(attach.getTenantId(), String.valueOf(id), "rename");
         return R.data(attachmentService.rename(id, fileName));
     }
 
@@ -81,6 +87,12 @@ public class DocAttachmentController {
     public R<Boolean> delete(@RequestParam Long id,
                              @RequestParam(required = false) Boolean physical) {
         // 未显式传 physical 时，取引擎设置 attach_delete_physical（默认 1=同时删物理文件，0=只删记录保留文件）
+        // T3-3: 文件归属租户校验
+        var attach = attachmentService.getById(id);
+        if (attach == null) {
+            return R.fail("附件不存在");
+        }
+        org.springblade.common.tenant.FileTenantGuard.verify(attach.getTenantId(), String.valueOf(id), "delete");
         boolean del = physical != null
             ? physical
             : !"0".equals(settingService.get("attach_delete_physical", "1"));

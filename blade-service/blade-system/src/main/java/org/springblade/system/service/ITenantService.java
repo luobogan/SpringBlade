@@ -89,6 +89,12 @@ public interface ITenantService extends BaseService<Tenant> {
 	List<Tenant> selectList(Tenant tenant);
 
 	/**
+	 * 租户树（T2-1）：全量树节点，前端按 parentId 组装。
+	 * 超管可见全部，其他用户仅见当前租户及其祖先链。
+	 */
+	List<Tenant> selectTree();
+
+	/**
 	 * 根据租户ID获取租户名称
 	 *
 	 * @param tenantId 租户ID

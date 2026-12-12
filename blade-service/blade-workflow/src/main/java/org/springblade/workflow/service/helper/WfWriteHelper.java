@@ -343,7 +343,11 @@ public class WfWriteHelper {
                 // 【去 wf_ 表 · 2026-11-09】优先按 BIZ_TASK_ID_ 反查 ACT 取引擎任务ID，
                 // 不再依赖 wf_task.engine_task_id；查不到（如台账尚未投影）再回退台账。
                 try {
-                    engineTaskId = taskActReader.findEngineTaskIdByBizId(wfTaskId);
+                    // P1-T1-4: 以流程实例所属租户反查引擎任务，保证 ACT 查询带 TENANT_ID_
+                    final String instTenant = inst.getTenantId();
+                    engineTaskId = org.springblade.common.tenant.TenantContext.runAs(
+                        instTenant, "wf:resolveEngineTask:" + wfTaskId,
+                        () -> taskActReader.findEngineTaskIdByBizId(wfTaskId));
                 } catch (Exception e) {
                     log.warn("[WfWriteHelper] BIZ_TASK_ID_ 反查引擎任务失败，回退 wf_task 台账. wfTaskId={}, {}",
                         wfTaskId, e.getMessage());

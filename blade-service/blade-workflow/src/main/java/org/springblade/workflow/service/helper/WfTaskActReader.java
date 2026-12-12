@@ -118,21 +118,16 @@ public class WfTaskActReader {
      * @param alias 表别名（null 表示无别名，如单表 COUNT 查询）
      */
     private static void appendActTenant(StringBuilder sql, List<Object> args, String alias) {
-        String tenant = tenantOrNull();
-        if (tenant == null) {
-            log.warn("[blade-workflow] ACT 任务读源缺少租户上下文，本次查询未加租户过滤（多租户下可能串数据）");
-            return;
-        }
+        // P1-T1-4 fail-closed：无租户上下文直接拒绝，禁止静默读全表。
+        // 定时任务/后台查询须显式 TenantContext.runAs(tenantId, reason, ...)，SYSTEM 场景用 runAsSystem。
+        String tenant = org.springblade.common.tenant.TenantContext.requireTenantId();
         sql.append(" AND ").append(alias == null ? "TENANT_ID_" : alias + ".TENANT_ID_").append(" = ?");
         args.add(tenant);
     }
 
     /** 追加 {@code wf_*} 表租户过滤（列名 {@code tenant_id}，与 ACT 的 {@code TENANT_ID_} 不同）。 */
     private static void appendWfTenant(StringBuilder sql, List<Object> args, String alias) {
-        String tenant = tenantOrNull();
-        if (tenant == null) {
-            return;
-        }
+        String tenant = org.springblade.common.tenant.TenantContext.requireTenantId();
         sql.append(" AND ").append(alias).append(".tenant_id = ?");
         args.add(tenant);
     }
@@ -815,13 +810,16 @@ public class WfTaskActReader {
             return null;
         }
         String id = String.valueOf(bizTaskId);
+        String tenant = org.springblade.common.tenant.TenantContext.requireTenantId();
         List<String> ru = jdbcTemplate.queryForList(
-            "SELECT ID_ FROM ACT_RU_TASK WHERE BIZ_TASK_ID_ = ? LIMIT 1", String.class, id);
+            "SELECT ID_ FROM ACT_RU_TASK WHERE BIZ_TASK_ID_ = ? AND TENANT_ID_ = ? LIMIT 1",
+            String.class, id, tenant);
         if (!ru.isEmpty()) {
             return ru.get(0);
         }
         List<String> hi = jdbcTemplate.queryForList(
-            "SELECT ID_ FROM ACT_HI_TASKINST WHERE BIZ_TASK_ID_ = ? LIMIT 1", String.class, id);
+            "SELECT ID_ FROM ACT_HI_TASKINST WHERE BIZ_TASK_ID_ = ? AND TENANT_ID_ = ? LIMIT 1",
+            String.class, id, tenant);
         return hi.isEmpty() ? null : hi.get(0);
     }
 

@@ -41,6 +41,11 @@ public class TableNameContextHolder {
      * 只把受检异常包装为 RuntimeException，保证全局异常处理器能给出可读提示。</p>
      */
     public static <T> T executeWithTableName(String tableName, java.util.concurrent.Callable<T> callable) {
+        // T4-2: 动态表原生 SQL 绕过 MyBatis 插件，记录按租户解析的数据源决策。
+        // 当前全部 SHARED（enter/exit 为 no-op）；分库启用时在此 push/poll DynamicDataSourceContextHolder。
+        String previousDs = org.springblade.common.tenant.TenantDataSourceDecision.current();
+        org.springblade.common.tenant.TenantDataSourceDecision.enter(
+            org.springblade.core.tenant.TenantUtil.getTenantId());
         try {
             set(tableName);
             return callable.call();
@@ -51,6 +56,12 @@ public class TableNameContextHolder {
             throw new RuntimeException("动态表名操作异常", e);
         } finally {
             remove();
+            if (previousDs == null) {
+                org.springblade.common.tenant.TenantDataSourceDecision.exit();
+            } else {
+                // 嵌套场景恢复外层决策
+                org.springblade.common.tenant.TenantDataSourceDecision.restore(previousDs);
+            }
         }
     }
 

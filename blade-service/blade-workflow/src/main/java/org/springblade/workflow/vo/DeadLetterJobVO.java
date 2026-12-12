@@ -15,6 +15,9 @@ public class DeadLetterJobVO {
     @Schema(description = "死信作业ID")
     private String jobId;
 
+    @Schema(description = "租户ID（来自引擎 TENANT_ID_）")
+    private String tenantId;
+
     @Schema(description = "流程实例ID（可能为空，如流程级作业）")
     private String processInstanceId;
 

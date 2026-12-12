@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:wf="http://www.springblade.org/workflow"
+             targetNamespace="http://www.springblade.org/workflow"
+             id="definitions_tenantExchangeApproval">
+
+    <!-- P5 跨租户交换审批：协议发起 → 审批节点 → 结束
+         操作者由 wf:operator opType=17（创建人本人）配置，MI 集合变量由引擎内部注入，
+         外部启动流程无需传 wfMiAssignees_*（避免 serializable 变量被拒）。 -->
+    <process id="tenantExchangeApproval" name="跨租户交换审批" isExecutable="true">
+        <startEvent id="start" name="发起交换" flowable:initiator="initiator"/>
+        <userTask id="approve" name="目标租户审批" flowable:assignee="${initiator}">
+            <documentation>审批通过由 ExchangeService.deliver() 向目标租户投递资源</documentation>
+            <extensionElements>
+                <wf:node nodeType="1" signOrder="0" allowReject="1" autoApprove="0">
+                    <wf:operator opType="17" objId="" signOrder="0" bhxj="0"/>
+                </wf:node>
+            </extensionElements>
+        </userTask>
+        <endEvent id="end" name="结束"/>
+
+        <sequenceFlow id="f1" sourceRef="start" targetRef="approve"/>
+        <sequenceFlow id="f2" sourceRef="approve" targetRef="end"/>
+    </process>
+
+</definitions>

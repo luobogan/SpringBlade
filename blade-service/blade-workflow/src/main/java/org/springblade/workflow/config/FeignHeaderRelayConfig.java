@@ -34,7 +34,7 @@ public class FeignHeaderRelayConfig {
      * 注意：Servlet 的 getHeader 大小写不敏感，故同一语义的头只写一个名字，避免重复透传。
      */
     private static final String[] RELAY_HEADERS = {
-        "Blade-Auth", "Authorization", "X-Real-IP", "x-forwarded-for"
+        "Blade-Auth", "Authorization", "X-Real-IP", "x-forwarded-for", "Tenant-Id"
     };
 
     @Bean
@@ -44,6 +44,11 @@ public class FeignHeaderRelayConfig {
             HttpHeaders cached = BladeHttpHeadersContextHolder.get();
             if (cached != null && !cached.isEmpty()) {
                 cached.forEach((key, values) -> values.forEach(v -> template.header(key, v)));
+                // T1-2: 异步链路同样以显式租户上下文为准
+                String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
+                if (StringUtil.isNotBlank(ctxTenant)) {
+                    template.header("Tenant-Id", ctxTenant);
+                }
                 return;
             }
             // ② 同步链路：直接从当前请求透传
@@ -56,6 +61,12 @@ public class FeignHeaderRelayConfig {
                 if (StringUtil.isNotBlank(value)) {
                     template.header(name, value);
                 }
+            }
+            // 租户上下文兜底：异步/定时任务无 ServletRequest，但 TenantContext 可能已被 runAs 设置。
+            // 以显式上下文为准覆盖，避免下游落到隐式默认租户。
+            String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
+            if (StringUtil.isNotBlank(ctxTenant)) {
+                template.header("Tenant-Id", ctxTenant);
             }
         };
     }

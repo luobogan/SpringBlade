@@ -81,6 +81,35 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 			String tenantId = getTenantId(codes);
 			tenant.setTenantId(tenantId);
 
+			// T2-1 租户树默认值与校验
+			if (tenant.getParentId() == null) {
+				tenant.setParentId(0L);
+			}
+			if (tenant.getTenantType() == null || tenant.getTenantType().isBlank()) {
+				tenant.setTenantType("COMPANY");
+			}
+			if (tenant.getDataMode() == null || tenant.getDataMode().isBlank()) {
+				tenant.setDataMode("SHARED");
+			}
+			// DEDICATED 租户必须绑定数据源路由键，否则物理分库时无法路由
+			if ("DEDICATED".equalsIgnoreCase(tenant.getDataMode())
+				&& (tenant.getDatasourceKey() == null || tenant.getDatasourceKey().isBlank())) {
+				throw new org.springblade.core.log.exception.ServiceException("专属租户必须配置数据源路由键(datasourceKey)");
+			}
+			// 根据父租户推导层级路径与层级
+			String parentPath = "";
+			int level = 1;
+			if (tenant.getParentId() != null && tenant.getParentId() > 0) {
+				Tenant parent = baseMapper.selectById(tenant.getParentId());
+				if (parent == null) {
+					throw new org.springblade.core.log.exception.ServiceException("父租户不存在");
+				}
+				parentPath = parent.getTenantPath() == null ? "" : parent.getTenantPath();
+				level = (parent.getTenantLevel() == null ? 1 : parent.getTenantLevel()) + 1;
+			}
+			tenant.setTenantLevel(level);
+			tenant.setTenantPath(parentPath + "/" + tenantId);
+
 			// 在租户上下文内完成角色/部门/岗位/用户初始化
 			// 使用 mapper.insert 绕过 Service 层的租户拦截器，确保新租户数据能正确落库
 			TenantUtil.use(tenantId, () -> {
@@ -172,6 +201,40 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 		QueryWrapper<Tenant> queryWrapper = Condition.getQueryWrapper(tenant);
 		applyTenantScope(queryWrapper);
 		return list(queryWrapper);
+	}
+
+	@Override
+	public List<Tenant> selectTree() {
+		if (SecureUtil.isAdministrator()) {
+			return list(Wrappers.<Tenant>query().lambda()
+				.eq(Tenant::getIsDeleted, BladeConstant.DB_NOT_DELETED)
+				.orderByAsc(Tenant::getTenantLevel, Tenant::getId));
+		}
+		// 非超管：当前租户 + 祖先链（按 tenant_path 前缀匹配祖先）
+		Tenant self = getByTenantId(SecureUtil.getTenantId());
+		if (self == null || self.getTenantPath() == null || self.getTenantPath().isBlank()) {
+			return java.util.Collections.emptyList();
+		}
+		String path = self.getTenantPath();
+		return list(Wrappers.<Tenant>query().lambda()
+			.eq(Tenant::getIsDeleted, BladeConstant.DB_NOT_DELETED)
+			.in(Tenant::getTenantPath, buildAncestorPaths(path))
+			.orderByAsc(Tenant::getTenantLevel, Tenant::getId));
+	}
+
+	/** 由 /a/b/c 生成祖先路径列表 ['/a','/a/b','/a/b/c'] */
+	private static java.util.List<String> buildAncestorPaths(String path) {
+		String[] parts = path.split("/");
+		java.util.List<String> paths = new java.util.ArrayList<>();
+		StringBuilder sb = new StringBuilder();
+		for (String p : parts) {
+			if (p.isEmpty()) {
+				continue;
+			}
+			sb.append('/').append(p);
+			paths.add(sb.toString());
+		}
+		return paths;
 	}
 
 	/**

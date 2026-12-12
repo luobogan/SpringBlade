@@ -43,6 +43,11 @@ public class RedisMessageSubscriber implements MessageListener {
 		try {
 			MessageRealtimeEvent event = messageObjectMapper.readValue(message.getBody(), MessageRealtimeEvent.class);
 			log.debug("[REALTIME-RX] 收到集群广播 type={} userIds={} pattern={}", event.getType(), event.getUserIds(), pattern == null ? null : new String(pattern));
+			// T3-2 fail-closed：所有实时事件必须带 tenantId，缺失则丢弃（防跨租户串消息）。
+			if (event.getTenantId() == null || event.getTenantId().isBlank()) {
+				log.warn("[REALTIME-RX][DENY] 事件缺少 tenantId，丢弃. type={}", event.getType());
+				return;
+			}
 			if ("NEW_MESSAGE".equals(event.getType())) {
 				for (Long userId : event.getUserIds()) {
 					String uid = String.valueOf(userId);

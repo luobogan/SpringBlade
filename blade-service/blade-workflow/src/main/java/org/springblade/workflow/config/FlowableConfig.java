@@ -117,7 +117,16 @@ public class FlowableConfig {
 
     @Bean
     public SpringProcessEngineConfiguration processEngineConfiguration() throws Exception {
+        // BLADE-PATCH BEGIN §15.3-A: 注入 Blade 租户上下文桥接（引擎构建前必须完成）
+        org.flowable.common.engine.impl.tenant.CurrentTenant.setTenantContext(
+            new BladeFlowableTenantContext());
+        // SpringBlade 流程引擎用 ArrayList 注入 MI 集合变量 wfMiAssignees_<nodeKey>，
+        // Flowable 8.1 默认 serializableVariableTypeMode=DISABLED 会拒绝写入 →
+        // 交换审批/所有会签流程启动即失败。显式 ENABLED（fork patch 必备）。
+        // BLADE-PATCH END
         SpringProcessEngineConfiguration configuration = new SpringProcessEngineConfiguration();
+        configuration.setSerializableVariableTypeMode(
+            org.flowable.variable.service.impl.types.SerializableVariableTypeMode.ENABLED);
         configuration.setDataSource(dataSource);
         configuration.setTransactionManager(transactionManager);
         // 关键修复：显式指定 databaseCatalog。Flowable 的 isTablePresent() 在 databaseCatalog 为 null 时，

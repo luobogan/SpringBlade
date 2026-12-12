@@ -252,7 +252,17 @@ public class WfDefinitionController {
     @PreAuth(WorkflowConstant.HAS_AUTH)
     @Operation(summary = "定义详情", description = "发起页据此校验「已发布 + 当前激活版本」；只读，登录即可")
     public R<WfProcessDefinition> detail(@PathVariable("id") Long id) {
-        return R.data(definitionService.detail(id));
+        WfProcessDefinition def = definitionService.detail(id);
+        if (def == null) {
+            return R.data(null);
+        }
+        // P1-T1-3: 按 ID 查询校验租户归属，防止跨租户越权读取定义（含 BPMN XML）
+        try {
+            org.springblade.common.tenant.TenantOwnershipUtil.verify(def.getTenantId(), "wf:definition:detail");
+        } catch (org.springblade.common.tenant.TenantOwnershipUtil.TenantAccessDeniedException e) {
+            return R.fail(403, e.getMessage());
+        }
+        return R.data(def);
     }
 
     @GetMapping("/list")

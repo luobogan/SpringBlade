@@ -53,10 +53,21 @@ public class ProcessServiceImpl implements IProcessService {
 
     @Override
     public String startInstance(String procKey, String bizKey, Map<String, Object> variables) {
+        return startInstance(procKey, bizKey, null, variables);
+    }
+
+    @Override
+    public String startInstance(String procKey, String bizKey, String tenantId, Map<String, Object> variables) {
         Map<String, Object> vars = (variables == null) ? new HashMap<>(8) : variables;
-        ProcessInstance instance = runtimeService.startProcessInstanceByKey(procKey, bizKey, vars);
-        log.info("[blade-workflow] 引擎发起流程. procKey={}, bizKey={}, engineInstId={}",
-            procKey, bizKey, instance.getId());
+        ProcessInstance instance;
+        if (tenantId != null && !tenantId.isBlank()) {
+            // 共享引擎按租户解析定义，避免跨租户跑错 procKey 的部署版本
+            instance = runtimeService.startProcessInstanceByKeyAndTenantId(procKey, bizKey, vars, tenantId);
+        } else {
+            instance = runtimeService.startProcessInstanceByKey(procKey, bizKey, vars);
+        }
+        log.info("[blade-workflow] 引擎发起流程. procKey={}, bizKey={}, tenant={}, engineInstId={}",
+            procKey, bizKey, tenantId, instance.getId());
         return instance.getId();
     }
 
@@ -570,6 +581,7 @@ public class ProcessServiceImpl implements IProcessService {
         for (org.flowable.job.api.Job j : jobs) {
             org.springblade.workflow.vo.DeadLetterJobVO vo = new org.springblade.workflow.vo.DeadLetterJobVO();
             vo.setJobId(j.getId());
+            vo.setTenantId(j.getTenantId());
             vo.setProcessInstanceId(j.getProcessInstanceId());
             vo.setProcessDefinitionId(j.getProcessDefinitionId());
             vo.setElementId(j.getElementId());

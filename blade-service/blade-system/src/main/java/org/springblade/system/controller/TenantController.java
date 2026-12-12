@@ -127,6 +127,15 @@ public class TenantController extends BladeController {
 	}
 
 	/**
+	 * 租户树（T2-1）：返回全量树节点（超管）或当前租户及祖先链，前端按 parentId 组装。
+	 */
+	@GetMapping("/tree")
+	@Operation(summary = "租户树", description = "租户层级结构，用于树形管理")
+	public R<List<Tenant>> tree() {
+		return R.data(tenantService.selectTree());
+	}
+
+	/**
 	 * 自定义分页
 	 */
 	@GetMapping("/page")
@@ -182,7 +191,8 @@ public class TenantController extends BladeController {
 		if (user == null || Func.isEmpty(user.getTenantId())) {
 			return R.data(false);
 		}
-		return R.data(BladeConstant.ADMIN_TENANT_ID.equals(user.getTenantId()));
+		// P1-T1-3: 平台超管 = 系统租户 + administrator 角色码（不再依赖 roleName 字符串包含）。
+		return R.data(org.springblade.common.tenant.PlatformAdminUtil.isPlatformAdmin());
 	}
 
 	/**

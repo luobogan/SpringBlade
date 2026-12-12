@@ -38,12 +38,13 @@ public interface MessageRealtimePublisher {
 	void publishNewMessage(Long sessionId, String tenantId, MessageVO message, List<Long> userIds);
 
 	/**
-	 * 发布未读红点更新
+	 * 发布未读红点更新（T3-1/T3-2：频道与事件均带 tenantId，防跨租户串消息）
 	 *
-	 * @param userId 用户ID
-	 * @param unread 未读聚合
+	 * @param tenantId 租户ID（不可为空）
+	 * @param userId   用户ID
+	 * @param unread   未读聚合
 	 */
-	void publishUnread(Long userId, UnreadCountVO unread);
+	void publishUnread(String tenantId, Long userId, UnreadCountVO unread);
 
 	/**
 	 * 发布已读回执事件（会话内其他成员已读后，通知发送方刷新「已读/未读」）

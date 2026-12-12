@@ -609,7 +609,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
         String engineInstId = (procDefId != null && !procDefId.isBlank())
             ? processService.startInstanceById(procDefId, bizKey, vars)
-            : processService.startInstance(engineKey, bizKey, vars);
+            : processService.startInstance(engineKey, bizKey,
+                def != null ? def.getTenantId() : null, vars);
 
         // R-D：结构化启动日志——记录「哪一版在跑」，便于出事后回溯（procDefId 即 Flowable 版本身份）。
         log.info("[blade-workflow][start] 发起流程: instanceId={}, defId={}, procKey={}, tenant={}, procDefId={}, gray={}, engineMatched={}, billInitiated={}, bizKey={}",

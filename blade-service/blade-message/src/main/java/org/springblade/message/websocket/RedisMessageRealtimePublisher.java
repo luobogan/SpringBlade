@@ -42,6 +42,10 @@ public class RedisMessageRealtimePublisher implements MessageRealtimePublisher {
 
 	@Override
 	public void publishNewMessage(Long sessionId, String tenantId, MessageVO message, List<Long> userIds) {
+		if (tenantId == null || tenantId.isBlank()) {
+			log.warn("[REALTIME] publishNewMessage 缺少 tenantId，事件丢弃");
+			return;
+		}
 		MessageRealtimeEvent event = new MessageRealtimeEvent();
 		event.setType("NEW_MESSAGE");
 		event.setSessionId(sessionId);
@@ -52,17 +56,29 @@ public class RedisMessageRealtimePublisher implements MessageRealtimePublisher {
 	}
 
 	@Override
-	public void publishUnread(Long userId, UnreadCountVO unread) {
+	public void publishUnread(String tenantId, Long userId, UnreadCountVO unread) {
+		// T3-1: 频道与事件都带 tenantId，避免两租户同 userId 串消息
+		String tenant = (tenantId == null || tenantId.isBlank())
+			? org.springblade.core.secure.utils.SecureUtil.getTenantId() : tenantId;
+		if (tenant == null || tenant.isBlank()) {
+			log.warn("[REALTIME] publishUnread 缺少租户上下文，事件丢弃（防跨租户串消息）");
+			return;
+		}
 		MessageRealtimeEvent event = new MessageRealtimeEvent();
 		event.setType("UNREAD");
+		event.setTenantId(tenant);
 		event.setUserId(userId);
 		event.setUnread(unread);
-		publish(CHANNEL_PREFIX + "unread:" + userId, event);
+		publish(CHANNEL_PREFIX + "unread:" + tenant + ":" + userId, event);
 	}
 
 	@Override
 	public void publishRead(Long sessionId, String tenantId, List<Long> userIds) {
 		if (userIds == null || userIds.isEmpty()) {
+			return;
+		}
+		if (tenantId == null || tenantId.isBlank()) {
+			log.warn("[REALTIME] publishRead 缺少 tenantId，事件丢弃");
 			return;
 		}
 		MessageRealtimeEvent event = new MessageRealtimeEvent();

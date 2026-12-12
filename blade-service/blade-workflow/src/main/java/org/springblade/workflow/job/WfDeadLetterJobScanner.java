@@ -110,22 +110,33 @@ public class WfDeadLetterJobScanner {
         if (userIds.isEmpty()) {
             return;
         }
-        try {
-            NoticeSendDTO dto = new NoticeSendDTO();
-            dto.setTenantId("000000");
-            dto.setUserIds(userIds);
-            dto.setContentType(4);
-            dto.setBizRefType("WF_DEADLETTER");
-            dto.setBizRefId(String.valueOf(deadLetters.size()));
-            dto.setContent("【流程告警】检测到 " + deadLetters.size() + " 个死信作业，流程台账可能漏更新，请及时处理");
-            R<Boolean> r = noticeClient.sendToUsers(dto);
-            if (r == null || !Boolean.TRUE.equals(r.getData())) {
-                log.warn("[deadletter-alarm] 死信告警通知投递未成功. resp={}", r);
+        // 按 job 的 TENANT_ID_ 分组：死信可能来自多个租户，告警必须按各自租户上下文发送。
+        // 无 tenantId 的历史 job 归到 SYSTEM，显式声明而非隐式落到默认租户。
+        java.util.Map<String, Long> byTenant = deadLetters.stream().collect(Collectors.groupingBy(
+            d -> (d.getTenantId() == null || d.getTenantId().isBlank())
+                ? org.springblade.common.tenant.TenantContext.SYSTEM_TENANT_ID : d.getTenantId(),
+            Collectors.counting()));
+        byTenant.forEach((tenantId, count) -> {
+            try {
+                org.springblade.common.tenant.TenantContext.runAs(tenantId, "scheduled:wfDeadLetterAlarm", () -> {
+                    NoticeSendDTO dto = new NoticeSendDTO();
+                    dto.setTenantId(tenantId);
+                    dto.setUserIds(userIds);
+                    dto.setContentType(4);
+                    dto.setBizRefType("WF_DEADLETTER");
+                    dto.setBizRefId(String.valueOf(count));
+                    dto.setContent("【流程告警】租户 " + tenantId + " 检测到 " + count + " 个死信作业，流程台账可能漏更新，请及时处理");
+                    R<Boolean> r = noticeClient.sendToUsers(dto);
+                    if (r == null || !Boolean.TRUE.equals(r.getData())) {
+                        log.warn("[deadletter-alarm] 死信告警通知投递未成功. tenant={} resp={}", tenantId, r);
+                    }
+                    return null;
+                });
+            } catch (Exception e) {
+                // 通知失败不影响引擎与告警日志
+                log.warn("[deadletter-alarm] 死信告警通知投递异常（已记录日志告警）. tenant={} err={}", tenantId, e.getMessage());
             }
-        } catch (Exception e) {
-            // 通知失败不影响引擎与告警日志
-            log.warn("[deadletter-alarm] 死信告警通知投递异常（已记录日志告警）. err={}", e.getMessage());
-        }
+        });
     }
 
     private boolean acquireLock(Connection conn) {

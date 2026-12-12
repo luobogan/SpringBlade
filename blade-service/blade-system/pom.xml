@@ -44,6 +44,11 @@
             <groupId>org.springblade</groupId>
             <artifactId>blade-message-api</artifactId>
         </dependency>
+        <!-- P5：跨租户交换投递表单数据到目标租户 -->
+        <dependency>
+            <groupId>org.springblade</groupId>
+            <artifactId>blade-formmode-api</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

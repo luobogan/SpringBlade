@@ -33,7 +33,7 @@ public class FeignHeaderRelayConfig {
      * 注意：Servlet 的 getHeader 大小写不敏感，故同一语义的头只写一个名字，避免重复透传。
      */
     private static final String[] RELAY_HEADERS = {
-        "Blade-Auth", "Authorization", "X-Real-IP", "x-forwarded-for"
+        "Blade-Auth", "Authorization", "X-Real-IP", "x-forwarded-for", "Tenant-Id"
     };
 
     @Bean
@@ -43,6 +43,10 @@ public class FeignHeaderRelayConfig {
             HttpHeaders cached = BladeHttpHeadersContextHolder.get();
             if (cached != null && !cached.isEmpty()) {
                 cached.forEach((key, values) -> values.forEach(v -> template.header(key, v)));
+                String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
+                if (StringUtil.isNotBlank(ctxTenant)) {
+                    template.header("Tenant-Id", ctxTenant);
+                }
                 return;
             }
             // ② 同步链路：直接从当前请求透传
@@ -55,6 +59,10 @@ public class FeignHeaderRelayConfig {
                 if (StringUtil.isNotBlank(value)) {
                     template.header(name, value);
                 }
+            }
+            String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
+            if (StringUtil.isNotBlank(ctxTenant)) {
+                template.header("Tenant-Id", ctxTenant);
             }
         };
     }

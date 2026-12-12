@@ -330,7 +330,7 @@ public class MessageServiceImpl extends BaseServiceImpl<org.springblade.message.
 				sessionMemberMapper.updateById(member);
 			}
 		}
-		realtimePublisher.publishUnread(userId, unreadCount(userId));
+		realtimePublisher.publishUnread(user.getTenantId(), userId, unreadCount(userId));
 		return true;
 	}
 
@@ -419,7 +419,7 @@ public class MessageServiceImpl extends BaseServiceImpl<org.springblade.message.
 			member.setUnreadCount(0);
 			sessionMemberMapper.updateById(member);
 		}
-		realtimePublisher.publishUnread(user.getUserId(), unreadCount(user.getUserId()));
+		realtimePublisher.publishUnread(user.getTenantId(), user.getUserId(), unreadCount(user.getUserId()));
 
 		// 已读回执：通知会话内其他成员刷新自己发出消息的「已读/未读」标记
 		List<Long> otherIds = sessionMemberMapper.selectList(
