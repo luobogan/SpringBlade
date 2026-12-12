@@ -33,6 +33,7 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -89,7 +90,17 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		if (claims == null) {
 			return unAuth(resp, "请求未授权");
 		}
-		return chain.filter(exchange);
+		// P1-T1-1：从 JWT 注入确定性租户头，覆盖客户端可伪造的 Tenant-Id。
+		// JWT 是签发时写入的权威租户；下游服务以 Tenant-Id 作为租户上下文唯一来源。
+		String jwtTenantId = claims.get("tenant_id", String.class);
+		if (StringUtils.isBlank(jwtTenantId)) {
+			log.warn("[TenantGuard] JWT 缺少 tenant_id claim, path={}", path);
+			return unAuth(resp, "令牌缺少租户信息,鉴权失败");
+		}
+		ServerHttpRequest tenantRequest = exchange.getRequest().mutate()
+			.header("Tenant-Id", jwtTenantId)
+			.build();
+		return chain.filter(exchange.mutate().request(tenantRequest).build());
 	}
 
 	private boolean isSkip(String path) {

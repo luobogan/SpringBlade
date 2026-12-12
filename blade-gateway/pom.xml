@@ -33,6 +33,13 @@
                     <groupId>org.springblade</groupId>
                     <artifactId>blade-core-launch</artifactId>
                 </exclusion>
+                <!-- 网关是 WebFlux 应用，不加载 blade-starter-tenant 传递的
+                     blade-core-tool.MessageConfiguration（implements WebMvcConfigurer，
+                     在无 spring-webmvc 的网关里会导致启动失败）。网关只透传 Tenant-Id 头。 -->
+                <exclusion>
+                    <groupId>org.springblade</groupId>
+                    <artifactId>blade-starter-tenant</artifactId>
+                </exclusion>
             </exclusions>
         </dependency>
         <!--Spring-->

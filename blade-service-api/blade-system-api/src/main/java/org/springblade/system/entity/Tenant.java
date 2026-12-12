@@ -86,5 +86,40 @@ public class Tenant extends BaseEntity {
 	@Schema(description = "产品包ID")
 	private Long packageId;
 
+	/** 账号数量上限 */
+	@Schema(description = "账号数量上限")
+	private Integer accountNumber;
+
+	/** 到期时间（历史为 varchar(20)，保持 String 口径） */
+	@Schema(description = "到期时间")
+	private String expireTime;
+
+	/** 状态：1=启用 0=停用（由 BaseEntity.status 映射，这里不重复声明） */
+
+	// ===== T2-1 租户树与生命周期 =====
+
+	/** 父租户ID，0=根租户 */
+	@Schema(description = "父租户ID，0=根租户")
+	private Long parentId;
+
+	/** 租户层级路径 /root/child/... */
+	@Schema(description = "租户层级路径")
+	private String tenantPath;
+
+	/** 租户层级，根=1 */
+	@Schema(description = "租户层级")
+	private Integer tenantLevel;
+
+	/** 租户类型 COMPANY/DEPARTMENT/BU */
+	@Schema(description = "租户类型")
+	private String tenantType;
+
+	/** 数据模式 SHARED/DEDICATED/PLATFORM */
+	@Schema(description = "数据模式")
+	private String dataMode;
+
+	/** 专属数据源路由键（DEDICATED 时必填） */
+	@Schema(description = "专属数据源路由键")
+	private String datasourceKey;
 
 }
