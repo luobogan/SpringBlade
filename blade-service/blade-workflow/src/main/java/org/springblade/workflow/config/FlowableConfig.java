@@ -21,6 +21,7 @@ import org.springblade.workflow.listener.WfBizCallbackListener;
 import org.springblade.workflow.listener.WfMiEmptyGuardListener;
 import org.springblade.workflow.listener.WfProcessNoticeListener;
 import org.springblade.workflow.listener.WfEngineAutoTodoBridgeListener;
+import org.springblade.workflow.engine.behavior.WfMergeActivityBehaviorFactory;
 
 import javax.sql.DataSource;
 import java.io.File;
@@ -76,6 +77,10 @@ public class FlowableConfig {
     /** S6 ScriptTask 沙箱脚本开关：true=向引擎注册带 SecureASTCustomizer 白名单的 Groovy 引擎 */
     @Value("${blade.workflow.compat.s6-script-task-enabled:false}")
     private boolean s6ScriptTaskEnabled;
+
+    /** E9 风格并行汇聚开关：true 时注册自定义 parallelGateway behavior */
+    @Value("${blade.workflow.merge-join.enabled:false}")
+    private boolean mergeJoinEnabled;
 
     private final DataSource dataSource;
     private final PlatformTransactionManager transactionManager;
@@ -182,6 +187,12 @@ public class FlowableConfig {
         configuration.setHistory("audit");
         // 禁止异步历史：HISTORIC_* 事件跨事务写入，开启后存在漏派风险（方案 C §3.4 要求保持关闭）
         configuration.setAsyncHistoryEnabled(false);
+        // E9 风格并行汇聚：仅在灰度开关开启时替换 parallelGateway behavior；
+        // 关闭时不注入任何自定义工厂，完全沿用 Flowable 原生全汇聚行为。
+        if (mergeJoinEnabled) {
+            configuration.setActivityBehaviorFactory(new WfMergeActivityBehaviorFactory());
+            log.info("[FlowableConfig] 已注册并行汇聚自定义 behavior（merge-join.enabled=true）");
+        }
         // ⚠️ 历史（方案C 阶段2）：曾要求 WfStateProjector 真实反写时把
         // WfEngineEventListener.isFailOnException() 置 true（台账写失败即回滚引擎，C1 强一致）。
         // 【批次 1 / 2026-11-10 订正】任务级补偿已改为直写 ACT、wf_task 运行时零写入，

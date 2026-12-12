@@ -27,6 +27,7 @@ import org.flowable.bpmn.model.EventDefinition;
 import org.flowable.bpmn.model.ManualTask;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.bpmn.model.Gateway;
+import org.flowable.bpmn.model.FlowNode;
 import org.flowable.bpmn.model.ComplexGateway;
 import org.flowable.bpmn.model.EventGateway;
 import org.flowable.bpmn.model.ParallelGateway;
@@ -163,6 +164,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
      */
     @Value("${blade.workflow.engine-multi-instance.enabled:false}")
     private boolean multiInstanceEnabled;
+    /** E9 风格并行汇聚（通过分支数合并）总开关；默认关闭，行为与现状完全一致 */
+    @Value("${blade.workflow.merge-join.enabled:false}")
+    private boolean mergeJoinEnabled;
     /** 跨服务清理节点布局（form_layout）用 */
     private final IFormmodeClient formmodeClient;
 
@@ -600,6 +604,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             String deployXml = injectLinkConditions(def.getBpmnXml(), links(defId));
             // 「生成编号」出口：给勾选的 sequenceFlow 注入 take 监听，真正经过该出口时才取号
             deployXml = injectNumberTakeListeners(deployXml);
+            // 并行汇聚：给入向 sequenceFlow 注入分支标记监听，供自定义 behavior 去重
+            deployXml = injectMergeTakeListeners(deployXml);
             // 再归一化「引擎无法执行 / 本平台未实现」的元素（如画布「发送通知」sendTask）为自动通过，
             // 否则 Flowable 语义校验在部署期直接拒绝（发送任务缺 flowable:type/operation → 500）
             deployXml = neutralizeForDeploy(deployXml);
@@ -660,6 +666,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         // ⚠️ 必须把 BPMN 的 <process id> 一并改成 testKey（见 neutralizeForTest(_, testKey)），
         //    否则引擎里不存在 __test 这个流程 key，测试发起会报 no process definition。
         String deployXml = neutralizeForTest(injectLinkConditions(def.getBpmnXml(), links(defId)), testKey);
+        // 并行汇聚分支标记监听（与正式部署同口径）
+        deployXml = injectMergeTakeListeners(deployXml);
         // 会签/或签/依次下沉多实例（开关默认关闭，与正式部署同口径）
         deployXml = applyMultiInstanceIfEnabled(deployXml, defId);
         // E1 ServiceTask 自动执行：测试部署与正式部署同口径注入（开关默认关）
@@ -2891,6 +2899,60 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         if (hasParallelFork && !hasParallelJoin) {
             WfNoticeContext.add("流程中存在并行网关分叉但找不到汇聚网关，分支可能悬挂");
         }
+        if (mergeJoinEnabled) {
+            validateMergeJoinConfig(process);
+        }
+    }
+
+    /**
+     * E9 风格汇聚配置校验：第一版只允许 parallelGateway join 配置 mergeType=3，
+     * passNum 必须是 1 到 incoming 数量的整数。开关关闭时完全跳过，保持原有行为。
+     */
+    private void validateMergeJoinConfig(Process process) {
+        for (FlowElement element : process.getFlowElements()) {
+            if (!(element instanceof FlowNode node)) {
+                continue;
+            }
+            BpmnExtensionUtil.WfNodeExt ext = BpmnExtensionUtil.readNode(node);
+            if (ext == null || ext.mergeType == null || ext.mergeType.isBlank()) {
+                continue;
+            }
+            int mergeType = intOrDefault(ext.mergeType, 0);
+            boolean parallelJoin = element instanceof ParallelGateway
+                && ((ParallelGateway) element).getIncomingFlows().size() > 1;
+            String label = (node.getName() == null || node.getName().isBlank())
+                ? node.getId() : (node.getName() + "(" + node.getId() + ")");
+            if (!parallelJoin && mergeType != 0) {
+                throw new ServiceException("节点【" + label + "】配置了节点属性（分叉合并），但只有并行汇聚网关支持该配置");
+            }
+            if (!parallelJoin) {
+                continue;
+            }
+            if (mergeType != 0 && mergeType != 3 && mergeType != 5) {
+                throw new ServiceException("汇聚网关【" + label + "】的节点属性暂不支持，仅支持“一般”“通过分支数合并”“比例合并”");
+            }
+            int passNum = intOrDefault(ext.passNum, 0);
+            if (mergeType == 3) {
+                int incoming = ((ParallelGateway) element).getIncomingFlows().size();
+                if (passNum < 1 || passNum > incoming) {
+                    throw new ServiceException("汇聚网关【" + label + "】的通过分支数必须是 1-" + incoming + " 的整数");
+                }
+            }
+            if (mergeType == 5 && (passNum < 1 || passNum > 100)) {
+                throw new ServiceException("汇聚网关【" + label + "】的通过比例必须是 1-100 的整数");
+            }
+        }
+    }
+
+    private int intOrDefault(String value, int defaultValue) {
+        if (value == null || value.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 
     /**
@@ -3093,6 +3155,75 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             log.warn("[wf-number] 出口取号监听器注入失败，使用原 BPMN 部署: {}", e.getMessage());
             return bpmnXml;
         }
+    }
+
+    /**
+     * 给并行汇聚网关的入向 sequenceFlow 注入分支标记监听器。
+     * 开关关闭或未配置 mergeType=3 时原样返回，保证零行为变化。
+     */
+    private String injectMergeTakeListeners(String bpmnXml) {
+        if (!mergeJoinEnabled || bpmnXml == null || bpmnXml.isBlank()) {
+            return bpmnXml;
+        }
+        try {
+            BpmnXMLConverter converter = new BpmnXMLConverter();
+            BpmnModel model = converter.convertToBpmnModel(
+                () -> new ByteArrayInputStream(bpmnXml.getBytes(StandardCharsets.UTF_8)), false, false);
+            int injected = 0;
+            for (FlowElement fe : model.getMainProcess().getFlowElements()) {
+                // 并行 fork：进入时递增 generation，出口记录本轮实际产生的分支
+                if (fe instanceof ParallelGateway fork && fork.getOutgoingFlows().size() > 1) {
+                    injected += addFlowableListener(fork, "start", "${wfMergeForkListener}");
+                }
+                if (!(fe instanceof SequenceFlow flow)) {
+                    continue;
+                }
+                FlowElement source = flow.getSourceRef() == null ? null
+                    : model.getMainProcess().getFlowElement(flow.getSourceRef());
+                if (source instanceof ParallelGateway
+                    && ((ParallelGateway) source).getOutgoingFlows().size() > 1) {
+                    injected += addFlowableListener(flow, "take", "${wfMergeForkBranchListener}");
+                }
+                if (flow.getTargetRef() == null) {
+                    continue;
+                }
+                FlowElement target = model.getMainProcess().getFlowElement(flow.getTargetRef());
+                if (!(target instanceof ParallelGateway)
+                    || ((ParallelGateway) target).getIncomingFlows().size() <= 1) {
+                    continue;
+                }
+                BpmnExtensionUtil.WfNodeExt targetExt =
+                    BpmnExtensionUtil.readNode((org.flowable.bpmn.model.BaseElement) target);
+                if (targetExt == null
+                    || (!"3".equals(targetExt.mergeType) && !"5".equals(targetExt.mergeType))) {
+                    continue;
+                }
+                injected += addFlowableListener(flow, "take", "${wfMergeFlowTakeListener}");
+            }
+            if (injected == 0) {
+                return bpmnXml;
+            }
+            byte[] out = converter.convertToXML(model);
+            log.info("[wf-merge] 汇聚分支标记监听器注入完成 count={}", injected);
+            return new String(out, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            log.warn("[wf-merge] 汇聚分支标记监听器注入失败，使用原 BPMN 部署: {}", e.getMessage());
+            return bpmnXml;
+        }
+    }
+
+    private int addFlowableListener(FlowElement node, String event, String implementation) {
+        boolean exists = node.getExecutionListeners().stream()
+            .anyMatch(l -> event.equals(l.getEvent()) && implementation.equals(l.getImplementation()));
+        if (exists) {
+            return 0;
+        }
+        FlowableListener listener = new FlowableListener();
+        listener.setEvent(event);
+        listener.setImplementationType(ImplementationType.IMPLEMENTATION_TYPE_DELEGATEEXPRESSION);
+        listener.setImplementation(implementation);
+        node.getExecutionListeners().add(listener);
+        return 1;
     }
 
     /**

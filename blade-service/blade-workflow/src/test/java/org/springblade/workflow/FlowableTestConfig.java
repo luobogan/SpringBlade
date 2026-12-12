@@ -10,6 +10,9 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springblade.workflow.config.FlowableConfig;
+import org.springblade.workflow.engine.behavior.WfMergeFlowTakeListener;
+import org.springblade.workflow.engine.behavior.WfMergeForkListener;
+import org.springblade.workflow.engine.behavior.WfMergeForkBranchListener;
 import org.springblade.workflow.service.impl.ProcessServiceImpl;
 
 import javax.sql.DataSource;
@@ -36,6 +39,7 @@ public class FlowableTestConfig {
 		PropertySourcesPlaceholderConfigurer configurer = new PropertySourcesPlaceholderConfigurer();
 		Properties props = new Properties();
 		props.setProperty("blade.flowable.database-schema-update", "true");
+		props.setProperty("blade.workflow.merge-join.enabled", "true");
 		configurer.setProperties(props);
 		return configurer;
 	}
@@ -58,6 +62,21 @@ public class FlowableTestConfig {
 	@Bean
 	public ResourcePatternResolver resourcePatternResolver() {
 		return new PathMatchingResourcePatternResolver();
+	}
+
+	@Bean
+	public WfMergeFlowTakeListener wfMergeFlowTakeListener() {
+		return new WfMergeFlowTakeListener();
+	}
+
+	@Bean
+	public WfMergeForkListener wfMergeForkListener() {
+		return new WfMergeForkListener();
+	}
+
+	@Bean
+	public WfMergeForkBranchListener wfMergeForkBranchListener() {
+		return new WfMergeForkBranchListener();
 	}
 
 }

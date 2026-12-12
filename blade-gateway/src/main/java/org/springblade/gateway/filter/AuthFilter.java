@@ -16,10 +16,13 @@
 package org.springblade.gateway.filter;
 
 import com.alibaba.nacos.common.utils.StringUtils;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
+<<<<<<< .merge_file_nVSr4I
 import java.util.List;
+=======
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+>>>>>>> .merge_file_joqPyS
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.launch.props.BladeProperties;
@@ -31,6 +34,7 @@ import org.springblade.gateway.utils.JwtUtil;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -42,7 +46,8 @@ import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 
-import static org.springblade.gateway.utils.JwtCrypto.BLADE_CRYPTO_AES_KEY;
+import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PRIVATE_KEY;
+import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PUBLIC_KEY;
 
 /**
  * 鉴权认证
@@ -54,7 +59,7 @@ import static org.springblade.gateway.utils.JwtCrypto.BLADE_CRYPTO_AES_KEY;
 @AllArgsConstructor
 public class AuthFilter implements GlobalFilter, Ordered {
 	private final AuthProperties authProperties;
-	private final ObjectMapper objectMapper;
+	private final JsonMapper jsonMapper;
 	private final BladeProperties bladeProperties;
 	private final AntPathMatcher antPathMatcher = new AntPathMatcher();
 
@@ -83,7 +88,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		String token = JwtUtil.getToken(auth);
 		//校验 加密Token 合法性
 		if (JwtUtil.isCrypto(auth)) {
-			token = JwtCrypto.decryptToString(token, bladeProperties.getEnvironment().getProperty(BLADE_CRYPTO_AES_KEY));
+			Environment environment = bladeProperties.getEnvironment();
+			token = JwtCrypto.decryptToString(token, environment.getProperty(BLADE_AUTH_PUBLIC_KEY), environment.getProperty(BLADE_AUTH_PRIVATE_KEY));
 		}
 		Claims claims = JwtUtil.parseJWT(token);
 		if (claims == null) {
@@ -120,8 +126,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		resp.getHeaders().add("Content-Type", "application/json;charset=UTF-8");
 		String result = "";
 		try {
-			result = objectMapper.writeValueAsString(ResponseProvider.unAuth(msg));
-		} catch (JsonProcessingException e) {
+			result = jsonMapper.writeValueAsString(ResponseProvider.unAuth(msg));
+		} catch (JacksonException e) {
 			log.error(e.getMessage(), e);
 		}
 		DataBuffer buffer = resp.bufferFactory().wrap(result.getBytes(StandardCharsets.UTF_8));
