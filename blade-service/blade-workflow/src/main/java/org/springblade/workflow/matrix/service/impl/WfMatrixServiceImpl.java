@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
-import org.springblade.core.mp.base.TenantEntity;
+import org.springblade.core.tenant.mp.TenantEntity;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.workflow.entity.WfProcessDefinition;
 import org.springblade.workflow.matrix.entity.WfMatrix;

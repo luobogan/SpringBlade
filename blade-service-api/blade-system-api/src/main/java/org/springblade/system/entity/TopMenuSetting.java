@@ -18,12 +18,13 @@ package org.springblade.system.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.springblade.core.mp.base.TenantEntity;
+import org.springblade.core.tenant.mp.TenantEntity;
 
 import java.io.Serial;
 
@@ -46,21 +47,21 @@ public class TopMenuSetting extends TenantEntity {
 	 */
 	@Schema(description = "主键")
 	@TableId(value = "id", type = IdType.ASSIGN_ID)
-	@JsonSerialize(using = ToStringSerializer.class)
+	@JsonFormat(shape = JsonFormat.Shape.STRING)
 	private Long id;
 
 	/**
 	 * 顶部菜单ID
 	 */
 	@Schema(description = "顶部菜单ID")
-	@JsonSerialize(using = ToStringSerializer.class)
+	@JsonFormat(shape = JsonFormat.Shape.STRING)
 	private Long topMenuId;
 
 	/**
 	 * 应用ID
 	 */
 	@Schema(description = "应用ID")
-	@JsonSerialize(using = ToStringSerializer.class)
+	@JsonFormat(shape = JsonFormat.Shape.STRING)
 	private Long appId;
 
 	/**

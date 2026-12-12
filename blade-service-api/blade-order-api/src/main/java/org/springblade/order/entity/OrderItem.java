@@ -3,7 +3,7 @@ package org.springblade.order.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.springblade.core.mp.base.TenantEntity;
+import org.springblade.core.tenant.mp.TenantEntity;
 
 import java.math.BigDecimal;
 

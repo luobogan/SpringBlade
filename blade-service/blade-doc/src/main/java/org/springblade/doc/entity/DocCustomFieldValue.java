@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.springblade.core.mp.base.TenantEntity;
+import org.springblade.core.tenant.mp.TenantEntity;
 
 /**
  * 自定义字段值（对应 既有规范 cus_fielddata）：加密字段存密文（isEncrypted=1）。

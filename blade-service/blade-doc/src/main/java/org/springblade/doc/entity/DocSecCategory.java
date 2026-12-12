@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.springblade.core.mp.base.TenantEntity;
+import org.springblade.core.tenant.mp.TenantEntity;
 
 /**
  * 子目录（对应 既有规范 DocSecCategory）：承载目录属性、编号、版本、模板、审批流、水印等开关。

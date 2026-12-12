@@ -73,9 +73,16 @@ class WfAddSignOrchestrationTest {
 	@Mock private WfTaskActDirectWriter directWriter;
 	@Mock private WfApprovalLogMapper logMapper;
 	@Mock private WfWriteHelper writeHelper;
+	@Mock private org.springblade.workflow.service.IProcessService processService;
+	@Mock private org.springblade.workflow.service.helper.WfSeqIdGenerator seqIdGenerator;
 
 	@InjectMocks
 	private WfTaskServiceImpl taskService;
+
+	@org.junit.jupiter.api.BeforeEach
+	void injectSeqIdGenerator() {
+		org.springframework.test.util.ReflectionTestUtils.setField(taskService, "seqIdGenerator", seqIdGenerator);
+	}
 
 	private static final Long TASK_ID = 9000000000001000321L;
 	private static final Long INST_ID = 9000000000000000321L;
@@ -127,6 +134,7 @@ class WfAddSignOrchestrationTest {
 		inst.setEngineInstId(ENGINE_INST);
 		inst.setDefId(2108446420618047490L);
 		when(instanceMapper.selectById(INST_ID)).thenReturn(inst);
+		when(seqIdGenerator.nextId()).thenReturn(990000000000000001L);
 
 		// 引擎任务快照：加签前=[RT_MI_1]，加签后=[RT_MI_1, RT_MI_NEW]
 		Task oldT = mockTask("RT_MI_1", "676", NODE);

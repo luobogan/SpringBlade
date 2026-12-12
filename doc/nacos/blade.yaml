@@ -212,10 +212,10 @@ blade:
     #使用 @org.springblade.test.Sm2KeyGenerator 获取,用于国密sm2解密,前端无需配置
     private-key: 00ac7fde22ecf5a764ea69b7ca8205383d98e7459e765bc1bd092f62c5f85267f9
   token:
-    #使用 @org.springblade.test.SignKeyGenerator 获取
-    sign-key: qHJlcyzQ7YoGmHA7wZzvioTKYzYMaugG
-    #使用 @org.springblade.test.SignKeyGenerator 获取
-    aes-key: hJtodEd1qzJX9UOB9RBFdWk9KrAb59fH
+    #使用 @org.springblade.test.SignKeyGenerator 获取；保留本地默认值以便旧环境直接启动
+    sign-key: ${BLADE_TOKEN_SIGN_KEY:qHJlcyzQ7YoGmHA7wZzvioTKYzYMaugG}
+    #v5.1 起框架不再使用 aes-key；保留环境变量形式兼容旧配置，未设置时不影响启动
+    aes-key: ${BLADE_TOKEN_CRYPTO_KEY:hJtodEd1qzJX9UOB9RBFdWk9KrAb59fH}
   #jackson配置
   jackson:
     #null自动转空值

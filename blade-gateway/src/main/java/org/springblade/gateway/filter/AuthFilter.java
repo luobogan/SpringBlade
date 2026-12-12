@@ -17,12 +17,6 @@ package org.springblade.gateway.filter;
 
 import com.alibaba.nacos.common.utils.StringUtils;
 import io.jsonwebtoken.Claims;
-<<<<<<< .merge_file_nVSr4I
-import java.util.List;
-=======
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
->>>>>>> .merge_file_joqPyS
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.launch.props.BladeProperties;
@@ -43,8 +37,11 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PRIVATE_KEY;
 import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PUBLIC_KEY;
