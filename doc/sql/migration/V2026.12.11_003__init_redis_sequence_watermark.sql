@@ -1,0 +1,15 @@
+-- P5: Redis 按表发号水位初始化（必须 SET 字符串，不能用 bladeRedis.set() 写 Java 序列化对象）
+-- 代码只做 INCR；水位由运维/迁移在部署前用本脚本对应的 Redis 命令初始化。
+--
+-- Redis 命令（在 redis-cli 执行，密码 123456）：
+--   AUTH 123456
+--   SET blade:id:seq:blade_tenant_exchange_agreement 4000000035
+--   SET blade:id:seq:blade_tenant_exchange_record    4000000035
+--   SET blade:id:seq:blade_tenant_exchange_log       4000000035
+--   SET blade:id:seq:blade_template_package          4000000035
+--   SET blade:id:seq:blade_template_subscription     4000000035
+--
+-- 校验：GET 返回字符串 "4000000035"，INCR 返回 4000000036。
+-- 注意：若 key 已存在且为 Java 序列化字节（历史错误写入），必须先 DEL 再 SET。
+-- 本文件是 SQL 侧说明；实际 Redis 命令见 doc/md/tenant-p5-exchange-acceptance.md。
+SELECT 'see Redis SET commands in header' AS note;
