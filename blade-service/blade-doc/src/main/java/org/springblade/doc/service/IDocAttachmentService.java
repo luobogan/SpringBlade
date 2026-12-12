@@ -9,6 +9,9 @@ import java.util.List;
  */
 public interface IDocAttachmentService {
 
+    /** 按ID取附件（用于文件归属租户校验） */
+    DocImageFile getById(Long id);
+
     /** 附件列表（canRead 校验） */
     List<DocImageFile> list(Long docId);
 

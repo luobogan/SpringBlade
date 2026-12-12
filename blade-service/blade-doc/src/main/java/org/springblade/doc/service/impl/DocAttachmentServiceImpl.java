@@ -39,6 +39,11 @@ public class DocAttachmentServiceImpl implements IDocAttachmentService {
     private final DocProperties properties;
 
     @Override
+    public DocImageFile getById(Long id) {
+        return imageFileMapper.selectById(id);
+    }
+
+    @Override
     public List<DocImageFile> list(Long docId) {
         if (!permissionService.canRead(docId)) {
             throw new ServiceException("无权限查看该文档");
