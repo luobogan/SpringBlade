@@ -1,0 +1,120 @@
+diff --git a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/IProcessService.java b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/IProcessService.java
+index a8831eb..a460ece 100644
+--- a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/IProcessService.java
++++ b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/IProcessService.java
+@@ -28,6 +28,15 @@ public interface IProcessService {
+      */
+     String startInstance(String procKey, String bizKey, Map<String, Object> variables);
+ 
++    /**
++     * 按租户发起引擎流程实例（P1-T1-4）。
++     *
++     * <p>共享引擎下同一 procKey 可部署多个租户的定义；必须按 tenantId 解析，
++     * 否则会跨租户跑错定义。等价于 Flowable
++     * {@code runtimeService.startProcessInstanceByKeyAndTenantId()}。</p>
++     */
++    String startInstance(String procKey, String bizKey, String tenantId, Map<String, Object> variables);
++
+     /**
+      * 按**流程定义ID**发起引擎流程实例（方案 §3 —— 定义级隔离的技术根）。
+      *
+diff --git a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/helper/WfTaskActReader.java b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/helper/WfTaskActReader.java
+index 8119787..45dc612 100644
+--- a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/helper/WfTaskActReader.java
++++ b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/helper/WfTaskActReader.java
+@@ -118,21 +118,16 @@ public class WfTaskActReader {
+      * @param alias 表别名（null 表示无别名，如单表 COUNT 查询）
+      */
+     private static void appendActTenant(StringBuilder sql, List<Object> args, String alias) {
+-        String tenant = tenantOrNull();
+-        if (tenant == null) {
+-            log.warn("[blade-workflow] ACT 任务读源缺少租户上下文，本次查询未加租户过滤（多租户下可能串数据）");
+-            return;
+-        }
++        // P1-T1-4 fail-closed：无租户上下文直接拒绝，禁止静默读全表。
++        // 定时任务/后台查询须显式 TenantContext.runAs(tenantId, reason, ...)，SYSTEM 场景用 runAsSystem。
++        String tenant = org.springblade.common.tenant.TenantContext.requireTenantId();
+         sql.append(" AND ").append(alias == null ? "TENANT_ID_" : alias + ".TENANT_ID_").append(" = ?");
+         args.add(tenant);
+     }
+ 
+     /** 追加 {@code wf_*} 表租户过滤（列名 {@code tenant_id}，与 ACT 的 {@code TENANT_ID_} 不同）。 */
+     private static void appendWfTenant(StringBuilder sql, List<Object> args, String alias) {
+-        String tenant = tenantOrNull();
+-        if (tenant == null) {
+-            return;
+-        }
++        String tenant = org.springblade.common.tenant.TenantContext.requireTenantId();
+         sql.append(" AND ").append(alias).append(".tenant_id = ?");
+         args.add(tenant);
+     }
+@@ -772,13 +767,16 @@ public class WfTaskActReader {
+             return null;
+         }
+         String id = String.valueOf(bizTaskId);
++        String tenant = org.springblade.common.tenant.TenantContext.requireTenantId();
+         List<String> ru = jdbcTemplate.queryForList(
+-            "SELECT ID_ FROM ACT_RU_TASK WHERE BIZ_TASK_ID_ = ? LIMIT 1", String.class, id);
++            "SELECT ID_ FROM ACT_RU_TASK WHERE BIZ_TASK_ID_ = ? AND TENANT_ID_ = ? LIMIT 1",
++            String.class, id, tenant);
+         if (!ru.isEmpty()) {
+             return ru.get(0);
+         }
+         List<String> hi = jdbcTemplate.queryForList(
+-            "SELECT ID_ FROM ACT_HI_TASKINST WHERE BIZ_TASK_ID_ = ? LIMIT 1", String.class, id);
++            "SELECT ID_ FROM ACT_HI_TASKINST WHERE BIZ_TASK_ID_ = ? AND TENANT_ID_ = ? LIMIT 1",
++            String.class, id, tenant);
+         return hi.isEmpty() ? null : hi.get(0);
+     }
+ 
+diff --git a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/ProcessServiceImpl.java b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/ProcessServiceImpl.java
+index 4530aaf..f367146 100644
+--- a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/ProcessServiceImpl.java
++++ b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/ProcessServiceImpl.java
+@@ -52,10 +52,21 @@ public class ProcessServiceImpl implements IProcessService {
+ 
+     @Override
+     public String startInstance(String procKey, String bizKey, Map<String, Object> variables) {
++        return startInstance(procKey, bizKey, null, variables);
++    }
++
++    @Override
++    public String startInstance(String procKey, String bizKey, String tenantId, Map<String, Object> variables) {
+         Map<String, Object> vars = (variables == null) ? new HashMap<>(8) : variables;
+-        ProcessInstance instance = runtimeService.startProcessInstanceByKey(procKey, bizKey, vars);
+-        log.info("[blade-workflow] 引擎发起流程. procKey={}, bizKey={}, engineInstId={}",
+-            procKey, bizKey, instance.getId());
++        ProcessInstance instance;
++        if (tenantId != null && !tenantId.isBlank()) {
++            // 共享引擎按租户解析定义，避免跨租户跑错 procKey 的部署版本
++            instance = runtimeService.startProcessInstanceByKeyAndTenantId(procKey, bizKey, vars, tenantId);
++        } else {
++            instance = runtimeService.startProcessInstanceByKey(procKey, bizKey, vars);
++        }
++        log.info("[blade-workflow] 引擎发起流程. procKey={}, bizKey={}, tenant={}, engineInstId={}",
++            procKey, bizKey, tenantId, instance.getId());
+         return instance.getId();
+     }
+ 
+@@ -569,6 +580,7 @@ public class ProcessServiceImpl implements IProcessService {
+         for (org.flowable.job.api.Job j : jobs) {
+             org.springblade.workflow.vo.DeadLetterJobVO vo = new org.springblade.workflow.vo.DeadLetterJobVO();
+             vo.setJobId(j.getId());
++            vo.setTenantId(j.getTenantId());
+             vo.setProcessInstanceId(j.getProcessInstanceId());
+             vo.setProcessDefinitionId(j.getProcessDefinitionId());
+             vo.setElementId(j.getElementId());
+diff --git a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/WfInstanceServiceImpl.java b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/WfInstanceServiceImpl.java
+index e928675..69ae324 100644
+--- a/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/WfInstanceServiceImpl.java
++++ b/blade-service/blade-workflow/src/main/java/org/springblade/workflow/service/impl/WfInstanceServiceImpl.java
+@@ -607,7 +607,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
+         }
+         String engineInstId = (procDefId != null && !procDefId.isBlank())
+             ? processService.startInstanceById(procDefId, bizKey, vars)
+-            : processService.startInstance(engineKey, bizKey, vars);
++            : processService.startInstance(engineKey, bizKey,
++                def != null ? def.getTenantId() : null, vars);
+ 
+         // R-D：结构化启动日志——记录「哪一版在跑」，便于出事后回溯（procDefId 即 Flowable 版本身份）。
+         log.info("[blade-workflow][start] 发起流程: instanceId={}, defId={}, procKey={}, tenant={}, procDefId={}, gray={}, engineMatched={}, billInitiated={}, bizKey={}",
