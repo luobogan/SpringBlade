@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import org.springblade.core.mp.base.TenantEntity;
+import org.springblade.core.tenant.mp.TenantEntity;
 
 /** 跨租户交换协议（T5-1） */
 @Data

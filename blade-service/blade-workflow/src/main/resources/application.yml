@@ -165,6 +165,12 @@ blade:
       # ⚠️ 仅改本开关【不会】改写已部署定义，必须再调 POST /definition/admin/redeploy-mi 重新部署才对新建实例生效。
       # ⚠️ 在途实例不受影响（Flowable 绑定创建时的流程定义版本），回退改回 false 即可。
       enabled: true
+    merge-join:
+      # 风格并行汇聚总开关：第一版仅支持 mergeType=3（通过分支数合并）+ parallelGateway join。
+      # true  = 发布门禁校验汇聚配置，运行期由自定义 ActivityBehavior 按阈值放行；
+      # false = 完全沿用原生 parallelGateway 全汇聚行为，wf:node@mergeType/@passNum 仅作历史数据。
+      # ⚠️ 仅改开关不会改写已部署 BPMN；必须重新部署流程定义才对新实例生效，在途实例不受影响。
+      enabled: true
     mi-empty-guard:
       # MI 空集合守卫（2026-10-09 产品拍板）：多实例节点进入时集合变量为空/未注入（操作者未配置、
       # 人员离职、opType=18 依赖的 starter/manager_id 失效）→ 引擎按 0 实例展开 = 节点被静默跳过。

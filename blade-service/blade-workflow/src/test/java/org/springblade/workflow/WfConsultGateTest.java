@@ -50,6 +50,7 @@ class WfConsultGateTest {
     @Mock private WfProcessNodeMapper nodeMapper;
     @Mock private IProcessService processService;
     @Mock private WfTaskBizResolver bizResolver;
+    @Mock private org.springblade.workflow.service.helper.WfWriteHelper writeHelper;
 
     @InjectMocks private WfConsultServiceImpl service;
 
@@ -103,7 +104,9 @@ class WfConsultGateTest {
     void duplicateConsultRejected() {
         when(bizResolver.resolve(9001L)).thenReturn(host());
         when(instanceMapper.selectById(7001L)).thenReturn(inst());
-        when(extTaskMapper.selectCount(any())).thenReturn(2L);
+        WfExtTask pending = new WfExtTask();
+        pending.setAssignee(676L);
+        when(extTaskMapper.selectList(any())).thenReturn(java.util.List.of(pending));
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.consult(9001L, dto()));
         assertTrue(ex.getMessage().contains("已有未回复"));

@@ -242,10 +242,8 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             org.springblade.workflow.freeflow.WfFreeNodeContext.load(freeNodeMapper, inst.getId()), node, nodeKey);
         List<String> allowMenus = WfNodeSettingsUtil.operateMenus(node);
         vo.setAllowMenus(allowMenus);
-        // 「未配置=不限制」必须显式标记：blade 全局 HTTP 转换器 nullToEmpty=true（默认开）会把
-        // null List 序列化成 []，前端若用 allowMenus==null 判断「未配置」永远不成立，
-        // 未配置节点会被误判为「全部禁用」→ 写操作按钮（提交/退回…）整体消失
-        // （dev 实测：测试页手动提交开始节点后，首个审批节点只剩「保存」）。
+        // 未配置操作菜单时 operateMenus() 返回默认四项（提交/保存/退回/转发），不再全部放行；
+        // allowMenusUnset 仅为兼容旧响应保留，前端遇到 true 也按默认四项处理。
         vo.setAllowMenusUnset(allowMenus == null);
         // E9 第二套菜单（其他参与人）同口径下发，显式 unset 规避 nullToEmpty
         java.util.List<java.util.Map<String, Object>> participantMenus =
@@ -356,10 +354,8 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             }
             List<String> allowMenus = WfNodeSettingsUtil.operateMenus(node);
         vo.setAllowMenus(allowMenus);
-        // 「未配置=不限制」必须显式标记：blade 全局 HTTP 转换器 nullToEmpty=true（默认开）会把
-        // null List 序列化成 []，前端若用 allowMenus==null 判断「未配置」永远不成立，
-        // 未配置节点会被误判为「全部禁用」→ 写操作按钮（提交/退回…）整体消失
-        // （dev 实测：测试页手动提交开始节点后，首个审批节点只剩「保存」）。
+        // 未配置操作菜单时 operateMenus() 返回默认四项（提交/保存/退回/转发），不再全部放行；
+        // allowMenusUnset 仅为兼容旧响应保留，前端遇到 true 也按默认四项处理。
         vo.setAllowMenusUnset(allowMenus == null);
             java.util.List<java.util.Map<String, Object>> participantMenus =
                 WfNodeSettingsUtil.participantItems(node);

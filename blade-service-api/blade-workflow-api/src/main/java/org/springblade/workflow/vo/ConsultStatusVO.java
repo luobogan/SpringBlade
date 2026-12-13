@@ -27,6 +27,17 @@ public class ConsultStatusVO implements Serializable {
     @Schema(description = "被征询人明细（用户ID + 回复状态）")
     private List<ConsultantVO> consultants;
 
+    /** 宿主任务ID（可被 requireHost 反查，前端回复/收回仍用消息里的 bizRefId） */
+    private Long taskId;
+    /** 流程实例ID：消息中心据此打开流程表单 */
+    private Long instanceId;
+    /** 流程定义ID */
+    private Long defId;
+    /** 发起征询的节点Key */
+    private String nodeKey;
+    /** 流程标题 */
+    private String title;
+
     @Data
     @Schema(description = "被征询人回复状态")
     public static class ConsultantVO implements Serializable {

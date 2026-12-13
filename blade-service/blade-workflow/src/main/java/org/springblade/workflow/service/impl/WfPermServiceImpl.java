@@ -149,13 +149,17 @@ public class WfPermServiceImpl implements IWfPermService {
         FieldPermVO vo = new FieldPermVO();
         vo.setScope(scope);
         vo.setFieldName(field);
-        if (visible == null && editable == null && required == null) {
-            // BPMN 仅携带 perm（旧格式/历史回填）→ 按 perm 反推三维度，向后兼容
+        if (visible == null && editable == null) {
+            // BPMN 历史格式常只写 perm + required="0"，visible/editable 缺省不是「隐藏」；
+            // 先按 perm 反推三维度，再让显式 required 覆盖，避免整片字段被误判为隐藏。
             vo.applyPerm(toInt(perm));
+            if (required != null && !required.isBlank()) {
+                vo.setRequired(Boolean.TRUE.equals(toBool(required)));
+            }
         } else {
-            vo.setVisible(toBool(visible));
-            vo.setEditable(toBool(editable));
-            vo.setRequired(toBool(required));
+            vo.setVisible(Boolean.TRUE.equals(toBool(visible)));
+            vo.setEditable(Boolean.TRUE.equals(toBool(editable)));
+            vo.setRequired(Boolean.TRUE.equals(toBool(required)));
             vo.setPerm(vo.derivePerm());
         }
         return vo;

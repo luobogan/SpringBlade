@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.secure.utils.AuthUtil;
+import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.message.constant.MessageConstant;
 import org.springblade.message.dto.NoticeBizStateDTO;
@@ -12,6 +13,7 @@ import org.springblade.message.dto.NoticeSendDTO;
 import org.springblade.message.feign.INoticeClient;
 import org.springblade.workflow.dto.ConsultDTO;
 import org.springblade.workflow.dto.ConsultReplyDTO;
+import org.springblade.workflow.entity.WfApprovalLog;
 import org.springblade.workflow.entity.WfExtTask;
 import org.springblade.workflow.entity.WfInstance;
 import org.springblade.workflow.entity.WfTask;
@@ -20,16 +22,22 @@ import org.springblade.workflow.mapper.WfInstanceMapper;
 import org.springblade.workflow.service.IProcessService;
 import org.springblade.workflow.service.IWfConsultService;
 import org.springblade.workflow.service.helper.WfTaskBizResolver;
+import org.springblade.workflow.service.helper.WfWriteHelper;
 import org.springblade.workflow.utils.WfAuthUtil;
 import org.springblade.workflow.utils.WfNodeSettingsUtil;
+import org.springblade.system.user.feign.IUserClient;
+import org.springblade.system.user.vo.UserVO;
 import org.springblade.workflow.vo.ConsultStatusVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 意见征询服务实现（E9 consult* 六个码）。
@@ -52,6 +60,10 @@ public class WfConsultServiceImpl implements IWfConsultService {
     private final WfTaskBizResolver bizResolver;
     /** 消息中心通知客户端：征询发出/回复/收回的通知投递与状态回写 */
     private final INoticeClient noticeClient;
+    /** 流转意见唯一写入口：征询 a/b 与普通审批意见共用 ACT_HI_COMMENT 意见源（E9 口径） */
+    private final WfWriteHelper writeHelper;
+    /** 用户中心：重复发出征询时把待回复人ID翻译成姓名 */
+    private final IUserClient userClient;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -69,9 +81,10 @@ public class WfConsultServiceImpl implements IWfConsultService {
             throw new ServiceException("流程实例不存在");
         }
         // 同一宿主任务已有未回复的征询 → 拒绝重复发出（E9 亦不允许对征询中的记录再征询）
-        long pending = countPending(host);
-        if (pending > 0) {
-            throw new ServiceException("当前任务已有未回复的意见征询（" + pending + " 人），请先等待回复或收回");
+        List<WfExtTask> pending = pendingRows(host);
+        if (!pending.isEmpty()) {
+            throw new ServiceException("当前任务已有未回复的意见征询（" + pending.size() + " 人）："
+                + pendingConsultNames(pending) + "，请先等待回复或收回");
         }
         String needFeedback = Boolean.TRUE.equals(dto.getNeedFeedback()) ? "1" : "0";
         java.util.Map<Long, Long> assigneeExtTaskIds = new java.util.LinkedHashMap<>();
@@ -92,6 +105,9 @@ public class WfConsultServiceImpl implements IWfConsultService {
             extTaskMapper.insert(row);
             assigneeExtTaskIds.put(uid, row.getId());
         }
+        // E9 RequestLogType.CONSULTATION('a')：发出征询本身也是一条流转意见，与被征询人回复('b')同表不同 logType
+        writeHelper.appendLog(inst.getId(), host.getId(), host.getNodeKey(), AuthUtil.getUserId(),
+            WfApprovalLog.LOG_CONSULT, dto.getOpinion());
         // 写门禁变量：待回复人数 > 0
         processService.setProcessVariable(inst.getEngineInstId(), IWfConsultService.gateVarName(host.getId()), assignees.size());
         // 消息中心：给被征询人发「征询回复」通知（bizRefId=扩展行ID，前端据此直接回复）；
@@ -125,6 +141,9 @@ public class WfConsultServiceImpl implements IWfConsultService {
         mine.setOpinion(dto == null ? null : dto.getOpinion());
         mine.setOperateTime(new Date());
         extTaskMapper.updateById(mine);
+        // E9 RequestLogType.REPLY('b')：征询回复写入流转意见，前端「流转意见」按节点/时间即可看到
+        writeHelper.appendLog(host.getInstId(), host.getId(), host.getNodeKey(), AuthUtil.getUserId(),
+            WfApprovalLog.LOG_CONSULT_REPLY, dto == null ? null : dto.getOpinion());
         clearGateIfAllReplied(host, inst);
         // 消息中心：该被征询人的回复通知回写为已处理；若全部回复，宿主汇总通知也回写
         markConsultNoticeHandled(mine, "WF_CONSULT");
@@ -185,6 +204,15 @@ public class WfConsultServiceImpl implements IWfConsultService {
     public ConsultStatusVO status(Long taskId) {
         WfTask host = requireHost(taskId, "查询征询状态");
         ConsultStatusVO vo = new ConsultStatusVO();
+        // 下发流程定位信息：消息中心不能只给回复框，还要能打开流程表单（与 E9 流程提醒一致）
+        vo.setTaskId(host.getId());
+        vo.setInstanceId(host.getInstId());
+        vo.setNodeKey(host.getNodeKey());
+        WfInstance inst = host.getInstId() == null ? null : instanceMapper.selectById(host.getInstId());
+        if (inst != null) {
+            vo.setDefId(inst.getDefId());
+            vo.setTitle(inst.getTitle());
+        }
         List<WfExtTask> rows = extTaskMapper.selectList(Wrappers.<WfExtTask>lambdaQuery()
             .eq(WfExtTask::getBizTaskId, host.getId())
             .eq(WfExtTask::getType, WfExtTask.TYPE_CONSULT)
@@ -305,6 +333,41 @@ public class WfConsultServiceImpl implements IWfConsultService {
             .eq(WfExtTask::getBizTaskId, host.getId())
             .eq(WfExtTask::getType, WfExtTask.TYPE_CONSULT)
             .eq(WfExtTask::getStatus, WfExtTask.STATUS_PENDING));
+    }
+
+    /**
+     * 待回复人姓名：一次 Feign 批量查询，失败降级为用户ID，保证提醒始终能列人。
+     */
+    private String pendingConsultNames(List<WfExtTask> pending) {
+        List<Long> ids = pending.stream()
+            .map(WfExtTask::getAssignee)
+            .filter(Objects::nonNull)
+            .distinct()
+            .sorted()
+            .toList();
+        if (ids.isEmpty()) {
+            return "未知人员";
+        }
+        Map<Long, String> names = new LinkedHashMap<>();
+        ids.forEach(id -> names.put(id, String.valueOf(id)));
+        try {
+            String csv = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+            R<List<UserVO>> r = userClient.names(csv);
+            if (r != null && r.isSuccess() && r.getData() != null) {
+                for (UserVO u : r.getData()) {
+                    if (u == null || u.getId() == null) {
+                        continue;
+                    }
+                    String name = u.getName() != null && !u.getName().isBlank() ? u.getName() : u.getAccount();
+                    if (name != null && !name.isBlank()) {
+                        names.put(u.getId(), name);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 查询征询待回复人姓名失败（降级为ID）. {}", e.getMessage());
+        }
+        return ids.stream().map(names::get).collect(Collectors.joining("、"));
     }
 
     private long countPending(WfTask host) {
