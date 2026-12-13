@@ -15,7 +15,7 @@
  */
 package org.springblade.message.websocket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import java.util.List;
 import org.springframework.context.annotation.Configuration;
@@ -23,13 +23,14 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.messaging.converter.ByteArrayMessageConverter;
-import org.springframework.messaging.converter.MappingJackson2MessageConverter;
+import org.springframework.messaging.converter.JacksonJsonMessageConverter;
 import org.springframework.messaging.converter.MessageConverter;
 import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 消息中心 WebSocket 配置（STOMP over SockJS）
@@ -40,10 +41,10 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class MessageWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-	private final ObjectMapper objectMapper;
+	private final ObjectProvider<JsonMapper> jsonMapperProvider;
 
-	public MessageWebSocketConfig(ObjectMapper objectMapper) {
-		this.objectMapper = objectMapper;
+	public MessageWebSocketConfig(ObjectProvider<JsonMapper> jsonMapperProvider) {
+		this.jsonMapperProvider = jsonMapperProvider;
 	}
 
 	@Bean
@@ -59,8 +60,8 @@ public class MessageWebSocketConfig implements WebSocketMessageBrokerConfigurer 
 	public boolean configureMessageConverters(List<MessageConverter> messageConverters) {
 		messageConverters.add(new StringMessageConverter());
 		messageConverters.add(new ByteArrayMessageConverter());
-		MappingJackson2MessageConverter jackson = new MappingJackson2MessageConverter();
-		jackson.setObjectMapper(objectMapper);
+		JsonMapper jsonMapper = jsonMapperProvider.getIfAvailable(() -> JsonMapper.builder().build());
+		JacksonJsonMessageConverter jackson = new JacksonJsonMessageConverter(jsonMapper);
 		messageConverters.add(jackson);
 		return true;
 	}

@@ -92,15 +92,26 @@ public class WfMergeParallelGatewayActivityBehavior extends ParallelGatewayActiv
             }
             List<ExecutionEntity> skippedBranches = new ArrayList<>(
                 executionEntityManager.findChildExecutionsByProcessInstanceId(execution.getProcessInstanceId()));
+            List<ExecutionEntity> skippedLeaves = new ArrayList<>();
+            List<ExecutionEntity> skippedParents = new ArrayList<>();
             for (ExecutionEntity skipped : skippedBranches) {
                 if (skipped.getId().equals(execution.getId())
                     || skipped.getId().equals(execution.getProcessInstanceId())
-                    || joinedIds.contains(skipped.getId())
-                    || !skipped.isActive()) {
+                    || joinedIds.contains(skipped.getId())) {
                     continue;
                 }
-                executionEntityManager.deleteExecutionAndRelatedData(
-                    skipped, "E9 merge skipped", false, false, true, null);
+                // 先删活跃叶子，再删 inactive MI 父执行。
+                // 反序删除时，父执行清理变量会更新子执行 revision，后续再删子执行会触发
+                // “updated by another transaction concurrently”；父执行不删则 PROCESS_COMPLETED 不触发。
+                (skipped.isActive() ? skippedLeaves : skippedParents).add(skipped);
+            }
+            for (ExecutionEntity skipped : skippedLeaves) {
+                executionEntityManager.deleteRelatedDataForExecution(skipped, "E9 merge skipped", false);
+                executionEntityManager.delete(skipped);
+            }
+            for (ExecutionEntity skipped : skippedParents) {
+                executionEntityManager.deleteRelatedDataForExecution(skipped, "E9 merge skipped", false);
+                executionEntityManager.delete(skipped);
             }
             writeMergeComment(execution, mergeType, passNum, arrivedBranches.size());
             CommandContextUtil.getAgenda().planTakeOutgoingSequenceFlowsOperation((ExecutionEntity) execution, false);

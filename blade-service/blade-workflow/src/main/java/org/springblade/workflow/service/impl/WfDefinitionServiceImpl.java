@@ -900,9 +900,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 nodeMapper.deleteById(n.getId());
                 // 跨服务清理该节点的布局（form_layout），避免画布删节点后留下孤儿布局
                 try {
-                    if (def.getFormId() != null && formmodeClient != null) {
-                        formmodeClient.deleteFormLayoutByNode(def.getFormId(), n.getNodeKey());
-                    }
+                    deleteFormLayoutIfUnused(def, n.getNodeKey(), defId);
                 } catch (Exception e) {
                     log.warn("[blade-workflow] 清理节点布局失败（节点已移除）. defId={}, nodeKey={}", defId, n.getNodeKey(), e);
                 }
@@ -1194,7 +1192,11 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             // 不会因 wf:node 存在而把字段权限洗掉。
             Element wfNode = firstChildElement(ext, "wf:node");
             if (wfNode != null) {
-                if (!childElements(wfNode, "wf:operator").isEmpty()) {
+                // operatorSynced=1 表示设计器整体写回操作者；空 operator 列表也必须清空旧台账。
+                // 无标记时沿旧口径：仅当 BPMN 显式携带 wf:operator 子元素才同步，保护未迁移分类。
+                boolean operatorSynced = "1".equals(wfNode.getAttribute("operatorSynced"))
+                    || "true".equalsIgnoreCase(wfNode.getAttribute("operatorSynced"));
+                if (operatorSynced || !childElements(wfNode, "wf:operator").isEmpty()) {
                     importNodeOperatorsFromWfNode(nodeId, wfNode);
                 }
                 if (!childElements(wfNode, "wf:operation").isEmpty()) {
@@ -2112,14 +2114,54 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         // ⑤ 节点布局（form_layout）：没保存过则无记录，保存过的一并删除，避免孤儿布局
         try {
             WfProcessDefinition def = defMapper.selectById(defId);
-            if (def != null && def.getFormId() != null && formmodeClient != null) {
-                formmodeClient.deleteFormLayoutByNode(def.getFormId(), nodeKey);
-            }
+            deleteFormLayoutIfUnused(def, nodeKey, defId);
         } catch (Exception e) {
             // 跨服务清理失败不影响节点移除结果，仅记录告警（布局记录可在表单侧单独清理）
             log.warn("[blade-workflow] 清理节点布局失败（节点已移除）. defId={}, nodeKey={}", defId, nodeKey, e);
         }
         return true;
+    }
+
+    /**
+     * 节点布局是否仍被其它流程定义使用。
+     *
+     * <p>form_layout 只按 formId + nodeKey 归属，没有 defId 维度；多个流程复用同一表单且
+     * 节点 key 相同（Task_Create、branch1 等很常见）时，删除其中一个流程不能把另一个流程
+     * 的节点布局一起删掉。删除/重建节点前调用本方法判断是否可以安全清理布局。</p>
+     */
+    private boolean formLayoutNodeShared(Long formId, String nodeKey, Long excludeDefId) {
+        if (formId == null || nodeKey == null || nodeKey.isBlank()) {
+            return false;
+        }
+        java.util.List<WfProcessDefinition> defs = defMapper.selectList(
+            Wrappers.<WfProcessDefinition>lambdaQuery()
+                .select(WfProcessDefinition::getId)
+                .eq(WfProcessDefinition::getFormId, formId)
+                .ne(excludeDefId != null, WfProcessDefinition::getId, excludeDefId));
+        if (defs == null || defs.isEmpty()) {
+            return false;
+        }
+        java.util.List<Long> defIds = defs.stream().map(WfProcessDefinition::getId)
+            .filter(java.util.Objects::nonNull).collect(Collectors.toList());
+        if (defIds.isEmpty()) {
+            return false;
+        }
+        Long count = nodeMapper.selectCount(Wrappers.<WfProcessNode>lambdaQuery()
+            .in(WfProcessNode::getDefId, defIds)
+            .eq(WfProcessNode::getNodeKey, nodeKey));
+        return count != null && count > 0;
+    }
+
+    private void deleteFormLayoutIfUnused(WfProcessDefinition def, String nodeKey, Long excludeDefId) {
+        if (def == null || def.getFormId() == null || formmodeClient == null) {
+            return;
+        }
+        if (formLayoutNodeShared(def.getFormId(), nodeKey, excludeDefId)) {
+            log.info("[blade-workflow] 跳过节点布局清理：仍被其它流程使用. formId={}, nodeKey={}, excludeDefId={}",
+                def.getFormId(), nodeKey, excludeDefId);
+            return;
+        }
+        formmodeClient.deleteFormLayoutByNode(def.getFormId(), nodeKey);
     }
 
     @Override
@@ -2162,10 +2204,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         nodeMapper.delete(Wrappers.<WfProcessNode>lambdaQuery().eq(WfProcessNode::getDefId, id));
         // ⑤ 表单布局（best-effort，跨服务）
         try {
-            if (def.getFormId() != null && formmodeClient != null) {
-                for (WfProcessNode n : nodes) {
-                    formmodeClient.deleteFormLayoutByNode(def.getFormId(), n.getNodeKey());
-                }
+            for (WfProcessNode n : nodes) {
+                deleteFormLayoutIfUnused(def, n.getNodeKey(), id);
             }
         } catch (Exception e) {
             log.warn("[blade-workflow] 清理流程布局失败（定义已移除）. defId={}", id, e);
@@ -2222,10 +2262,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         nodeMapper.delete(Wrappers.<WfProcessNode>lambdaQuery().eq(WfProcessNode::getDefId, id));
         // ⑤ 表单布局（best-effort，跨服务）
         try {
-            if (def.getFormId() != null && formmodeClient != null) {
-                for (WfProcessNode n : nodes) {
-                    formmodeClient.deleteFormLayoutByNode(def.getFormId(), n.getNodeKey());
-                }
+            for (WfProcessNode n : nodes) {
+                deleteFormLayoutIfUnused(def, n.getNodeKey(), id);
             }
         } catch (Exception e) {
             log.warn("[blade-workflow] 清理流程布局失败（定义已移除）. defId={}", id, e);

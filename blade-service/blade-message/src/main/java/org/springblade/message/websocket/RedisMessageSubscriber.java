@@ -15,9 +15,9 @@
  */
 package org.springblade.message.websocket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.tool.jackson.JsonUtil;
 import org.springblade.message.service.IMessageService;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.connection.Message;
@@ -35,13 +35,12 @@ import org.springframework.stereotype.Component;
 public class RedisMessageSubscriber implements MessageListener {
 
 	private final SimpMessagingTemplate messagingTemplate;
-	private final ObjectMapper messageObjectMapper;
 	private final IMessageService messageService;
 
 	@Override
 	public void onMessage(Message message, byte[] pattern) {
 		try {
-			MessageRealtimeEvent event = messageObjectMapper.readValue(message.getBody(), MessageRealtimeEvent.class);
+			MessageRealtimeEvent event = JsonUtil.parse(message.getBody(), MessageRealtimeEvent.class);
 			log.debug("[REALTIME-RX] 收到集群广播 type={} userIds={} pattern={}", event.getType(), event.getUserIds(), pattern == null ? null : new String(pattern));
 			// T3-2 fail-closed：所有实时事件必须带 tenantId，缺失则丢弃（防跨租户串消息）。
 			if (event.getTenantId() == null || event.getTenantId().isBlank()) {

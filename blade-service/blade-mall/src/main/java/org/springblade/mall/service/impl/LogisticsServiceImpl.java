@@ -1,8 +1,7 @@
 package org.springblade.mall.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springblade.core.tool.jackson.JsonUtil;
 import org.springblade.mall.entity.Logistics;
 import org.springblade.mall.entity.Order;
 import org.springblade.mall.mapper.LogisticsMapper;
@@ -28,9 +27,6 @@ public class LogisticsServiceImpl implements LogisticsService {
 
     @Resource
     private OrderMapper orderMapper;
-
-    @Resource
-    private ObjectMapper objectMapper;
 
     /**
      * 物流状态映射
@@ -59,10 +55,10 @@ public class LogisticsServiceImpl implements LogisticsService {
         // 解析物流轨迹
         if (logistics.getTrackingDetails() != null) {
             try {
-                LogisticsVO.TrackingDetail[] trackingDetails = objectMapper.readValue(
+                LogisticsVO.TrackingDetail[] trackingDetails = JsonUtil.parse(
                         logistics.getTrackingDetails(), LogisticsVO.TrackingDetail[].class);
                 logisticsVO.setTrackingDetails(trackingDetails);
-            } catch (JsonProcessingException e) {
+            } catch (Exception e) {
                 e.printStackTrace();
             }
         }
@@ -106,8 +102,8 @@ public class LogisticsServiceImpl implements LogisticsService {
         detail.setLocation("商家");
 
         try {
-            logistics.setTrackingDetails(objectMapper.writeValueAsString(new LogisticsVO.TrackingDetail[]{detail}));
-        } catch (JsonProcessingException e) {
+            logistics.setTrackingDetails(JsonUtil.toJson(new LogisticsVO.TrackingDetail[]{detail}));
+        } catch (Exception e) {
             e.printStackTrace();
         }
 
@@ -141,7 +137,7 @@ public class LogisticsServiceImpl implements LogisticsService {
             try {
                 LogisticsVO.TrackingDetail[] existingDetails = new LogisticsVO.TrackingDetail[0];
                 if (logistics.getTrackingDetails() != null) {
-                    existingDetails = objectMapper.readValue(
+                    existingDetails = JsonUtil.parse(
                             logistics.getTrackingDetails(), LogisticsVO.TrackingDetail[].class);
                 }
 
@@ -153,8 +149,8 @@ public class LogisticsServiceImpl implements LogisticsService {
                 detail.setDescription(latestInfo);
                 newDetails[existingDetails.length] = detail;
 
-                logistics.setTrackingDetails(objectMapper.writeValueAsString(newDetails));
-            } catch (JsonProcessingException e) {
+                logistics.setTrackingDetails(JsonUtil.toJson(newDetails));
+            } catch (Exception e) {
                 e.printStackTrace();
             }
 

@@ -128,6 +128,7 @@ public final class BpmnExtensionUtil {
 		ext.testStatus = attr(node, "testStatus");
 		ext.multiInstance = attr(node, "multiInstance");
 		ext.formKey = attr(node, "formKey");
+		ext.operatorSynced = attr(node, "operatorSynced");
 
 		for (ExtensionElement op : allChild(node, "operator")) {
 			WfOperatorExt o = new WfOperatorExt();
@@ -266,6 +267,7 @@ public final class BpmnExtensionUtil {
 		setAttr(node, "testStatus", ext.testStatus);
 		setAttr(node, "multiInstance", ext.multiInstance);
 		setAttr(node, "formKey", ext.formKey);
+		setAttr(node, "operatorSynced", ext.operatorSynced);
 
 		for (WfOperatorExt o : ext.operators) {
 			ExtensionElement e = newElement("operator");
@@ -465,7 +467,7 @@ public final class BpmnExtensionUtil {
 
 	public static class WfNodeExt {
 		public String nodeType, signOrder, mergeType, passNum, allowReject, allowForward,
-			autoApprove, sortOrder, testStatus, multiInstance, formKey, extJson;
+			autoApprove, sortOrder, testStatus, multiInstance, formKey, operatorSynced, extJson;
 		public final List<WfOperatorExt> operators = new ArrayList<>();
 		public final List<WfFieldPermExt> fieldPerms = new ArrayList<>();
 		public final List<WfDetailPermExt> detailPerms = new ArrayList<>();

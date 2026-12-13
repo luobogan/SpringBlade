@@ -15,9 +15,9 @@
  */
 package org.springblade.message.websocket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.tool.jackson.JsonUtil;
 import org.springblade.message.vo.MessageVO;
 import org.springblade.message.vo.UnreadCountVO;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -36,7 +36,6 @@ import java.util.List;
 public class RedisMessageRealtimePublisher implements MessageRealtimePublisher {
 
 	private final StringRedisTemplate stringRedisTemplate;
-	private final ObjectMapper messageObjectMapper;
 
 	private static final String CHANNEL_PREFIX = "message:";
 
@@ -91,7 +90,7 @@ public class RedisMessageRealtimePublisher implements MessageRealtimePublisher {
 
 	private void publish(String channel, MessageRealtimeEvent event) {
 		try {
-			stringRedisTemplate.convertAndSend(channel, messageObjectMapper.writeValueAsString(event));
+			stringRedisTemplate.convertAndSend(channel, JsonUtil.toJson(event));
 		} catch (Exception e) {
 			log.error("消息实时事件发布失败 channel={}", channel, e);
 		}

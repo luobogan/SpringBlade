@@ -453,6 +453,26 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         if (!Boolean.TRUE.equals(dto.getTestFlag()) && def == null) {
             throw new ServiceException("流程定义不存在或已被删除，无法发起流程");
         }
+
+        // 发起端服务端必填守门必须【早于】任何业务数据行创建。
+        // 否则缺必填字段时虽然事务回滚 wf_instance/ACT_*，formmode 侧已创建的业务行不会回滚，
+        // 留下 request_id 为空的孤儿行（正式 E2E 的缺必填边界场景已暴露该问题）。
+        boolean needValidate = !promote && !Boolean.TRUE.equals(dto.getTestFlag())
+            && !Boolean.TRUE.equals(dto.getBillInitiated())
+            && dto.getFieldValues() != null && !dto.getFieldValues().isEmpty();
+        if (needValidate && def != null) {
+            ValidateDTO vdto = new ValidateDTO();
+            vdto.setDefId(def.getId());
+            vdto.setNodeKey(resolveFirstNodeKey(def.getId()));
+            vdto.setFormData(dto.getFieldValues());
+            java.util.List<org.springblade.workflow.vo.FieldErrorVO> errs = formRenderServiceProvider.getObject().validateFields(vdto);
+            if (!errs.isEmpty()) {
+                String fields = errs.stream().map(org.springblade.workflow.vo.FieldErrorVO::getFieldName)
+                    .distinct().collect(Collectors.joining("、"));
+                throw new ServiceException("以下字段为必填： " + fields);
+            }
+        }
+
         Long formId = resolveFormId(def, dto);
         Long dataId;
         Long starter;
@@ -507,27 +527,6 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             }
             bizKey = buildBizKey(formId, dataId);
             inst = new WfInstance();
-        }
-
-        // 发起端服务端必填守门（P1）：/instance/start 此前完全不校验，直接调 API 可在必填项
-        // 缺失时发起成功——前端 /form/validate 是唯一防线，绕过即失效。此处与前端同口径补上，
-        // 覆盖所有调用方（前端/Feign/测试页/API 直调）。
-        // 跳过场景：草稿提升（草稿期已校验）、测试态（测试页自有校验且故意传部分值走分支）、
-        // 单据发起（表单值由单据侧维护）、无表单数据（如纯 API 触发）。
-        boolean needValidate = !promote && !Boolean.TRUE.equals(dto.getTestFlag())
-            && !Boolean.TRUE.equals(dto.getBillInitiated())
-            && dto.getFieldValues() != null && !dto.getFieldValues().isEmpty();
-        if (needValidate && def != null) {
-            ValidateDTO vdto = new ValidateDTO();
-            vdto.setDefId(def.getId());
-            vdto.setNodeKey(resolveFirstNodeKey(def.getId()));
-            vdto.setFormData(dto.getFieldValues());
-            java.util.List<org.springblade.workflow.vo.FieldErrorVO> errs = formRenderServiceProvider.getObject().validateFields(vdto);
-            if (!errs.isEmpty()) {
-                String fields = errs.stream().map(org.springblade.workflow.vo.FieldErrorVO::getFieldName)
-                    .distinct().collect(Collectors.joining("、"));
-                throw new ServiceException("以下字段为必填： " + fields);
-            }
         }
 
         Map<String, Object> vars = new HashMap<>(16);
