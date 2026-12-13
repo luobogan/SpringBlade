@@ -1,3 +1,14 @@
+# 网关为 WebFlux 应用，classpath 无 spring-webmvc。blade-core-tool 中有三个配置类依赖
+# spring-webmvc 接口（MessageConfiguration/ToolConfiguration implements WebMvcConfigurer，
+# BladeViewResponseAdvice implements ResponseBodyAdvice），Spring 解析其接口元数据时会因
+# 找不到对应 class 启动失败。这里屏蔽相关自动配置；GateWayApplication 的 @ComponentScan
+# 同步排除组件扫描路径。
+spring:
+  autoconfigure:
+    exclude:
+      - org.springblade.core.tool.config.MessageConfiguration
+      - org.springblade.core.tool.config.ToolConfiguration
+      - org.springblade.core.tool.config.BladeViewAutoConfiguration
 # 接口文档聚合:各微服务经网关同源路由 /{serviceId}/v3/api-docs 暴露,由网关 Swagger-UI 下拉聚合
 springdoc:
   api-docs:

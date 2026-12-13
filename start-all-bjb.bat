@@ -36,6 +36,8 @@ REM ---- Maven build switch (rebuild jars before starting backend) ----
 REM   DO_BUILD=1  rebuild via Maven before start (fresh jars); =0 skip and run old jars
 REM   MVN_OPTS   build opts: -B batch mode, -DskipTests skip tests
 REM   BUILD_MODULES  modules to build (nested blade-service modules use / )
+REM   build 前会先清理各模块 target 下的旧 jar / *.jar.original / 手工 *-fixed.jar，
+REM   避免 spring-boot:repackage 因同名 jar 或备份文件残留而失败，也避免启动到旧包。
 set "DO_BUILD=1"
 set "MVN_OPTS=-o -B -DskipTests"
 set "BUILD_MODULES=blade-auth,blade-gateway,blade-ops/blade-resource,blade-service/blade-system,blade-service/blade-workflow,blade-service/blade-message,blade-service/blade-formmode,blade-service/blade-portal,blade-service/blade-doc"
@@ -202,6 +204,7 @@ exit /b 0
 REM ---------------------------------------------------------------------------
 :build
 echo [build] rebuilding backend jars via Maven ^(DO_BUILD=1^) ...
+call :clean_old_jars
 where mvn >nul 2>&1
 if %errorlevel%==0 (set "MAVEN=mvn") else (set "MAVEN=")
 if not defined MAVEN (
@@ -228,6 +231,24 @@ if not "%BUILD_RC%"=="0" (
   exit /b 1
 )
 echo [build] done. fresh jars regenerated under each module's target/.
+exit /b 0
+
+REM ---------------------------------------------------------------------------
+:clean_old_jars
+echo [clean] removing old jars / repackage backups under each module target ...
+for %%M in (%BUILD_MODULES%) do (
+  set "JAR_NAME=%%~nxM.jar"
+  set "TARGET_DIR=%ROOT%\%%M\target"
+  if exist "!TARGET_DIR!\!JAR_NAME!" (
+    echo [clean] del "!TARGET_DIR!\!JAR_NAME!"
+    del /F /Q "!TARGET_DIR!\!JAR_NAME!" >nul 2>&1
+  )
+  if exist "!TARGET_DIR!\!JAR_NAME!.original" (
+    echo [clean] del "!TARGET_DIR!\!JAR_NAME!.original"
+    del /F /Q "!TARGET_DIR!\!JAR_NAME!.original" >nul 2>&1
+  )
+  if exist "!TARGET_DIR!\*-fixed.jar" del /F /Q "!TARGET_DIR!\*-fixed.jar" >nul 2>&1
+)
 exit /b 0
 
 REM ---------------------------------------------------------------------------

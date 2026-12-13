@@ -17,6 +17,16 @@
         <dependency>
             <groupId>org.springblade</groupId>
             <artifactId>blade-common</artifactId>
+            <exclusions>
+                <!-- blade-common 因多租户改造传递 blade-starter-tenant → blade-starter-mybatis →
+                     spring-boot-starter-jdbc，会触发 Druid 数据源自动配置。blade-resource 5.1.0
+                     已移除 OSS 表/mapper，无需数据库（上游亦删除了 application-dev.yml 数据源），
+                     且源码对 tenant/mybatis 零引用，故排除该链，恢复为纯文件服务模块。 -->
+                <exclusion>
+                    <groupId>org.springblade</groupId>
+                    <artifactId>blade-starter-tenant</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.springblade</groupId>

@@ -43,7 +43,9 @@ public class ExchangeServiceImpl implements IExchangeService {
     private final org.springblade.workflow.feign.IWorkflowClient workflowClient;
     /** P5: 跨租户投递表单数据到目标租户 */
     private final org.springblade.formmode.feign.IFormmodeClient formmodeClient;
-    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    /** Jackson ObjectMapper 线程安全，静态单例；不注入以避免容器无该 bean 时启动失败 */
+    private static final com.fasterxml.jackson.databind.ObjectMapper OBJECT_MAPPER =
+        new com.fasterxml.jackson.databind.ObjectMapper();
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -241,7 +243,7 @@ public class ExchangeServiceImpl implements IExchangeService {
         // 解析 payload：{ "formId": 123, "fieldValues": {...} }
         com.fasterxml.jackson.databind.JsonNode payload;
         try {
-            payload = objectMapper.readTree(r.getPayload());
+            payload = OBJECT_MAPPER.readTree(r.getPayload());
         } catch (Exception e) {
             throw new ServiceException("交换载荷 JSON 解析失败：" + e.getMessage());
         }
@@ -259,7 +261,7 @@ public class ExchangeServiceImpl implements IExchangeService {
         final Long newDataId = org.springblade.core.tenant.TenantUtil.use(targetTenant, () -> {
             org.springblade.formmode.dto.FormDataSaveDTO dto = new org.springblade.formmode.dto.FormDataSaveDTO();
             dto.setFormId(formId);
-            dto.setFieldValues(objectMapper.convertValue(fields, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}));
+            dto.setFieldValues(OBJECT_MAPPER.convertValue(fields, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}));
             dto.setWorkflowContext(true);
             var resp = formmodeClient.saveBusinessData(dto);
             if (resp == null || !Boolean.TRUE.equals(resp.isSuccess()) || resp.getData() == null) {

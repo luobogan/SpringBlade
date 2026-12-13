@@ -1,8 +1,10 @@
 package org.springblade.workflow;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springblade.core.tenant.TenantUtil;
 import org.springblade.workflow.config.WfTaskResidueProperties;
 import org.springblade.workflow.entity.WfExtTask;
 import org.springblade.workflow.service.helper.WfTaskActReader;
@@ -63,40 +65,47 @@ class WfTaskResidueMergeTest {
 			+ "biz_task_id BIGINT, engine_task_id VARCHAR(64), is_deleted TINYINT DEFAULT 0)");
 		jdbc.execute("CREATE TABLE wf_instance (id BIGINT PRIMARY KEY, status INT, is_deleted TINYINT)");
 
+		// fail-closed：countFromAct 强制要求租户上下文，测试须显式指定
+		TenantUtil.setTenantId("000000");
 		reader = new WfTaskActReader(jdbc);
 		props = new WfTaskResidueProperties();
 		ReflectionTestUtils.setField(reader, "residueMerge", props);
 	}
 
+	@AfterEach
+	void tearDown() {
+		TenantUtil.clearTenantId();
+	}
+
 	private void actTodo(String engineId, long bizTaskId, long assignee) {
-		jdbc.update("INSERT INTO ACT_RU_TASK (ID_, BIZ_ASSIGNEE_, IS_TEST_, BIZ_TASK_ID_) VALUES (?,?,0,?)",
+		jdbc.update("INSERT INTO ACT_RU_TASK (ID_, BIZ_ASSIGNEE_, IS_TEST_, TENANT_ID_, BIZ_TASK_ID_) VALUES (?,?,0,'000000',?)",
 			engineId, assignee, bizTaskId);
 	}
 
 	private void actDone(String engineId, long bizTaskId, long assignee) {
-		jdbc.update("INSERT INTO ACT_HI_TASKINST (ID_, BIZ_ASSIGNEE_, IS_TEST_, BIZ_TASK_ID_, END_TIME_) "
-			+ "VALUES (?,?,0,?,?)", engineId, assignee, bizTaskId, new Timestamp(System.currentTimeMillis()));
+		jdbc.update("INSERT INTO ACT_HI_TASKINST (ID_, BIZ_ASSIGNEE_, IS_TEST_, TENANT_ID_, BIZ_TASK_ID_, END_TIME_) "
+			+ "VALUES (?,?,0,'000000',?,?)", engineId, assignee, bizTaskId, new Timestamp(System.currentTimeMillis()));
 	}
 
 	/** 扩展任务行（默认待处理 status=0、未逻辑删除、无宿主实例） */
 	private void extTask(long id, long assignee, int type) {
-		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, engine_task_id) "
-			+ "VALUES (?,?,?,0,0,'')", id, assignee, type);
+		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, tenant_id, engine_task_id) "
+			+ "VALUES (?,?,?,0,0,'000000','')", id, assignee, type);
 	}
 
 	private void extTaskWithStatus(long id, long assignee, int type, int status) {
-		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, engine_task_id) "
-			+ "VALUES (?,?,?,?,0,'')", id, assignee, type, status);
+		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, tenant_id, engine_task_id) "
+			+ "VALUES (?,?,?,?,0,'000000','')", id, assignee, type, status);
 	}
 
 	private void extTaskWithInst(long id, long assignee, int type, int status, long instId) {
-		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, inst_id, engine_task_id) "
-			+ "VALUES (?,?,?,?,0,?,'')", id, assignee, type, status, instId);
+		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, tenant_id, inst_id, engine_task_id) "
+			+ "VALUES (?,?,?,?,0,'000000',?,'')", id, assignee, type, status, instId);
 	}
 
 	/** A 类台账行（引擎任务本体），扩展段不应读它 */
 	private void wfTaskLedger(long id, long assignee, int status) {
-		jdbc.update("INSERT INTO wf_task (id, assignee, status, is_test, engine_task_id) VALUES (?,?,?,0,'T-ENGINE')",
+		jdbc.update("INSERT INTO wf_task (id, assignee, status, is_test, tenant_id, engine_task_id) VALUES (?,?,?,0,'000000','T-ENGINE')",
 			id, assignee, status);
 	}
 
@@ -189,8 +198,8 @@ class WfTaskResidueMergeTest {
 	@Test
 	@DisplayName("逻辑删除的行不计入角标（裸 SQL 不会自动过滤 is_deleted）")
 	void excludesLogicallyDeletedRows() {
-		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, engine_task_id, is_deleted) "
-			+ "VALUES (?,?,?,0,0,'',1)", 70L, USER, WfExtTask.TYPE_RESUBMIT);
+		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, tenant_id, engine_task_id, is_deleted) "
+			+ "VALUES (?,?,?,0,0,'000000','',1)", 70L, USER, WfExtTask.TYPE_RESUBMIT);
 		setMerge(true);
 
 		assertEquals(0L, reader.countFromAct(USER).get("todo"),
@@ -200,8 +209,8 @@ class WfTaskResidueMergeTest {
 	@Test
 	@DisplayName("测试态扩展任务不计入角标")
 	void excludesTestRows() {
-		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, engine_task_id) "
-			+ "VALUES (?,?,?,0,1,'')", 71L, USER, WfExtTask.TYPE_RESUBMIT);
+		jdbc.update("INSERT INTO wf_ext_task (id, assignee, type, status, is_test, tenant_id, engine_task_id) "
+			+ "VALUES (?,?,?,0,1,'000000','')", 71L, USER, WfExtTask.TYPE_RESUBMIT);
 		setMerge(true);
 
 		assertEquals(0L, reader.countFromAct(USER).get("todo"), "is_test=1 的扩展任务不进生产角标");
