@@ -188,15 +188,14 @@ public class BrandController extends BladeController {
     }
 
     /**
-     * 当前租户ID（取不到时兜底默认租户）
+     * 当前租户ID（无登录上下文 fail-closed，禁止落到默认租户）
      */
     private String tenantId() {
-        try {
-            String tenantId = SecureUtil.getTenantId();
-            return (tenantId == null || tenantId.isBlank()) ? "000000" : tenantId;
-        } catch (Exception e) {
-            return "000000";
+        String tenantId = SecureUtil.getTenantId();
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new IllegalStateException("商城品牌操作缺少租户上下文");
         }
+        return tenantId;
     }
 }
 

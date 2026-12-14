@@ -24,22 +24,28 @@ public final class FileTenantGuard {
      * @param action       操作 download/preview
      */
     public static void verify(String fileTenantId, String fileId, String action) {
+        verify(fileTenantId, fileId, action, SecureUtil.getTenantId());
+    }
+
+    /**
+     * 显式传入当前租户的校验重载（不依赖 SecureUtil / 安全框架）。
+     *
+     * <p>用于 blade-resource 这类按设计不引入 core-secure 的纯文件服务：
+     * 调用方从请求头解析当前租户后传入。当前租户为空一律拒绝（fail-closed），
+     * 不做「默认 000000」兜底；文件归属为空时按全局文件放行（与 3 参版本一致）。</p>
+     */
+    public static void verify(String fileTenantId, String fileId, String action, String currentTenant) {
         if (fileTenantId == null || fileTenantId.isBlank()) {
             log.warn("[FileTenantGuard] 文件无归属租户，按全局文件放行. fileId={} action={}", fileId, action);
             return;
         }
-        if (PlatformAdminUtil.isPlatformAdmin()) {
-            PlatformAdminUtil.auditBypass("file:" + action, "fileId=" + fileId + " tenant=" + fileTenantId);
-            return;
-        }
-        String current = SecureUtil.getTenantId();
-        if (current == null || current.isBlank()) {
+        if (currentTenant == null || currentTenant.isBlank()) {
             log.warn("[FileTenantGuard][DENY] 无租户上下文访问文件. fileId={} action={}", fileId, action);
             throw new TenantOwnershipUtil.TenantAccessDeniedException("无权访问该文件");
         }
-        if (!fileTenantId.equals(current)) {
+        if (!fileTenantId.equals(currentTenant)) {
             log.warn("[FileTenantGuard][DENY] 跨租户访问文件. fileId={} owner={} current={} action={}",
-                fileId, fileTenantId, current, action);
+                fileId, fileTenantId, currentTenant, action);
             throw new TenantOwnershipUtil.TenantAccessDeniedException("无权访问其它租户的文件");
         }
     }

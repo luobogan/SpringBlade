@@ -60,9 +60,13 @@ public class ModeDataShareRuleServiceImpl implements IDataScopeService {
     /** 矩阵主体（SB 扩展值；数据范围层按「当前用户部门」为条件值解析，非行字段） */
     private static final int OBJ_MATRIX = 7;
 
-    /** 当前租户 ID（全局租户插件未生效，显式隔离；取不到回退默认租户） */
+    /** 当前租户 ID（全局租户插件未生效，显式隔离；无上下文 fail-closed） */
     private static String currentTenant() {
-        return Func.toStr(SecureUtil.getTenantId(), "000000");
+        String tenant = SecureUtil.getTenantId();
+        if (tenant == null || tenant.isBlank()) {
+            throw new IllegalStateException("数据范围规则查询缺少租户上下文，拒绝以默认租户判定");
+        }
+        return tenant;
     }
 
     @Override

@@ -94,3 +94,14 @@
 2. 重启 blade-system（条件 bean 不装配 → 回到 Spring Boot 默认数据源 = blade）。
 3. 验证：`GET /actuator/health` 200；调用任一业务接口无 `PlatformDS` 路由日志即为回到单库。
 4. 数据无需回滚——切流期间 platform 库未写入（如需回补切流后新写入，用源库为准）。
+
+### 登录链路闭环验证（2026-12-13，切流后复核）
+- 之前担心的「登录报用户名或密码错误」经排查**与切流无关**：
+  - 后端 `/token` 端点（注意不是 `/oauth/token`）用前端 SM2 公钥 `04ac02fe...` / 私钥 `00ac7fde...` 配对正确，
+    前端 `Crypto.encryptPassword` 输出经后端 `SM2Util.decrypt` 可正常还原 `ant.design`。
+  - 之前 Playwright 登录失败是前端 dev server 未运行 / 登录页未加载完所致，非后端问题。
+- 实测：`POST /token`（grantType=captcha, tenantId=000000）→ 200 + accessToken（user_id=676/admin）。
+- 带该 token 调 `/user/list`（Tenant-Id=000000）→ 200 返回正常用户数据，system 日志 `[PlatformDS][route] tenant=000000 -> ds=platform_ds`。
+- **标记法铁证**：仅在 `blade_platform.blade_user` 把 yty 的 name 改为「袁婷煜[PLATFORM-MARK]」（源库 blade 不变），
+  经 API 读回得到带标记值 → 证明 000000 请求确实读 platform 库；验证后已恢复。
+- 结论：切流后登录 + 业务读取全链路正常，租户改造闭环完成。

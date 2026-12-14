@@ -2234,13 +2234,17 @@ IDEMPOTENT_OK
 blade_dict、blade_role_menu、blade_package_menu 等仍作为全局共享表。
 ```
 
-因此这些表即使物理上存在 `tenant_id` 字段，也**不参与租户隔离**。
+因此这些表即使物理上存在 `tenant_id` 字段，也**不参与 MyBatis-Plus 租户插件的自动隔离**。
+
+> **口径澄清（2026-12-13 实测修正）**：`exclude-tables` 只保证「不被租户插件自动加 `tenant_id` 条件」，
+> 不等于「业务代码不能按租户过滤」。菜单类表（见 22.6）属于**结构共享 + 租户副本**模式：
+> 插件不过滤，但业务层（`MenuServiceImpl`）显式按 `tenant_id` 过滤副本，这是 E10「应用共享、数据隔离」的正确落地。
 
 ### 22.1 已确认全局表清单
 
 | 表 | 说明 | 实体风险 |
 |---|---|---|
-| `blade_menu` | 菜单表，所有租户共享同一套菜单结构 | 当前实体未继承 `TenantEntity` |
+| `blade_menu` | 菜单表：**功能结构由平台统一维护，按租户存副本**（`source_menu_id` 关联原始菜单），业务层显式按 `tenant_id` 过滤（详见 22.6） | 当前实体未继承 `TenantEntity`；已加入 exclude-tables，避免插件自动过滤干扰业务层副本过滤 |
 | `blade_role_menu` | 角色-菜单关联表 | 当前实体未继承 `TenantEntity` |
 | `blade_role_scope` | 角色-数据权限 / 接口权限关联表 | 当前实体未继承 `TenantEntity` |
 | `blade_top_menu_setting` | 顶部菜单设置表 | **继承 `TenantEntity`，必须排除** |
@@ -2303,10 +2307,14 @@ TenantPackage extends TenantEntity
 全局共享表禁止：
 
 ```text
-按当前登录租户过滤菜单/字典/产品包
-用 tenant_id 隔离全局配置数据
-把某个租户的修改写死到 tenant_id
+依赖租户插件自动追加 tenant_id（这些表已在 exclude-tables）
+用 tenant_id 隔离字典/产品包定义等纯全局配置数据
+把某个租户的修改写死到这些全局表的 tenant_id
 ```
+
+**例外（菜单类表，详见 22.6）**：`blade_menu` 虽在 exclude-tables，但属于「结构共享 + 租户副本」，
+业务层**必须**按 `tenant_id` 显式过滤副本，否则会出现多个租户的同名重复菜单。这与"禁止按租户过滤全局配置"不矛盾——
+这里过滤的是**租户自己的菜单副本**，不是把全局配置切成多份。
 
 如果未来需要“主租户统一下发、子租户可覆盖”，应另建租户覆盖表，而不是把这些全局表改成租户表。
 
@@ -2337,6 +2345,41 @@ blade_package_menu
 ```
 
 共同决定。
+
+### 22.6 菜单的租户可见性口径（2026-12-13 实测确认）
+
+**E10 对齐**：E10 的核心理念是「应用共享、数据隔离」——菜单作为**资源权限**按租户校验，
+应用配置和流程模板由主租户统一下发。E10 并未主张「菜单数据行全局共享」。
+
+**本系统实际模型**（与 E10 一致）：
+
+```text
+平台 000000 维护原始菜单（一套功能结构）
+  → 产品包 blade_tenant_package 授权菜单集合（blade_package_menu.menu_id）
+  → 租户分配产品包（blade_tenant.package_id）
+  → 子租户落 blade_menu 副本（source_menu_id = 原始菜单ID）
+  → 业务层 MenuServiceImpl 按 tenant_id 过滤副本 + 产品包二次过滤
+```
+
+- `blade_menu` 在 exclude-tables，**租户插件不自动过滤**；但 `MenuServiceImpl` 显式按 `tenant_id`
+  过滤副本（routes/buttons/grantTree 等），这是必须的业务过滤，不是配置错误。
+- 实测数据：000000 259 条、083914 61 条、916793 45 条菜单副本（按 tenant_id 分存）。
+
+**平台管理员特权（B 方案收紧，2026-12-13）**：
+
+```text
+「看全部菜单」= 000000 租户 且 administrator 角色（PlatformAdminUtil.isPlatformAdmin）
+普通 000000 用户：不再看全部，只看自己角色授权/产品包下发的菜单
+每次放行全部写审计：PlatformAdminUtil.auditBypass("menu:full-view"/"menu:grant-tree", ...)
+```
+
+- 判定不可用 roleId=1（库中 id=1 是「手机端角色」），用框架的 `SecureUtil.isAdministrator()`
+  （即 role_name 含 `administrator`，实测 admin 的 JWT role_name=`workflow,administrator`）。
+- 验证：admin（有 administrator）grant-tree 返回 16 节点（全部）；yty（000000 普通用户）返回 3 节点（角色授权），
+  且 admin 的每次放行均有 BYPASS 审计日志。
+
+**结论**：文档此前「blade_menu 所有租户共享同一套菜单结构」的表述容易误读为「菜单数据行全局共享」，
+准确口径应为「**功能结构共享、数据按租户存副本、权限按租户校验、000000 平台管理员特权看全且审计**」。
 
 ---
 

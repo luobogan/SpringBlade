@@ -911,12 +911,11 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 	}
 
 	private String currentTenant() {
-		try {
-			String tenant = SecureUtil.getTenantId();
-			return tenant == null || tenant.isBlank() ? "000000" : tenant;
-		} catch (Exception e) {
-			return "000000";
+		String tenant = SecureUtil.getTenantId();
+		if (tenant == null || tenant.isBlank()) {
+			throw new IllegalStateException("表单结构版本写入缺少租户上下文，拒绝落到默认租户");
 		}
+		return tenant;
 	}
 
 	private String toJson(Object value) {

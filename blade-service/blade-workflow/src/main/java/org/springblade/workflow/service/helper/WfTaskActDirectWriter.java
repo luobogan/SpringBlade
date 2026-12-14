@@ -185,7 +185,7 @@ public class WfTaskActDirectWriter {
 		};
 	}
 
-	/** 租户兜底：无登录上下文时 WfAuthUtil.tenantId() 返回空串，落默认租户 */
+	/** 租户解析（fail-closed）：无显式租户且上下文为空时拒绝，禁止落到默认租户 000000 */
 	private static String resolveTenant(String tenantId) {
 		if (tenantId != null && !tenantId.isBlank()) {
 			return tenantId;
@@ -194,6 +194,6 @@ public class WfTaskActDirectWriter {
 		if (current != null && !current.isBlank()) {
 			return current;
 		}
-		return "000000";
+		throw new IllegalStateException("ACT 任务写入缺少租户上下文，拒绝落到默认租户");
 	}
 }

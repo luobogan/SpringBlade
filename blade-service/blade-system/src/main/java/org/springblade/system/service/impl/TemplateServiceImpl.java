@@ -14,6 +14,7 @@ import org.springblade.system.entity.TemplateSubscription;
 import org.springblade.system.mapper.TemplatePackageMapper;
 import org.springblade.system.mapper.TemplateSubscriptionMapper;
 import org.springblade.system.service.ITemplateService;
+import org.springblade.system.service.ITenantService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,7 @@ public class TemplateServiceImpl extends BaseServiceImpl<TemplatePackageMapper, 
 
     private final TemplateSubscriptionMapper subscriptionMapper;
     private final BladeRedis bladeRedis;
+    private final ITenantService tenantService;
 
     private static final long SEQ_FLOOR = 4000000035L;
 
@@ -70,10 +72,16 @@ public class TemplateServiceImpl extends BaseServiceImpl<TemplatePackageMapper, 
     @Override
     public List<TemplatePackage> available(String targetTenant) {
         String tenant = StringUtil.isNotBlank(targetTenant) ? targetTenant : SecureUtil.getTenantId();
+        // §4.5：子租户只能看「自己及祖先」发布的模板，不能看兄弟/无关租户。
+        // 可见范围由租户树（tenant_path）推导，不在此写死默认租户或回退全部。
+        java.util.List<String> visible = tenantService.ancestorTenantIds(tenant);
+        if (visible.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
         return list(Wrappers.<TemplatePackage>lambdaQuery()
             .eq(TemplatePackage::getStatus, 1)
             .eq(TemplatePackage::getIsDeleted, 0)
-            .ne(TemplatePackage::getSourceTenant, tenant)
+            .in(TemplatePackage::getSourceTenant, visible)
             .orderByDesc(TemplatePackage::getPublishedAt));
     }
 

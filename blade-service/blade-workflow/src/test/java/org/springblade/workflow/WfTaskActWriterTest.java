@@ -1,8 +1,13 @@
 package org.springblade.workflow;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springblade.core.secure.utils.SecureUtil;
+import org.mockito.MockedStatic;
+
+import static org.mockito.Mockito.mockStatic;
 import org.springblade.workflow.entity.WfTask;
 import org.springblade.workflow.service.helper.WfTaskActWriter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,9 +35,13 @@ class WfTaskActWriterTest {
 
 	private JdbcTemplate jdbc;
 	private WfTaskActWriter writer;
+	private MockedStatic<SecureUtil> secureStub;
 
 	@BeforeEach
 	void setUp() {
+		// 写入器 fail-closed：WfAuthUtil.tenantId() 读 SecureUtil，纯 JDBC 测试须 mock 该静态上下文
+		secureStub = mockStatic(SecureUtil.class);
+		secureStub.when(SecureUtil::getTenantId).thenReturn("000000");
 		DriverManagerDataSource ds = new DriverManagerDataSource();
 		ds.setDriverClassName("org.h2.Driver");
 		ds.setUrl("jdbc:h2:mem:wf_task_act_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
@@ -54,6 +63,13 @@ class WfTaskActWriterTest {
 
 		writer = new WfTaskActWriter(jdbc);
 		ReflectionTestUtils.setField(writer, "enabled", true);
+	}
+
+	@AfterEach
+	void tearDown() {
+		if (secureStub != null) {
+			secureStub.close();
+		}
 	}
 
 	private void seedTask(String engineTaskId, long wfTaskId) {

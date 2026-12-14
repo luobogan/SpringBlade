@@ -206,7 +206,8 @@ public class PortalDataController {
 		ctx.setLimit(limit);
 		ctx.setUserId(user == null ? null : user.getUserId());
 		ctx.setDeptId(user == null ? null : user.getDeptId());
-		// 租户兜底：未登录/异常时按默认租户，避免跨租户数据泄漏（§22 数据型元素按组织过滤）
+		// 登录前公开门户元素（/pre-login/element-data）无用户上下文，按平台租户 000000 取公开数据；
+		// 这是公开数据语义而非绕过：已登录请求一律用用户真实租户。
 		String tenantId = (user == null || user.getTenantId() == null || user.getTenantId().isBlank())
 			? "000000" : user.getTenantId();
 		ctx.setTenantId(tenantId);

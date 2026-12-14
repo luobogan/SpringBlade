@@ -119,11 +119,15 @@ public class FormRightServiceImpl implements IFormRightService {
      * 当前租户 ID（用于权限三表隔离）。
      *
      * <p>已实证：全局租户插件未生效（tenant=000000 可读到 tenant=999999 的配置），
-     * 故在 formmode 权限查询中显式加 tenant_id 条件；取不到时回退默认租户 000000，
-     * 与三表 tenant_id 默认值一致，兼容存量数据。</p>
+     * 故在 formmode 权限查询中显式加 tenant_id 条件。无租户上下文时 fail-closed 抛异常，
+     * 禁止静默回退 000000（会把权限判定错判到平台租户）。</p>
      */
     public static String currentTenant() {
-        return Func.toStr(SecureUtil.getTenantId(), "000000");
+        String tenant = SecureUtil.getTenantId();
+        if (tenant == null || tenant.isBlank()) {
+            throw new IllegalStateException("表单权限查询缺少租户上下文，拒绝以默认租户判定权限");
+        }
+        return tenant;
     }
 
     @Override

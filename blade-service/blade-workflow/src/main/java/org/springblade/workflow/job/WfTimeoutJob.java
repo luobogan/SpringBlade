@@ -121,7 +121,15 @@ public class WfTimeoutJob {
         }
         for (WfTask task : dueTasks) {
             try {
-                handle(task, now);
+                // 定时任务必须有明确租户来源：ACT 扫描是跨租户的（原生 SQL，不经插件），
+                // 但每条任务的处理/写回必须在任务自身租户上下文下进行，否则会 fail-open 读全表 / 写错库。
+                String tenantId = (task.getTenantId() == null || task.getTenantId().isBlank())
+                    ? org.springblade.common.tenant.TenantContext.SYSTEM_TENANT_ID : task.getTenantId();
+                org.springblade.common.tenant.TenantContext.runAs(
+                    tenantId, "scheduled:wfTimeoutJob:" + task.getId(), () -> {
+                        handle(task, now);
+                        return null;
+                    });
             } catch (Exception e) {
                 // 单条失败不影响其余任务
                 log.warn("[blade-workflow] 超时处理失败. taskId={}, nodeKey={}", task.getId(), task.getNodeKey(), e);

@@ -48,6 +48,14 @@ public interface ITenantService extends BaseService<Tenant> {
 	Tenant getByTenantId(String tenantId);
 
 	/**
+	 * 租户自身 + 祖先链（按 tenant_path 前缀）。用于模板可见性等「只看自己及祖先」场景。
+	 *
+	 * @param tenantId 当前租户编号
+	 * @return 自身及所有祖先的 tenantId（含自身）；租户不存在或路径为空时仅返回自身
+	 */
+	java.util.List<String> ancestorTenantIds(String tenantId);
+
+	/**
 	 * 新增
 	 *
 	 * @param tenant 租户实体

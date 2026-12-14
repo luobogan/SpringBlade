@@ -18,6 +18,7 @@ package org.springblade.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.springblade.core.tool.utils.StringUtil;
 import lombok.AllArgsConstructor;
 import org.springblade.core.mp.base.BaseServiceImpl;
 import org.springblade.core.cache.utils.CacheUtil;
@@ -201,6 +202,31 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 		QueryWrapper<Tenant> queryWrapper = Condition.getQueryWrapper(tenant);
 		applyTenantScope(queryWrapper);
 		return list(queryWrapper);
+	}
+
+	@Override
+	public java.util.List<String> ancestorTenantIds(String tenantId) {
+		java.util.List<String> ids = new java.util.ArrayList<>();
+		if (StringUtil.isBlank(tenantId)) {
+			return ids;
+		}
+		ids.add(tenantId); // 自身永远在可见范围
+		Tenant self = getByTenantId(tenantId);
+		if (self == null || StringUtil.isBlank(self.getTenantPath())) {
+			return ids;
+		}
+		java.util.List<String> ancestorPaths = buildAncestorPaths(self.getTenantPath());
+		if (ancestorPaths.isEmpty()) {
+			return ids;
+		}
+		for (Tenant t : list(Wrappers.<Tenant>query().lambda()
+			.in(Tenant::getTenantPath, ancestorPaths)
+			.eq(Tenant::getIsDeleted, BladeConstant.DB_NOT_DELETED))) {
+			if (!ids.contains(t.getTenantId())) {
+				ids.add(t.getTenantId());
+			}
+		}
+		return ids;
 	}
 
 	@Override

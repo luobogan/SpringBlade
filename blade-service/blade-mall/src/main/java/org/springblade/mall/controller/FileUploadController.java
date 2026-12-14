@@ -122,12 +122,11 @@ public class FileUploadController {
 	}
 
 	private String tenantId() {
-		try {
-			String tenantId = SecureUtil.getTenantId();
-			return (tenantId == null || tenantId.isBlank()) ? "000000" : tenantId;
-		} catch (Exception e) {
-			return "000000";
+		String tenantId = SecureUtil.getTenantId();
+		if (tenantId == null || tenantId.isBlank()) {
+			throw new IllegalStateException("商城文件上传缺少租户上下文");
 		}
+		return tenantId;
 	}
 
 }

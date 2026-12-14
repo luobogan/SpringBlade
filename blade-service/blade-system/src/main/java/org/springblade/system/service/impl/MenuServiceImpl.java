@@ -22,6 +22,7 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.utils.SecureUtil;
+import org.springblade.common.tenant.PlatformAdminUtil;
 import org.springblade.core.tenant.TenantUtil;
 import org.springblade.core.tool.constant.BladeConstant;
 import org.springblade.core.tool.node.ForestNodeMerger;
@@ -86,6 +87,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 	@Override
 	public List<MenuVO> routes(String roleId, Long topMenuId) {
 		final String currentTenantId = TenantUtil.getTenantId();
+		final boolean platformAdmin = isPlatformAdminWithAudit();
 		BladeUser currentUser = SecureUtil.getUser();
 		Set<Long> sharedMenuIds = resolveSharedMenuIds(currentTenantId, roleId, currentUser);
 		if (StringUtil.isBlank(roleId) && sharedMenuIds.isEmpty()) {
@@ -98,7 +100,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		log.info("[Menu#routes] ①allMenu(): 总数={}, tenantId={}", allMenus.size(), currentTenantId);
 
 		// 过滤出当前租户的菜单
-		final List<Menu> filteredAllMenus = BladeConstant.ADMIN_TENANT_ID.equals(currentTenantId)
+		final List<Menu> filteredAllMenus = platformAdmin
 			? allMenus
 			: allMenus.stream()
 				.filter(menu -> menu.getTenantId() != null && menu.getTenantId().equals(currentTenantId))
@@ -131,7 +133,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		}
 
 		// 租户ID二次过滤
-		if (!BladeConstant.ADMIN_TENANT_ID.equals(currentTenantId)) {
+		if (!platformAdmin) {
 			int beforeFilter = roleMenus.size();
 			roleMenus = roleMenus.stream()
 				.filter(menu -> menu.getTenantId() != null && menu.getTenantId().equals(currentTenantId))
@@ -140,7 +142,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		}
 
 		// 产品包过滤
-		if (!BladeConstant.ADMIN_TENANT_ID.equals(currentTenantId)) {
+		if (!platformAdmin) {
 			int beforePackage = roleMenus.size();
 			roleMenus = filterByTenantPackage(roleMenus, currentTenantId);
 			log.info("[Menu#routes] ⑥产品包过滤: {} → {}", beforePackage, roleMenus.size());
@@ -471,6 +473,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 	@Override
 	public List<MenuVO> buttons(String roleId) {
 		final String currentTenantId = TenantUtil.getTenantId();
+		final boolean platformAdmin = isPlatformAdminWithAudit();
 		List<Menu> buttons = baseMapper.buttons(Func.toLongList(roleId));
 		// 菜单共享：把当前用户命中的菜单（含 AAE 组件页）并入按钮数据，
 		// 前端 loopMenuItem 才能按 parentId 找到组件页并注册 /formmode/formview/aae 路由。
@@ -488,7 +491,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		}
 
 		// 租户ID过滤：只保留当前租户的菜单
-		if (!BladeConstant.ADMIN_TENANT_ID.equals(currentTenantId)) {
+		if (!platformAdmin) {
 			int beforeFilter = buttons.size();
 			buttons = buttons.stream()
 				.filter(menu -> menu.getTenantId() != null && menu.getTenantId().equals(currentTenantId))
@@ -497,7 +500,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		}
 
 		// 产品包过滤
-		if (!BladeConstant.ADMIN_TENANT_ID.equals(currentTenantId)) {
+		if (!platformAdmin) {
 			int beforePackage = buttons.size();
 			buttons = filterByTenantPackage(buttons, currentTenantId);
 			log.info("[Menu#buttons] ③产品包过滤: {} → {}", beforePackage, buttons.size());
@@ -610,7 +613,24 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 	 * @return 是否超管租户
 	 */
 	private boolean isAdmin(BladeUser user) {
-		return user != null && BladeConstant.ADMIN_TENANT_ID.equals(user.getTenantId());
+		if (user == null || !BladeConstant.ADMIN_TENANT_ID.equals(user.getTenantId())) {
+			return false;
+		}
+		String[] roles = Func.toStrArray(user.getRoleName());
+		boolean admin = roles != null && java.util.Arrays.asList(roles).contains("administrator");
+		if (admin) {
+			PlatformAdminUtil.auditBypass("menu:grant-tree", "userId=" + user.getUserId() + " tenant=000000");
+		}
+		return admin;
+	}
+
+	/** 运行时菜单/按钮「看全部」判定：000000 + 当前登录用户 administrator 角色，放行写审计。 */
+	private boolean isPlatformAdminWithAudit() {
+		boolean admin = PlatformAdminUtil.isPlatformAdmin();
+		if (admin) {
+			PlatformAdminUtil.auditBypass("menu:full-view", "tenant=000000 userId=" + SecureUtil.getUserId());
+		}
+		return admin;
 	}
 
 	@Override

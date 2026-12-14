@@ -1,6 +1,8 @@
 package org.springblade.core.boot.file.controller;
 
+import org.springblade.common.tenant.FileTenantGuard;
 import org.springblade.core.boot.file.service.IFileStorageService;
+import org.springblade.core.boot.file.store.FileMetadata;
 import org.springblade.core.boot.file.dto.FileUploadOptions;
 import org.springblade.core.boot.file.enums.FileStorageType;
 import org.springblade.core.boot.file.vo.FileDownloadContent;
@@ -62,11 +64,14 @@ public class CommonFileController {
 	}
 
 	@GetMapping("/download/{fileId}")
-	public ResponseEntity<byte[]> download(@PathVariable Long fileId) {
+	public ResponseEntity<byte[]> download(@PathVariable Long fileId, HttpServletRequest request) {
 		// 文件已被删除（元数据不存在）应返回 404，而不是抛异常变成 500
-		if (fileStorageService.metadata(fileId).isEmpty()) {
+		// 存在则必须先做归属校验：不能只凭 fileId 下载（§4.4 下载 URL 必须带租户校验）
+		FileMetadata meta = fileStorageService.metadata(fileId).orElse(null);
+		if (meta == null) {
 			return ResponseEntity.notFound().build();
 		}
+		FileTenantGuard.verify(meta.getTenantId(), String.valueOf(fileId), "download", tenantId(request));
 		FileDownloadContent content;
 		try {
 			content = fileStorageService.download(fileId);
@@ -91,7 +96,12 @@ public class CommonFileController {
 	}
 
 	@GetMapping("/link/{fileId}")
-	public R<String> link(@PathVariable Long fileId) {
+	public R<String> link(@PathVariable Long fileId, HttpServletRequest request) {
+		FileMetadata meta = fileStorageService.metadata(fileId).orElse(null);
+		if (meta == null) {
+			return R.fail("文件不存在");
+		}
+		FileTenantGuard.verify(meta.getTenantId(), String.valueOf(fileId), "link", tenantId(request));
 		return R.data(fileStorageService.link(fileId));
 	}
 
@@ -101,7 +111,12 @@ public class CommonFileController {
 	}
 
 	@PostMapping("/delete/{fileId}")
-	public R<Boolean> delete(@PathVariable Long fileId) {
+	public R<Boolean> delete(@PathVariable Long fileId, HttpServletRequest request) {
+		FileMetadata meta = fileStorageService.metadata(fileId).orElse(null);
+		if (meta == null) {
+			return R.fail("文件不存在");
+		}
+		FileTenantGuard.verify(meta.getTenantId(), String.valueOf(fileId), "delete", tenantId(request));
 		return R.data(fileStorageService.delete(fileId));
 	}
 
@@ -110,7 +125,11 @@ public class CommonFileController {
 		if (tenantId == null || tenantId.isBlank()) {
 			tenantId = request.getHeader("tenant-id");
 		}
-		return (tenantId == null || tenantId.isBlank()) ? "000000" : tenantId;
+		if (tenantId == null || tenantId.isBlank()) {
+			// fail-closed：无明确租户直接拒绝，不默认落到任何租户
+			throw new IllegalArgumentException("缺少租户上下文（Tenant-Id 请求头）");
+		}
+		return tenantId;
 	}
 
 }
