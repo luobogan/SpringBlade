@@ -20,8 +20,11 @@ public class MonitorInstanceQuery implements Serializable {
 
 	private static final long serialVersionUID = 1L;
 
-	@Schema(description = "流程定义ID")
+	@Schema(description = "流程定义ID（单选兼容）")
 	private Long defId;
+
+	@Schema(description = "流程定义ID集合（多选，逗号分隔绑定）")
+	private List<Long> defIds;
 
 	@Schema(description = "流程定义名称（模糊）")
 	private String defName;

@@ -341,9 +341,18 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 		// 组织树过滤（v1.5）：deptId 为组织树节点（公司/分部/部门），需先从通用参数中摘除——
 		// 否则 Condition 会生成 dept_id 等值匹配（dept_id 为 CSV 多部门，公司/分部节点不在其中，必然失配）
 		Object deptIdParam = user.remove("deptId");
+		Object keywordParam = user.remove("keyword");
 		// 分页/排序信封参数（current/size/pageSize/ascs/descs）由 blade-tool Condition.getQueryWrapper 统一排除，
 		// Query.getSize() 优先取 pageSize（ProTable 原生参数），无需在此手动摘除。
 		QueryWrapper<User> queryWrapper = Condition.getQueryWrapper(user, User.class);
+		String keyword = Func.toStr(keywordParam, null);
+		if (Func.isNotEmpty(keyword)) {
+			// 浏览按钮外层搜索：当前只启用姓名/拼音，账号/工号/手机等条件暂不参与
+			queryWrapper.lambda().and(w -> w
+				.like(User::getRealName, keyword)
+				.or().like(User::getPinyin, keyword)
+				.or().like(User::getPinyinInitial, keyword));
+		}
 		if (!SecureUtil.isAdministrator()) {
 			queryWrapper.lambda().eq(User::getTenantId, SecureUtil.getTenantId());
 		}

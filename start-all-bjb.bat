@@ -22,6 +22,8 @@ set "JAVA=D:\project\weaver\jdk-21.0.12.1\bin\java.exe"
 REM 供 maven 构建使用同一 JDK（否则可能用错 JDK 导致字节码版本不匹配）
 set "JAVA_HOME=D:\project\weaver\jdk-21.0.12.1"
 set "ROOT=D:\project\springbladeandreact\SpringBlade"
+REM ---- Maven 统一使用固定安装、settings 和 E 盘仓库（不再用 ~/.m2）----
+set "MAVEN=D:\project\apache-maven-3.6.3\bin\mvn.cmd"
 
 REM ---- 中间件与前端路径 ----
 set "NACOS_JAVA_HOME=D:\project\weaver\JDK17"
@@ -39,7 +41,7 @@ REM   BUILD_MODULES  modules to build (nested blade-service modules use / )
 REM   build 前会先清理各模块 target 下的旧 jar / *.jar.original / 手工 *-fixed.jar，
 REM   避免 spring-boot:repackage 因同名 jar 或备份文件残留而失败，也避免启动到旧包。
 set "DO_BUILD=1"
-set "MVN_OPTS=-o -B -DskipTests"
+set "MVN_OPTS=-o -B -DskipTests -s D:\project\apache-maven-3.6.3\conf\settings.xml -Dmaven.repo.local=E:\project\mavenLib"
 set "BUILD_MODULES=blade-auth,blade-gateway,blade-ops/blade-resource,blade-service/blade-system,blade-service/blade-workflow,blade-service/blade-message,blade-service/blade-formmode,blade-service/blade-portal,blade-service/blade-doc"
 
 if not exist "%JAVA%" (
@@ -205,13 +207,8 @@ REM ---------------------------------------------------------------------------
 :build
 echo [build] rebuilding backend jars via Maven ^(DO_BUILD=1^) ...
 call :clean_old_jars
-where mvn >nul 2>&1
-if %errorlevel%==0 (set "MAVEN=mvn") else (set "MAVEN=")
-if not defined MAVEN (
-  if exist "%ROOT%\mvnw.cmd" (set "MAVEN=%ROOT%\mvnw.cmd")
-)
-if not defined MAVEN (
-  echo [build] ERROR: maven not found on PATH and no %ROOT%\mvnw.cmd
+if not exist "%MAVEN%" (
+  echo [build] ERROR: maven not found: %MAVEN%
   pause
   exit /b 1
 )
@@ -281,5 +278,6 @@ if not exist "%JAR%" (
 )
 
 echo [%SVC%] starting on port %PORT% ...
-start "%SVC%" /min cmd /c ""%JAVA%" -Xms512m -Xmx2048m -jar "%JAR%" --spring.profiles.active=dev > "%LOG%" 2>&1"
+REM 规避 JDK21 C1 JIT 在 Logback DateConverter.convert 上的崩溃，仅排除该方法编译
+start "%SVC%" /min cmd /c ""%JAVA%" -Xms512m -Xmx2048m "-XX:CompileCommand=exclude,ch/qos/logback/classic/pattern/DateConverter.convert" -jar "%JAR%" --spring.profiles.active=dev > "%LOG%" 2>&1"
 exit /b 0

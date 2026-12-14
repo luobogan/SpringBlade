@@ -96,6 +96,14 @@ public class User extends TenantEntity {
 	 */
 	private String realName;
 	/**
+	 * 姓名拼音/多音读法（空格分隔）
+	 */
+	private String pinyin;
+	/**
+	 * 姓名拼音首字母/多音读法（空格分隔）
+	 */
+	private String pinyinInitial;
+	/**
 	 * 头像
 	 */
 	private String avatar;

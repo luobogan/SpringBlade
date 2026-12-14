@@ -24,6 +24,10 @@ set "JAVA=D:\project\weaver\jdk21\bin\java.exe"
 REM Maven 构建统一固定 JDK21（系统全局 JAVA_HOME=jdk25 对 Maven 无效，避免双击运行时环境差异导致构建失败）
 set "JAVA_HOME=D:\project\weaver\jdk21"
 set "ROOT=D:\workproject\springbladeandreact\springBlade"
+REM ---- Maven 统一使用固定安装、settings 和 E 盘仓库（不再用 ~/.m2）----
+set "MAVEN=D:\project\apache-maven-3.6.3\bin\mvn.cmd"
+set "MAVEN_SETTINGS=D:\project\apache-maven-3.6.3\conf\settings.xml"
+set "MAVEN_REPO=E:\project\mavenLib"
 
 REM ---- 中间件与前端路径 ----
 set "NACOS_JAVA_HOME=D:\project\weaver\JDK17"
@@ -42,11 +46,11 @@ set "DO_BUILD=1"
 REM   CLEAN_OLD_JARS=1  构建前显式删除各服务 target 下的 blade-*.jar 与 blade-*.jar.original
 REM   （maven clean package 本会清 target，但句柄延迟释放时 clean 失败旧包会残留；双重保险）
 set "CLEAN_OLD_JARS=1"
-set "MVN_OPTS=-B -DskipTests"
+set "MVN_OPTS=-B -DskipTests -s D:\project\apache-maven-3.6.3\conf\settings.xml -Dmaven.repo.local=E:\project\mavenLib"
 set "BUILD_MODULES=blade-auth,blade-gateway,blade-service/blade-system,blade-service/blade-workflow,blade-service/blade-message,blade-service/blade-formmode,blade-service/blade-portal,blade-service/blade-doc,blade-ops/blade-resource"
 REM ---- core/starter 源头仓（org.springblade.core.* 构件来源，含 blade-core-boot）----
 REM   blade-tool 是独立的 Maven 工程，必须先 clean install 进本地仓库再构建本工程：
-REM   否则 .m2 里的 blade-core-boot 若是旧构建，会缺 org.springblade.core.boot.file.service/dto/vo
+REM   否则 E:\project\mavenLib 里的 blade-core-boot 若是旧构建，会缺 org.springblade.core.boot.file.service/dto/vo
 REM   等新类，blade-portal/blade-workflow 编译即报「程序包 org.springblade.core.boot.file.service
 REM   不存在 / 找不到符号 IFileStorageService」。
 set "TOOL_ROOT=D:\workproject\blade-tool"
@@ -145,7 +149,7 @@ if "%DO_BUILD%"=="1" (
   )
   call :buildtool
   if !errorlevel! neq 0 (
-    echo [ERROR] 构建中止：blade-tool^(core/starter^) 构建失败，.m2 中的核心构件不是最新，不启动服务。
+    echo [ERROR] 构建中止：blade-tool^(core/starter^) 构建失败，%MAVEN_REPO% 中的核心构件不是最新，不启动服务。
     pause
     exit /b 1
   )
@@ -237,7 +241,7 @@ REM 显式清理各服务 target 下的旧 jar 与 Spring Boot repackage 备份 (*.jar.origin
 REM 尽管 :build 用 maven clean package 会重建 target，但历史上 JVM 被强杀后句柄释放
 REM 有延迟，clean 可能没删掉旧包，随后 package 失败却仍留下旧 jar 被 :start 误用
 REM （表现：改了代码但端点还是 404）。这里在 :stop + :checkjars 之后再做一次强制清理。
-REM 只处理 springBlade 下 BUILD_MODULES 对应的服务 jar，不碰本地仓库(.m2)与其它目录。
+REM 只处理 springBlade 下 BUILD_MODULES 对应的服务 jar，不碰本地仓库(E:\project\mavenLib)与其它目录。
 echo [cleanjars] removing stale service jars and *.jar.original backups ...
 set "CLEAN_RC=0"
 for %%r in (
@@ -273,16 +277,14 @@ REM ---------------------------------------------------------------------------
 :buildtool
 REM core/starter 源头仓（blade-core-boot / blade-core-tool / blade-starter-* 等）：
 REM 必须 clean install 进本地仓库，本工程才能解析到最新的 org.springblade.core.* 构件。
-REM 典型故障：.m2 的 blade-core-boot 是旧 jar，缺 org.springblade.core.boot.file.service 等包，
+REM 典型故障：E:\project\mavenLib 的 blade-core-boot 是旧 jar，缺 org.springblade.core.boot.file.service 等包，
 REM blade-portal 编译报「程序包不存在 / 找不到符号 IFileStorageService」。
 if not exist "%TOOL_ROOT%\pom.xml" (
   echo [buildtool] ERROR: blade-tool pom not found: %TOOL_ROOT%\pom.xml
   exit /b 1
 )
-set "MAVEN="
-for /f "delims=" %%i in ('where mvn 2^>nul') do set "MAVEN=%%i"
-if not defined MAVEN (
-  echo [buildtool] ERROR: maven not found on PATH
+if not exist "%MAVEN%" (
+  echo [buildtool] ERROR: maven not found: %MAVEN%
   exit /b 1
 )
 echo [buildtool] installing blade-tool ^(core/starter^) into local repo ...
@@ -306,13 +308,8 @@ echo [build] rebuilding backend jars via Maven ^(DO_BUILD=1^) ...
 REM 必须取 where mvn 返回的完整路径：若直接 set MAVEN=mvn，下面 call "%MAVEN%" 会变成
 REM call "mvn"，而 cmd 对带引号的名字不做 PATHEXT 扩展，找不到 mvn.cmd，
 REM 导致构建静默失败（rc=1、无任何输出、报错信息绕过重定向），旧 jar 被继续使用。
-set "MAVEN="
-for /f "delims=" %%i in ('where mvn 2^>nul') do set "MAVEN=%%i"
-if not defined MAVEN (
-  if exist "%ROOT%\mvnw.cmd" (set "MAVEN=%ROOT%\mvnw.cmd")
-)
-if not defined MAVEN (
-  echo [build] ERROR: maven not found on PATH and no %ROOT%\mvnw.cmd
+if not exist "%MAVEN%" (
+  echo [build] ERROR: maven not found: %MAVEN%
   exit /b 1
 )
 pushd "%ROOT%"
@@ -361,5 +358,6 @@ if not exist "%JAR%" (
 )
 
 echo [%SVC%] starting on port %PORT% ...
-start "%SVC%" /min cmd /c ""%JAVA%" -Xms512m -Xmx2048m -jar "%JAR%" --spring.profiles.active=dev > "%LOG%" 2>&1"
+REM 规避 JDK21 C1 JIT 在 Logback DateConverter.convert 上的崩溃（hs_err_pid34376.log），仅排除该方法编译
+start "%SVC%" /min cmd /c ""%JAVA%" -Xms512m -Xmx2048m "-XX:CompileCommand=exclude,ch/qos/logback/classic/pattern/DateConverter.convert" -jar "%JAR%" --spring.profiles.active=dev > "%LOG%" 2>&1"
 exit /b 0

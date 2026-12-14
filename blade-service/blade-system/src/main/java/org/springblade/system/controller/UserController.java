@@ -136,7 +136,8 @@ public class UserController {
 	@BladeView(Views.Admin.class)
 	@Parameters({
 		@Parameter(name = "account", description = "账号名", in = ParameterIn.QUERY, schema = @Schema(type = "string")),
-		@Parameter(name = "realName", description = "姓名", in = ParameterIn.QUERY, schema = @Schema(type = "string"))
+		@Parameter(name = "realName", description = "姓名", in = ParameterIn.QUERY, schema = @Schema(type = "string")),
+		@Parameter(name = "keyword", description = "浏览按钮搜索：姓名/拼音（其他条件暂不启用）", in = ParameterIn.QUERY, schema = @Schema(type = "string"))
 	})
 	@Operation(summary = "列表", description = "传入account和realName")
 	public R<IPage<UserVO>> list(@Parameter(hidden = true) @RequestParam Map<String, Object> user, Query query) {

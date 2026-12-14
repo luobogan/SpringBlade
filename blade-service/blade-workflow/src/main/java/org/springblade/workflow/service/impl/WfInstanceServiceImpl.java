@@ -2230,11 +2230,20 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 .like(WfProcessDefinition::getName, q.getDefName()))
                 .stream().map(this::toLong).collect(Collectors.toList());
         }
+        // 多选流程定义：与流程名称模糊结果取交集；无名称条件时直接作为筛选集合
+        if (q.getDefIds() != null && !q.getDefIds().isEmpty()) {
+            List<Long> selected = q.getDefIds().stream().filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+            if (ids == null) {
+                ids = selected;
+            } else {
+                ids = ids.stream().filter(selected::contains).collect(Collectors.toList());
+            }
+        }
         if (q.getDefId() != null) {
             if (ids == null) {
                 ids = new ArrayList<>();
             }
-            // 显式下拉优先：最终仅保留 defId（若与名称模糊匹配不一致则以此为准）
+            // 显式单选优先：最终仅保留 defId（若与名称模糊/多选不一致则以此为准）
             boolean matched = ids.stream().anyMatch(id -> id.equals(q.getDefId()));
             ids = ids.stream().filter(id -> id.equals(q.getDefId())).collect(Collectors.toList());
             if (!matched) {
