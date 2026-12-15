@@ -1385,6 +1385,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             vo.setNodeName(resolveNodeName(inst == null ? null : inst.getDefId(), l.getNodeKey()));
             vo.setOperator(l.getOperator());
             vo.setLogType(l.getLogType());
+            vo.setLogTypeName(logTypeName(l.getLogType()));
+            vo.setFlowType("main");
+            vo.setHasSignature(false);
             // 签字意见数据保护：按 protectedOps 映射日志类型，命中则隐藏意见文本（保留流转记录本身）
             if (opinionProtected) {
                 String logOp = opinionOpOfLog(l.getLogType());
@@ -1584,6 +1587,43 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         return "未知人员";
     }
 
+    /** E9 风格流转意见需要的操作中文名；未知类型原样返回，便于前端降级展示。 */
+    private String logTypeName(String logType) {
+        if (logType == null) {
+            return "操作";
+        }
+        switch (logType) {
+            case "0":
+                return "通过";
+            case "2":
+                return "提交";
+            case "3":
+                return "退回";
+            case "7":
+                return "转发";
+            case "9":
+                return "批注";
+            case "a":
+                return "意见征询";
+            case "b":
+                return "回复";
+            case "h":
+                return "转办";
+            case "s":
+                return "督办";
+            case "t":
+                return "抄送";
+            case "y":
+                return "批示";
+            case "e":
+                return "强制归档";
+            case "event":
+                return "系统事件";
+            default:
+                return logType;
+        }
+    }
+
     /**
      * 补一条「归档」流转记录（<b>读侧合成，不写库</b>）。
      *
@@ -1631,6 +1671,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         vo.setOperator(last.getOperator());
         vo.setLogType(WfApprovalLog.LOG_APPROVE);
         vo.setLogTypeName("归档");
+        vo.setFlowType("main");
+        vo.setHasSignature(false);
         // 归档时间：优先实例 end_time；读源=act 时 loadInstance 返回的 stub 不带 end_time，
         // 退化为「最后一条真实记录的时间」——归档紧接其后发生，取值仍真实且可用。
         vo.setOperateTime(inst.getEndTime() != null ? inst.getEndTime() : last.getOperateTime());

@@ -187,4 +187,15 @@ public interface IMenuService extends IService<Menu> {
 	 */
 	int removeRecursive(List<Long> ids);
 
+	/**
+	 * 批量设置菜单启用状态。
+	 *
+	 * <p>停用会级联所有子孙；启用只更新选中菜单，不自动恢复子孙，且要求祖先均为启用。</p>
+	 *
+	 * @param ids    菜单ID列表
+	 * @param status 1=启用，0=停用
+	 * @return 实际更新的菜单数量
+	 */
+	int setStatus(List<Long> ids, Integer status);
+
 }

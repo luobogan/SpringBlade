@@ -144,6 +144,24 @@ public class MenuController extends BladeController {
 
 
 	/**
+	 * 批量启用/停用菜单
+	 *
+	 * <p>停用会级联所有子孙；启用只更新选中项，不自动恢复子孙。</p>
+	 */
+	@PostMapping("/set-status")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
+	@Operation(summary = "批量启用/停用", description = "停用级联子孙，启用只更新选中项")
+	public R<Integer> setStatus(
+		@Parameter(description = "主键集合", required = true) @RequestParam String ids,
+		@Parameter(description = "1=启用，0=停用", required = true) @RequestParam Integer status) {
+		List<Long> menuIds = Func.toLongList(ids);
+		if (containsModelMenu(menuIds)) {
+			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
+		}
+		return R.data(menuService.setStatus(menuIds, status));
+	}
+
+	/**
 	 * 删除
 	 */
 	@PostMapping("/remove")

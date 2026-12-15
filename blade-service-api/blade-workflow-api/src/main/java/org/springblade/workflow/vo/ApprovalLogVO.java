@@ -8,6 +8,7 @@ import org.springblade.core.tool.utils.DateUtil;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 /**
  * 审批流转记录视图对象
@@ -60,5 +61,41 @@ public class ApprovalLogVO implements Serializable {
     @JsonFormat(pattern = DateUtil.PATTERN_DATETIME)
     @Schema(description = "操作时间")
     private Date operateTime;
+
+    @Schema(description = "头像地址（无数据时为空）")
+    private String avatar;
+
+    @Schema(description = "代理人姓名（代签场景）")
+    private String agentName;
+
+    @Schema(description = "被代理人姓名（代签场景）")
+    private String originalUserName;
+
+    @Schema(description = "意见附件ID列表（无数据时为空）")
+    private List<String> attachmentIds;
+
+    @Schema(description = "相关文档ID列表（无数据时为空）")
+    private List<String> docIds;
+
+    @Schema(description = "相关流程实例ID列表（无数据时为空）")
+    private List<String> relatedInstIds;
+
+    @Schema(description = "意见中@到的用户ID列表（无数据时为空）")
+    private List<String> mentionUserIds;
+
+    @Schema(description = "流程分类：main/sub/parallel")
+    private String flowType;
+
+    @Schema(description = "主流程实例ID（子流程场景）")
+    private String parentInstId;
+
+    @Schema(description = "平行流程分组标识")
+    private String parallelGroup;
+
+    @Schema(description = "历史接收人快照（优先于运行时推算的 nextHandlerNames）")
+    private String receiverSnapshot;
+
+    @Schema(description = "是否存在电子签章/手写签名")
+    private Boolean hasSignature;
 
 }

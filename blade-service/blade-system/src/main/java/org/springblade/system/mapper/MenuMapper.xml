@@ -59,7 +59,7 @@
     </sql>
 
     <select id="selectMenuPage" resultMap="menuResultMap">
-        select id, code, parent_id, name, alias, path, source, sort, category, action, is_open, is_component, remark, is_deleted, component, component_type, remote_url, cache_version, tenant_id, source_menu_id from blade_menu where is_deleted = 0 ORDER BY tenant_id, sort
+        select id, code, parent_id, name, alias, path, source, sort, category, action, is_open, is_component, remark, is_deleted, component, component_type, remote_url, cache_version, tenant_id, source_menu_id from blade_menu where is_deleted = 0 and (status is null or status = 1) ORDER BY tenant_id, sort
     </select>
 
     <select id="lazyMenuList" resultMap="menuVOResultMap">
@@ -92,15 +92,15 @@
     </select>
 
     <select id="tree" resultMap="treeNodeResultMap">
-        select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0 and category = 1 ORDER BY tenant_id, sort
+        select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0 and (status is null or status = 1) and category = 1 ORDER BY tenant_id, sort
     </select>
 
     <select id="allMenu" resultMap="menuResultMap">
-        select id, code, parent_id, name, alias, path, source, sort, category, action, is_open, is_component, remark, is_deleted, component, component_type, remote_url, cache_version, tenant_id, source_menu_id from blade_menu where is_deleted = 0 and category = 1 ORDER BY tenant_id, sort
+        select id, code, parent_id, name, alias, path, source, sort, category, action, is_open, is_component, remark, is_deleted, component, component_type, remote_url, cache_version, tenant_id, source_menu_id from blade_menu where is_deleted = 0 and (status is null or status = 1) and category = 1 and (status is null or status = 1) ORDER BY tenant_id, sort
     </select>
 
     <select id="roleMenu" resultMap="menuResultMap">
-        select id, code, parent_id, name, alias, path, source, sort, category, action, is_open, is_component, remark, is_deleted, component, component_type, remote_url, cache_version, tenant_id, source_menu_id from blade_menu where is_deleted = 0
+        select id, code, parent_id, name, alias, path, source, sort, category, action, is_open, is_component, remark, is_deleted, component, component_type, remote_url, cache_version, tenant_id, source_menu_id from blade_menu where is_deleted = 0 and (status is null or status = 1) and (status is null or status = 1)
         <if test="roleId != null and roleId.size > 0">
             and id IN ( SELECT menu_id FROM blade_role_menu WHERE role_id IN
             <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
@@ -118,7 +118,7 @@
         FROM
         blade_menu
         WHERE
-        is_deleted = 0 and category = 1
+        is_deleted = 0 and category = 1 and (status is null or status = 1)
         <if test="roleId != null and roleId.size > 0">
             and id IN ( SELECT menu_id FROM blade_role_menu WHERE role_id IN
             <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
@@ -150,9 +150,9 @@
             FROM
             blade_menu
             WHERE
-            is_deleted = 0 and id IN (
+            is_deleted = 0 and (status is null or status = 1) and id IN (
             SELECT parent_id FROM blade_menu
-            WHERE ( category = 2 AND id IN ( SELECT menu_id FROM blade_role_menu WHERE role_id IN
+            WHERE ( category = 2 AND (status is null or status = 1) AND id IN ( SELECT menu_id FROM blade_role_menu WHERE role_id IN
             <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
                 #{item}
             </foreach>
@@ -178,7 +178,7 @@
             FROM
             blade_menu
             WHERE
-            is_deleted = 0 and  category = 2 AND id IN ( SELECT menu_id FROM blade_role_menu WHERE role_id IN
+            is_deleted = 0 and (status is null or status = 1) and  category = 2 AND id IN ( SELECT menu_id FROM blade_role_menu WHERE role_id IN
             <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
                 #{item}
             </foreach>)
@@ -189,7 +189,7 @@
     </select>
 
     <select id="grantTree" resultMap="treeNodeResultMap">
-        select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0
+        select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0 and (status is null or status = 1)
         <if test="tenantId != null and tenantId != ''">
             and tenant_id = #{tenantId}
         </if>
@@ -197,7 +197,7 @@
 
     <select id="grantTreeByRole" resultMap="treeNodeResultMap">
         <if test="roleId != null and roleId.size > 0">
-            select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0
+            select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0 and (status is null or status = 1)
             <if test="tenantId != null and tenantId != ''">
                 and tenant_id = #{tenantId}
             </if>
@@ -206,7 +206,7 @@
                 #{item}
             </foreach> )
             or id in (
-            select parent_id from blade_menu where is_deleted = 0
+            select parent_id from blade_menu where is_deleted = 0 and (status is null or status = 1)
             <if test="tenantId != null and tenantId != ''">
                 and tenant_id = #{tenantId}
             </if>
@@ -331,7 +331,7 @@
             </foreach>
             )
             OR id IN (
-            select parent_id from blade_menu where is_deleted = 0
+            select parent_id from blade_menu where is_deleted = 0 and (status is null or status = 1)
             and id in ( select menu_id from blade_role_menu where role_id in
             <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
                 #{item}
@@ -360,7 +360,7 @@
             </foreach>
             )
             OR menu_id IN (
-            select parent_id from blade_menu where is_deleted = 0
+            select parent_id from blade_menu where is_deleted = 0 and (status is null or status = 1)
             and id in ( select menu_id from blade_role_menu where role_id in
             <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
                 #{item}
@@ -400,7 +400,7 @@
                         </foreach>
                     )
                     OR id IN (
-                        select parent_id from blade_menu where is_deleted = 0
+                        select parent_id from blade_menu where is_deleted = 0 and (status is null or status = 1)
                         and id in (
                             select menu_id from blade_role_menu where role_id in
                         <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
@@ -431,7 +431,7 @@
                         </foreach>
                     )
                 OR menu_id IN (
-                        select parent_id from blade_menu where is_deleted = 0
+                        select parent_id from blade_menu where is_deleted = 0 and (status is null or status = 1)
                         and id in ( select menu_id from blade_role_menu where role_id in
                         <foreach collection="roleId" index="index" item="item" open="(" separator="," close=")">
                             #{item}
@@ -459,7 +459,7 @@
             <foreach collection="roleIds" index="index" item="item" open="(" separator="," close=")">
                 #{item}
             </foreach>
-            AND m.path IS NOT NULL and m.is_deleted = 0
+            AND m.path IS NOT NULL and m.is_deleted = 0 and (m.status is null or m.status = 1)
             GROUP BY m.path
         </if>
         <if test="roleIds == null or roleIds.size == 0">
@@ -473,7 +473,7 @@
         FROM
         blade_menu
         WHERE
-        is_deleted = 0
+        is_deleted = 0 and (status is null or status = 1)
         <if test="roleId != null and roleId.size > 0">
             AND id IN (
                 SELECT menu_id FROM blade_role_menu WHERE role_id IN
@@ -493,14 +493,14 @@
         FROM
         blade_menu
         WHERE
-        is_deleted = 0
+        is_deleted = 0 and (status is null or status = 1)
         AND id IN (
             SELECT menu_id FROM blade_top_menu_setting WHERE top_menu_id = #{topMenuId}
         )
     </select>
 
     <select id="grantTopTree" resultMap="treeNodeResultMap">
-        select id, parent_id, name as title, id as "value", id as "key" from blade_menu where category = 1 and is_deleted = 0
+        select id, parent_id, name as title, id as "value", id as "key" from blade_menu where category = 1 and is_deleted = 0 and (status is null or status = 1)
         <if test="tenantId != null and tenantId != ''">
             and tenant_id = #{tenantId}
         </if>
@@ -509,7 +509,7 @@
 
     <select id="grantTopTreeByRole" resultMap="treeNodeResultMap">
         <if test="roleId != null and roleId.size > 0">
-            select id, parent_id, name as title, id as "value", id as "key" from blade_menu where category = 1 and is_deleted = 0
+            select id, parent_id, name as title, id as "value", id as "key" from blade_menu where category = 1 and is_deleted = 0 and (status is null or status = 1)
             <if test="tenantId != null and tenantId != ''">
                 and tenant_id = #{tenantId}
             </if>
@@ -518,7 +518,7 @@
                 #{item}
             </foreach> )
             or id in (
-            select parent_id from blade_menu where is_deleted = 0
+            select parent_id from blade_menu where is_deleted = 0 and (status is null or status = 1)
             <if test="tenantId != null and tenantId != ''">
                 and tenant_id = #{tenantId}
             </if>

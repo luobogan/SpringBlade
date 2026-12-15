@@ -29,6 +29,7 @@ import org.springblade.core.tool.node.ForestNodeMerger;
 import org.springblade.core.tool.support.Kv;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.core.tool.utils.StringUtil;
+import org.springblade.core.log.exception.ServiceException;
 import org.springblade.system.dto.MenuDTO;
 import org.springblade.system.entity.Menu;
 import org.springblade.system.entity.PackageMenu;
@@ -46,6 +47,7 @@ import org.springblade.system.service.ITopMenuSettingService;
 import org.springblade.system.vo.MenuVO;
 import org.springblade.system.wrapper.MenuWrapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -70,6 +72,115 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 	private final ITenantService tenantService;
 	private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 	private final static String PARENT_ID = "parentId";
+
+	/**
+	 * 菜单保存统一入口：维护“父级禁用则所有子孙禁用”的一致性。
+	 *
+	 * <p>规则：
+	 * <ul>
+	 *   <li>status 为空按启用（1）处理；</li>
+	 *   <li>启用当前菜单时，所有祖先必须处于启用状态；</li>
+	 *   <li>禁用当前菜单时，递归禁用全部子孙；父级重新启用不会自动恢复子孙；</li>
+	 *   <li>禁止把上级菜单设置为自身或后代，避免层级成环导致级联递归失效。</li>
+	 * </ul>
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public boolean saveOrUpdate(Menu menu) {
+		if (menu == null) {
+			return false;
+		}
+		if (menu.getStatus() == null) {
+			menu.setStatus(1);
+		}
+		final Integer status = menu.getStatus();
+		final Long id = menu.getId();
+		final Long parentId = menu.getParentId();
+
+		if (parentId != null && parentId != 0L) {
+			Set<Long> visited = new LinkedHashSet<>();
+			Long cursor = parentId;
+			while (cursor != null && cursor != 0L && visited.add(cursor)) {
+				if (id != null && id.equals(cursor)) {
+					throw new ServiceException("上级菜单不能为自身或下级菜单");
+				}
+				Menu parent = baseMapper.selectById(cursor);
+				if (parent == null) {
+					break;
+				}
+				if (Func.equals(status, 1) && !isMenuEnabled(parent.getStatus())) {
+					throw new ServiceException("菜单[" + (menu.getName() == null ? id : menu.getName())
+						+ "]的上级菜单[" + (parent.getName() == null ? cursor : parent.getName())
+						+ "](ID:" + cursor + ")已停用，无法启用");
+				}
+				cursor = parent.getParentId();
+			}
+		}
+
+		boolean saved = super.saveOrUpdate(menu);
+		if (saved && Func.equals(status, 0) && id != null) {
+			List<Long> childIds = getAllChildMenuIds(Collections.singletonList(id));
+			if (!childIds.isEmpty()) {
+				baseMapper.update(null, Wrappers.<Menu>update().lambda()
+					.in(Menu::getId, childIds)
+					.set(Menu::getStatus, 0));
+			}
+		}
+		return saved;
+	}
+
+	private boolean isMenuEnabled(Integer status) {
+		return status == null || Func.equals(status, 1);
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public int setStatus(List<Long> ids, Integer status) {
+		if (Func.isEmpty(ids)) {
+			return 0;
+		}
+		if (status == null) {
+			status = 1;
+		}
+		if (!Func.equals(status, 0) && !Func.equals(status, 1)) {
+			throw new ServiceException("菜单启用状态只能是 1 或 0");
+		}
+		Set<Long> selected = new LinkedHashSet<>(ids);
+
+		if (Func.equals(status, 1)) {
+			for (Long id : selected) {
+				Menu menu = baseMapper.selectById(id);
+				if (menu == null) {
+					continue;
+				}
+				Set<Long> visited = new LinkedHashSet<>();
+				Long cursor = menu.getParentId();
+				while (cursor != null && cursor != 0L && visited.add(cursor)) {
+					Menu parent = baseMapper.selectById(cursor);
+					if (parent == null) {
+						break;
+					}
+					if (!isMenuEnabled(parent.getStatus())) {
+						throw new ServiceException("菜单[" + (menu.getName() == null ? id : menu.getName())
+							+ "]的上级菜单[" + (parent.getName() == null ? cursor : parent.getName())
+							+ "](ID:" + cursor + ")已停用，无法启用");
+					}
+					cursor = parent.getParentId();
+				}
+			}
+			return baseMapper.update(null, Wrappers.<Menu>update().lambda()
+				.in(Menu::getId, selected)
+				.set(Menu::getStatus, 1));
+		}
+
+		// 停用：选中项 + 全部子孙一次性置为停用；父级后续启用不会自动恢复这些子级
+		List<Long> targets = new ArrayList<>(selected);
+		targets.addAll(getAllChildMenuIds(new ArrayList<>(selected)));
+		Set<Long> uniqueTargets = new LinkedHashSet<>(targets);
+		return baseMapper.update(null, Wrappers.<Menu>update().lambda()
+			.in(Menu::getId, uniqueTargets)
+			.set(Menu::getStatus, 0));
+	}
 
 	@Override
 	public IPage<MenuVO> selectMenuPage(IPage<MenuVO> page, MenuVO menu) {
