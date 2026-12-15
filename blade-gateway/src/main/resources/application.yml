@@ -1,13 +1,15 @@
 # 网关为 WebFlux 应用，classpath 无 spring-webmvc。blade-core-tool 中依赖 spring-webmvc 的
-# 自动配置类（MessageConfiguration/ToolConfiguration implements WebMvcConfigurer）在此排除。
-# BladeViewAutoConfiguration 在新版 core-tool 中已不再登记为自动配置，不能再放进 exclude，
-# 否则 Spring Boot 4 会报“not auto-configuration classes”；它由 GateWayApplication 的
-# @ComponentScan REGEX 排除，不会进入网关容器。
+# 自动配置类（MessageConfiguration/ToolConfiguration implements WebMvcConfigurer、
+# BladeViewAutoConfiguration 依赖 ResponseBodyAdvice）必须在此排除。
+# 2026-12-15 修正：blade-core-tool-5.1.0 的 AutoConfiguration.imports 仍登记了
+# BladeViewAutoConfiguration，@ComponentScan 的 REGEX 排除管不到自动配置通道，
+# 导致网关启动报 ClassNotFoundException: ResponseBodyAdvice。加回 exclude 即可。
 spring:
   autoconfigure:
     exclude:
       - org.springblade.core.tool.config.MessageConfiguration
       - org.springblade.core.tool.config.ToolConfiguration
+      - org.springblade.core.tool.config.BladeViewAutoConfiguration
 # 接口文档聚合:各微服务经网关同源路由 /{serviceId}/v3/api-docs 暴露,由网关 Swagger-UI 下拉聚合
 springdoc:
   api-docs:

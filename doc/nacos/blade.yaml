@@ -11,6 +11,13 @@ server:
 #spring配置
 spring:
   cloud:
+    # feign 超时：流程启动含 BPMN 冷加载约 6s，默认 5s 会触发 fallback（2026-12-15 E2E 发现）
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 5000
+            read-timeout: 15000
     sentinel:
       eager: true
     gateway:

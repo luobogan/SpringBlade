@@ -22,7 +22,11 @@ set "JAVA=D:\project\weaver\jdk-21.0.12.1\bin\java.exe"
 REM 供 maven 构建使用同一 JDK（否则可能用错 JDK 导致字节码版本不匹配）
 set "JAVA_HOME=D:\project\weaver\jdk-21.0.12.1"
 set "ROOT=D:\project\springbladeandreact\SpringBlade"
-REM ---- Maven 统一使用固定安装、settings 和 E 盘仓库（不再用 ~/.m2）----
+REM ---- Maven 统一使用固定安装、settings 和 D 盘仓库（不再用 ~/.m2）----
+REM      注意：本地仓库必须是 D:\project\mavenLib（含 blade-common / blade-starter-social 等
+REM      已下载依赖）；E:\project\mavenLib 只有 .lastUpdated 失败标记，离线构建会因
+REM      "blade-common:5.1.0 has not been downloaded" 失败，导致 clean_old_jars 删了旧包却
+REM      没有新包，8 个服务全部启动失败。2026-12-15 修正。
 set "MAVEN=D:\project\apache-maven-3.6.3\bin\mvn.cmd"
 
 REM ---- 中间件与前端路径 ----
@@ -41,7 +45,7 @@ REM   BUILD_MODULES  modules to build (nested blade-service modules use / )
 REM   build 前会先清理各模块 target 下的旧 jar / *.jar.original / 手工 *-fixed.jar，
 REM   避免 spring-boot:repackage 因同名 jar 或备份文件残留而失败，也避免启动到旧包。
 set "DO_BUILD=1"
-set "MVN_OPTS=-o -B -DskipTests -s D:\project\apache-maven-3.6.3\conf\settings.xml -Dmaven.repo.local=E:\project\mavenLib"
+set "MVN_OPTS=-o -B -DskipTests -s D:\project\apache-maven-3.6.3\conf\settings.xml -Dmaven.repo.local=D:\project\mavenLib"
 set "BUILD_MODULES=blade-auth,blade-gateway,blade-ops/blade-resource,blade-service/blade-system,blade-service/blade-workflow,blade-service/blade-message,blade-service/blade-formmode,blade-service/blade-portal,blade-service/blade-doc"
 
 if not exist "%JAVA%" (
