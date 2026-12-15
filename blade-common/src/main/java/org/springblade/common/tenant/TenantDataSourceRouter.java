@@ -26,12 +26,46 @@ public final class TenantDataSourceRouter {
     /** 平台租户 ID（与 TenantContext.SYSTEM_TENANT_ID 一致） */
     public static final String PLATFORM_TENANT_ID = "000000";
 
+    /**
+     * 强制走 default（shared）库的显式声明（如租户注册表 blade_tenant 这类全局数据的查询）。
+     * 只在明确声明的作用域内生效，避免"查全部租户"被当前租户上下文误路由到 platform_ds。
+     */
+    private static final ThreadLocal<Boolean> FORCE_DEFAULT = new ThreadLocal<>();
+
     private TenantDataSourceRouter() {
     }
 
-    /** 按当前上下文租户解析数据源键 */
+    /** 按当前上下文租户解析数据源键（显式强制 default 优先） */
     public static String currentDataSourceKey() {
+        if (Boolean.TRUE.equals(FORCE_DEFAULT.get())) {
+            return DEFAULT_DATASOURCE;
+        }
         return resolve(TenantUtil.getTenantId());
+    }
+
+    /** 是否处于强制 default 作用域 */
+    public static boolean isForceDefault() {
+        return Boolean.TRUE.equals(FORCE_DEFAULT.get());
+    }
+
+    /**
+     * 在强制 default（shared）数据源作用域内执行。
+     * 用于全局数据的查询（租户注册表等）：这类数据存于 shared 库，不能跟随当前租户路由到 platform_ds。
+     * 嵌套安全：进入时保存旧值，退出后恢复，异常也不泄漏。
+     */
+    public static <R> R useDefault(String reason, java.util.function.Supplier<R> supplier) {
+        Boolean previous = FORCE_DEFAULT.get();
+        FORCE_DEFAULT.set(Boolean.TRUE);
+        log.info("[TenantDataSourceRouter][useDefault] reason={}", reason);
+        try {
+            return supplier.get();
+        } finally {
+            if (previous == null) {
+                FORCE_DEFAULT.remove();
+            } else {
+                FORCE_DEFAULT.set(previous);
+            }
+        }
     }
 
     /**

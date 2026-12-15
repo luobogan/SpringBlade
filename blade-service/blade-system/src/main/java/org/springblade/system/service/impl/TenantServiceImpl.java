@@ -194,14 +194,27 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 	public IPage<Tenant> selectPage(Map<String, Object> tenant, Query query) {
 		QueryWrapper<Tenant> queryWrapper = Condition.getQueryWrapper(tenant, Tenant.class);
 		applyTenantScope(queryWrapper);
-		return page(Condition.getPage(query), queryWrapper);
+		return queryTenantRegistry(() -> page(Condition.getPage(query), queryWrapper));
 	}
 
 	@Override
 	public List<Tenant> selectList(Tenant tenant) {
 		QueryWrapper<Tenant> queryWrapper = Condition.getQueryWrapper(tenant);
 		applyTenantScope(queryWrapper);
-		return list(queryWrapper);
+		return queryTenantRegistry(() -> list(queryWrapper));
+	}
+
+	/**
+	 * 租户注册表（blade_tenant）是全局数据，存于 shared 库（blade），含全部租户。
+	 * 平台管理员（000000）自身查询被数据源路由到 platform_ds（只有 000000 自己），
+	 * 若不强制 shared 库，"查全部租户"只会查到 000000。非管理员按租户隔离直接查即可。
+	 */
+	private <R> R queryTenantRegistry(java.util.function.Supplier<R> supplier) {
+		if (SecureUtil.isAdministrator()) {
+			return org.springblade.common.tenant.TenantDataSourceRouter.useDefault(
+				"tenant-registry:admin-global-query", supplier);
+		}
+		return supplier.get();
 	}
 
 	@Override
@@ -232,9 +245,9 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 	@Override
 	public List<Tenant> selectTree() {
 		if (SecureUtil.isAdministrator()) {
-			return list(Wrappers.<Tenant>query().lambda()
+			return queryTenantRegistry(() -> list(Wrappers.<Tenant>query().lambda()
 				.eq(Tenant::getIsDeleted, BladeConstant.DB_NOT_DELETED)
-				.orderByAsc(Tenant::getTenantLevel, Tenant::getId));
+				.orderByAsc(Tenant::getTenantLevel, Tenant::getId)));
 		}
 		// 非超管：当前租户 + 祖先链（按 tenant_path 前缀匹配祖先）
 		Tenant self = getByTenantId(SecureUtil.getTenantId());
