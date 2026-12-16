@@ -19,6 +19,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.utils.SecureUtil;
+import org.springblade.core.tenant.TenantUtil;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.jackson.JsonUtil;
@@ -36,6 +37,8 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import org.springblade.workflow.executor.NodeActionExecutor;
 import org.springblade.workflow.dto.FormSaveDTO;
+import org.springblade.workflow.dto.OpinionPayloadDTO;
+import org.springblade.workflow.dto.OpinionQueryDTO;
 import org.springblade.workflow.dto.StartProcessDTO;
 import org.springblade.workflow.dto.ValidateDTO;
 import org.springblade.workflow.enums.AdvanceSrc;
@@ -51,6 +54,7 @@ import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.history.HistoricProcessInstance;
 import org.flowable.engine.HistoryService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springblade.workflow.entity.WfProcessNode;
 import org.springblade.workflow.entity.ActHiProcinst;
 import org.springblade.workflow.entity.WfTask;
@@ -92,9 +96,13 @@ import org.springblade.workflow.utils.WfAuthUtil;
 import org.springblade.workflow.utils.WfNodeSettingsUtil;
 import org.springblade.workflow.config.WfRetirementProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springblade.workflow.service.IWfInstanceService;
 import org.springblade.workflow.service.IWfMonitorScopeService;
 import org.springblade.workflow.vo.ApprovalLogVO;
+import org.springblade.workflow.vo.OpinionPageVO;
+import org.springblade.workflow.vo.OpinionReplyPageVO;
+import org.springblade.workflow.vo.OpinionReplyVO;
 import org.springblade.workflow.vo.MonitorInstanceQuery;
 import org.springblade.workflow.vo.MonitorBatchResult;
 import org.springblade.workflow.vo.MonitorScopeView;
@@ -250,6 +258,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     /** 流程级功能设置：标题策略、批量提交、自动处理等统一读取入口 */
     private final WfProcessFeatureGate featureGate;
+    private final JdbcTemplate jdbcTemplate;
 
     /** Flowable 历史服务：强制删除实例时清 ACT_HI_*（运行态由 processService 清） */
     @Autowired
@@ -675,7 +684,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
         // 申请人签字意见（发起页填写）写进第一条「提交」流转记录；为空则记空串
         String startOpinion = (dto.getOpinion() == null) ? "" : dto.getOpinion();
-        appendLog(inst.getId(), null, firstNodeKey, starter, WfApprovalLog.LOG_SUBMIT, startOpinion);
+        appendLog(inst.getId(), null, firstNodeKey, starter, WfApprovalLog.LOG_SUBMIT, startOpinion, dto.getOpinionResource());
 
         // 业务数据回填流程实例ID（request_id，BIGINT）：业务行由本侧创建（表单直发现场建行，
         // 或「先保存草稿再提交」复用 /form/save 返回的业务行）时都需回填，保证单据 ↔ 流程双向反查可用。
@@ -1294,6 +1303,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             : logMapper.selectList(Wrappers.<WfApprovalLog>lambdaQuery()
                 .eq(WfApprovalLog::getInstId, instId)
                 .orderByAsc(WfApprovalLog::getOperateTime));
+        // E9 主/子/平行流程：把有权限看到的主流程、子流程、兄弟子流程意见聚合进同一列表，
+        // 并打上运行时 flowType；当前实例自身的意见仍属于“签字意见”。
+        logs.addAll(readRelatedApprovalLogs(instId));
 
         // 节点信息 → 运行时消费：按「当前节点」的「表单日志查看范围」过滤可见节点的日志。
         // null = 不限制（保持既有行为）。
@@ -1381,12 +1393,15 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             }
             ApprovalLogVO vo = new ApprovalLogVO();
             vo.setId(l.getId());
+            vo.setLogUuid(l.getLogUuid());
             vo.setNodeKey(l.getNodeKey());
             vo.setNodeName(resolveNodeName(inst == null ? null : inst.getDefId(), l.getNodeKey()));
             vo.setOperator(l.getOperator());
             vo.setLogType(l.getLogType());
             vo.setLogTypeName(logTypeName(l.getLogType()));
-            vo.setFlowType("main");
+            vo.setFlowType(l.getFlowType() == null ? "main" : l.getFlowType());
+            vo.setParentInstId(l.getParentInstId());
+            vo.setParallelGroup(l.getParallelGroup());
             vo.setHasSignature(false);
             // 签字意见数据保护：按 protectedOps 映射日志类型，命中则隐藏意见文本（保留流转记录本身）
             if (opinionProtected) {
@@ -1479,8 +1494,80 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             result.add(vo);
         }
         appendArchiveRecord(inst, result);
+        fillOpinionExt(result);
+        filterOpinionByViewUsers(result);
         fillApprovalLogNames(result);
         return result;
+    }
+
+    @Override
+    public OpinionPageVO opinionPage(Long instId, OpinionQueryDTO query) {
+        List<ApprovalLogVO> source = logs(instId);
+        OpinionQueryDTO q = query == null ? new OpinionQueryDTO() : query;
+        String tab = StringUtil.isBlank(q.getTab()) ? "all" : q.getTab().trim();
+        String keyword = lower(q.getKeyword());
+        String operator = lower(q.getOperator());
+        String operatorName = lower(q.getOperatorName());
+        String dept = lower(q.getDept());
+        String nodeKey = lower(q.getNodeKey());
+        Long currentUserId = WfAuthUtil.userId();
+        Date startTime = parseQueryDate(q.getStartTime(), false);
+        Date endTime = parseQueryDate(q.getEndTime(), true);
+
+        List<ApprovalLogVO> filtered = new ArrayList<>();
+        for (ApprovalLogVO vo : source) {
+            if (!matchesTab(vo, tab, currentUserId)) continue;
+            if (keyword != null && !containsLower(vo.getOpinion(), keyword)
+                && !containsLower(vo.getNodeName(), keyword)
+                && !containsLower(vo.getOperatorName(), keyword)) continue;
+            if (operator != null && !operator.equals(lower(strVal(vo.getOperator())))) continue;
+            if (operatorName != null && !operatorName.equals(lower(vo.getOperatorName()))) continue;
+            if (dept != null && !lower(vo.getOperatorDesc()).contains(dept)) continue;
+            if (nodeKey != null && !nodeKey.equals(lower(vo.getNodeKey()))) continue;
+            if (startTime != null && (vo.getOperateTime() == null || vo.getOperateTime().before(startTime))) continue;
+            if (endTime != null && (vo.getOperateTime() == null || vo.getOperateTime().after(endTime))) continue;
+            filtered.add(vo);
+        }
+
+        int current = q.getCurrent() == null || q.getCurrent() < 1 ? 1 : q.getCurrent();
+        int size = q.getSize() == null || q.getSize() < 1 ? 20 : Math.min(q.getSize(), 100);
+        int from = Math.min((current - 1) * size, filtered.size());
+        int to = Math.min(from + size, filtered.size());
+        OpinionPageVO page = new OpinionPageVO();
+        page.setTotal((long) filtered.size());
+        page.setCurrent((long) current);
+        page.setSize((long) size);
+        page.setRecords(new ArrayList<>(filtered.subList(from, to)));
+        return page;
+    }
+
+    private boolean matchesTab(ApprovalLogVO vo, String tab, Long currentUserId) {
+        if ("all".equals(tab)) return true;
+        if ("atMe".equals(tab)) {
+            if (currentUserId == null || vo.getMentionUserIds() == null) return false;
+            return vo.getMentionUserIds().stream().anyMatch(id -> String.valueOf(currentUserId).equals(strVal(id)));
+        }
+        return tab.equals(vo.getFlowType() == null ? "main" : vo.getFlowType());
+    }
+
+    private static String lower(String s) {
+        return StringUtil.isBlank(s) ? null : s.toLowerCase();
+    }
+
+    private static boolean containsLower(String value, String keyword) {
+        String v = lower(value);
+        return v != null && v.contains(keyword);
+    }
+
+    private static Date parseQueryDate(String s, boolean endOfDay) {
+        if (StringUtil.isBlank(s)) return null;
+        try {
+            String text = s.trim();
+            if (text.length() == 10) text += endOfDay ? " 23:59:59" : " 00:00:00";
+            return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").parse(text);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -1587,6 +1674,456 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         return "未知人员";
     }
 
+    @Override
+    public List<OpinionReplyVO> opinionReplies(String logUuid) {
+        return opinionRepliesPage(logUuid, null, 1, 10000).getRecords();
+    }
+
+    @Override
+    public OpinionReplyPageVO opinionRepliesPage(String logUuid, Long parentReplyId, Integer current, Integer size) {
+        OpinionReplyPageVO page = new OpinionReplyPageVO();
+        if (StringUtil.isBlank(logUuid)) return page;
+        int currentPage = current == null || current < 1 ? 1 : current;
+        int pageSize = size == null || size < 1 ? 5 : Math.min(size, 100);
+        String parentSql = " AND parent_reply_id=?";
+        if (parentReplyId == null || parentReplyId == 0) parentReplyId = 0L;
+        List<Object> countArgs = new ArrayList<>();
+        countArgs.add(logUuid);
+        countArgs.add(parentReplyId == null ? 0L : parentReplyId);
+        Long total = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM wf_approval_log_reply WHERE log_uuid=?" + parentSql, countArgs.toArray(), Long.class);
+        page.setTotal(total == null ? 0 : total);
+        page.setCurrent((long) currentPage);
+        page.setSize((long) pageSize);
+
+        List<Object> listArgs = new ArrayList<>(countArgs);
+        listArgs.add((currentPage - 1) * pageSize);
+        listArgs.add(pageSize);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+            "SELECT * FROM wf_approval_log_reply WHERE log_uuid=?" + parentSql
+                + " ORDER BY is_pinned DESC, operate_time ASC LIMIT ?,?", listArgs.toArray());
+        page.setRecords(buildOpinionReplyVOs(logUuid, rows));
+        return page;
+    }
+
+    private List<OpinionReplyVO> buildOpinionReplyVOs(String logUuid, List<Map<String, Object>> rows) {
+        List<OpinionReplyVO> result = new ArrayList<>();
+        if (rows == null || rows.isEmpty()) return result;
+        Set<Long> operatorIds = new HashSet<>();
+        Set<String> ids = new HashSet<>();
+        for (Map<String, Object> row : rows) {
+            Long operator = longVal(row.get("operator"));
+            if (operator != null) operatorIds.add(operator);
+            Long id = longVal(row.get("id"));
+            if (id != null) ids.add(String.valueOf(id));
+        }
+        Map<Long, UserVO> users = loadUserMap(operatorIds);
+        Long currentUserId = WfAuthUtil.userId();
+        Map<String, List<Long>> atMap = new HashMap<>();
+        Map<String, List<Long>> forwardMap = new HashMap<>();
+        Map<String, List<Long>> attachMap = new HashMap<>();
+        if (!ids.isEmpty()) {
+            String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
+            List<Object> args = new ArrayList<>(ids);
+            args.add(0, logUuid);
+            try {
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT target_id, at_user_id, forward_resource FROM wf_approval_log_at"
+                        + " WHERE log_uuid=? AND target_type='reply' AND target_id IN (" + marks + ")", args.toArray())) {
+                    String target = strVal(row.get("target_id"));
+                    Long userId = longVal(row.get("at_user_id"));
+                    if (target != null && userId != null) {
+                        if ("forward".equals(strVal(row.get("forward_resource")))) {
+                            forwardMap.computeIfAbsent(target, k -> new ArrayList<>()).add(userId);
+                        } else {
+                            atMap.computeIfAbsent(target, k -> new ArrayList<>()).add(userId);
+                        }
+                    }
+                }
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT target_id, file_id FROM wf_approval_log_attach"
+                        + " WHERE log_uuid=? AND target_type='reply' AND target_id IN (" + marks + ")", args.toArray())) {
+                    String target = strVal(row.get("target_id"));
+                    Long fileId = longVal(row.get("file_id"));
+                    if (target != null && fileId != null) {
+                        attachMap.computeIfAbsent(target, k -> new ArrayList<>()).add(fileId);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[流转意见] 读取回复关联失败: {}", e.getMessage());
+            }
+        }
+        for (Map<String, Object> row : rows) {
+            OpinionReplyVO vo = new OpinionReplyVO();
+            vo.setId(longVal(row.get("id")));
+            vo.setLogUuid(strVal(row.get("log_uuid")));
+            vo.setParentReplyId(longVal(row.get("parent_reply_id")));
+            vo.setReplyType(strVal(row.get("reply_type")));
+            vo.setContent(strVal(row.get("content")));
+            vo.setQuoteUuid(strVal(row.get("quote_uuid")));
+            boolean anonymous = intVal(row.get("is_anonymous")) != null && intVal(row.get("is_anonymous")) == 1;
+            vo.setIsAnonymous(anonymous);
+            vo.setOperatorName(anonymous ? "讨论者" : userNameOf(longVal(row.get("operator")), users));
+            vo.setOperateTime(dateVal(row.get("operate_time")));
+            vo.setLikeCount(intVal(row.get("like_count")) == null ? 0 : intVal(row.get("like_count")));
+            vo.setReplyCount(intVal(row.get("reply_count")) == null ? 0 : intVal(row.get("reply_count")));
+            vo.setIsPinned(intVal(row.get("is_pinned")) != null && intVal(row.get("is_pinned")) == 1);
+            String id = vo.getId() == null ? null : String.valueOf(vo.getId());
+            if (id != null) {
+                vo.setAtUserIds(atMap.getOrDefault(id, new ArrayList<>()));
+                vo.setForwardUserIds(forwardMap.getOrDefault(id, new ArrayList<>()));
+                vo.setAttachmentIds(attachMap.getOrDefault(id, new ArrayList<>()));
+            }
+            if (currentUserId != null && vo.getId() != null) {
+                List<Map<String, Object>> reactions = jdbcTemplate.queryForList(
+                    "SELECT kind FROM wf_approval_log_reaction WHERE target_type='reply' AND target_id=? AND user_id=?",
+                    String.valueOf(vo.getId()), currentUserId);
+                for (Map<String, Object> reaction : reactions) {
+                    String kind = strVal(reaction.get("kind"));
+                    if ("like".equals(kind)) vo.setIsLiked(true);
+                    if ("collect".equals(kind)) vo.setIsCollected(true);
+                }
+            }
+            result.add(vo);
+        }
+        return result;
+    }
+
+    @Override
+    public OpinionReplyVO addOpinionReply(String logUuid, OpinionPayloadDTO dto) {
+        if (StringUtil.isBlank(logUuid) || dto == null || StringUtil.isBlank(dto.getContent())) {
+            throw new ServiceException("回复内容不能为空");
+        }
+        String tenantId = TenantUtil.getTenantId();
+        if (!StringUtil.isBlank(dto.getClientOpId())) {
+            List<Map<String, Object>> done = jdbcTemplate.queryForList(
+                "SELECT target_id FROM wf_approval_log_client_op WHERE tenant_id=? AND client_op_id=? AND target_type='reply'",
+                tenantId, dto.getClientOpId());
+            if (!done.isEmpty()) {
+                Long oldId = longVal(done.get(0).get("target_id"));
+                if (oldId != null) {
+                    return opinionReplies(logUuid).stream().filter(r -> oldId.equals(r.getId())).findFirst().orElse(null);
+                }
+            }
+        }
+        List<Map<String, Object>> extRows = jdbcTemplate.queryForList(
+            "SELECT inst_id FROM wf_approval_log_ext WHERE log_uuid=?", logUuid);
+        if (extRows.isEmpty()) {
+            throw new ServiceException("意见不存在");
+        }
+        Long instId = longVal(extRows.get(0).get("inst_id"));
+        requireVisible(instId, "回复意见");
+        String replyType = StringUtil.isBlank(dto.getReplyType()) ? "comment" : dto.getReplyType();
+        // E9 口径：同一操作人对同一条意见的引用只允许一次，重复提交返回原引用而不是新建楼层。
+        if ("quote".equals(replyType) && !StringUtil.isBlank(dto.getQuoteUuid())) {
+            List<Map<String, Object>> quoted = jdbcTemplate.queryForList(
+                "SELECT id FROM wf_approval_log_reply WHERE log_uuid=? AND quote_uuid=?"
+                    + " AND operator=? AND reply_type='quote' ORDER BY id ASC LIMIT 1",
+                logUuid, dto.getQuoteUuid(), WfAuthUtil.userId());
+            if (!quoted.isEmpty()) {
+                Long oldId = longVal(quoted.get(0).get("id"));
+                if (oldId != null) {
+                    List<Map<String, Object>> old = jdbcTemplate.queryForList("SELECT * FROM wf_approval_log_reply WHERE id=?", oldId);
+                    List<OpinionReplyVO> built = buildOpinionReplyVOs(logUuid, old);
+                    return built.isEmpty() ? null : built.get(0);
+                }
+            }
+        }
+        int anonymous = Boolean.TRUE.equals(dto.getAnonymous()) ? 1 : 0;
+        jdbcTemplate.update(
+            "INSERT INTO wf_approval_log_reply(log_uuid, parent_reply_id, reply_type, content, quote_uuid, operator, operate_time, is_anonymous, tenant_id, client_op_id)"
+                + " VALUES(?,?,?,?,?,?,?,?,?,?)",
+            logUuid, dto.getParentReplyId() == null ? 0 : dto.getParentReplyId(), replyType,
+            dto.getContent(), dto.getQuoteUuid(),
+            WfAuthUtil.userId(), new Date(), anonymous, tenantId, dto.getClientOpId());
+        Long id = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+
+        Set<Long> atUserIds = new HashSet<>();
+        if (dto.getAtUserIds() != null) atUserIds.addAll(dto.getAtUserIds());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("@(\\d+)").matcher(dto.getContent());
+        while (m.find()) {
+            try { atUserIds.add(Long.valueOf(m.group(1))); } catch (NumberFormatException ignored) { }
+        }
+        for (Long userId : atUserIds) {
+            jdbcTemplate.update(
+                "INSERT IGNORE INTO wf_approval_log_at(log_uuid, at_user_id, forward_resource, tenant_id, target_type, target_id)"
+                    + " VALUES(?,?,?,?,?,?)",
+                logUuid, userId, "at", tenantId, "reply", String.valueOf(id));
+        }
+        if (dto.getForwardUserIds() != null) {
+            for (Long userId : dto.getForwardUserIds()) {
+                jdbcTemplate.update(
+                    "INSERT IGNORE INTO wf_approval_log_at(log_uuid, at_user_id, forward_resource, tenant_id, target_type, target_id)"
+                        + " VALUES(?,?,?,?,?,?)",
+                    logUuid, userId, "forward", tenantId, "reply", String.valueOf(id));
+            }
+        }
+        if (dto.getAttachmentIds() != null) {
+            for (Long fileId : dto.getAttachmentIds()) {
+                jdbcTemplate.update(
+                    "INSERT IGNORE INTO wf_approval_log_attach(log_uuid, file_id, tenant_id, target_type, target_id)"
+                        + " VALUES(?,?,?,?,?)",
+                    logUuid, fileId, tenantId, "reply", String.valueOf(id));
+            }
+        }
+        if (dto.getParentReplyId() != null) {
+            jdbcTemplate.update("UPDATE wf_approval_log_reply SET reply_count=reply_count+1 WHERE id=?", dto.getParentReplyId());
+        }
+        if (!StringUtil.isBlank(dto.getClientOpId())) {
+            try {
+                jdbcTemplate.update(
+                    "INSERT INTO wf_approval_log_client_op(client_op_id, log_uuid, tenant_id, target_type, target_id) VALUES(?,?,?,?,?)",
+                    dto.getClientOpId(), logUuid, tenantId, "reply", String.valueOf(id));
+            } catch (DuplicateKeyException ignored) {
+                // 并发重复提交：保留数据库已有的第一条，不重复写业务关联
+            }
+        }
+        if (id == null) return null;
+        List<Map<String, Object>> created = jdbcTemplate.queryForList(
+            "SELECT * FROM wf_approval_log_reply WHERE id=?", id);
+        List<OpinionReplyVO> built = buildOpinionReplyVOs(logUuid, created);
+        return built.isEmpty() ? null : built.get(0);
+    }
+
+    @Override
+    public Boolean setOpinionReaction(String targetType, String targetId, String kind, boolean on) {
+        if (!java.util.Arrays.asList("like", "collect", "pin").contains(kind)) {
+            throw new ServiceException("不支持的操作类型");
+        }
+        Long userId = WfAuthUtil.userId();
+        if (on) {
+            jdbcTemplate.update(
+                "INSERT IGNORE INTO wf_approval_log_reaction(target_type, target_id, user_id, kind, tenant_id) VALUES(?,?,?,?,?)",
+                targetType, targetId, userId, kind, TenantUtil.getTenantId());
+            if ("pin".equals(kind) && "reply".equals(targetType)) {
+                jdbcTemplate.update("UPDATE wf_approval_log_reply SET is_pinned=1 WHERE id=?", Long.valueOf(targetId));
+            }
+        } else {
+            jdbcTemplate.update(
+                "DELETE FROM wf_approval_log_reaction WHERE target_type=? AND target_id=? AND user_id=? AND kind=?",
+                targetType, targetId, userId, kind);
+            if ("pin".equals(kind) && "reply".equals(targetType)) {
+                jdbcTemplate.update("UPDATE wf_approval_log_reply SET is_pinned=0 WHERE id=?", Long.valueOf(targetId));
+            }
+        }
+        return on;
+    }
+
+    private Long longVal(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number) return ((Number) value).longValue();
+        try {
+            return Long.valueOf(String.valueOf(value));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private Date dateVal(Object value) {
+        if (value == null) return null;
+        if (value instanceof Date) return (Date) value;
+        return null;
+    }
+
+    /** 逐条意见可见人：表中无记录=不额外限制；有记录时按白名单收口，管理员豁免。 */
+    private void filterOpinionByViewUsers(List<ApprovalLogVO> result) {
+        if (WfAuthUtil.isAdmin() || result == null || result.isEmpty()) {
+            return;
+        }
+        List<String> uuids = result.stream()
+            .map(ApprovalLogVO::getLogUuid)
+            .filter(u -> u != null && !u.isEmpty())
+            .distinct()
+            .collect(Collectors.toList());
+        if (uuids.isEmpty()) {
+            return;
+        }
+        String marks = String.join(",", Collections.nCopies(uuids.size(), "?"));
+        try {
+            List<Map<String, Object>> restrictedRows = jdbcTemplate.queryForList(
+                "SELECT DISTINCT log_uuid FROM wf_approval_log_view_user WHERE log_uuid IN (" + marks + ")",
+                uuids.toArray());
+            if (restrictedRows.isEmpty()) {
+                return;
+            }
+            Set<String> restricted = restrictedRows.stream()
+                .map(r -> strVal(r.get("log_uuid")))
+                .filter(v -> v != null)
+                .collect(Collectors.toSet());
+            Long userId = WfAuthUtil.userId();
+            List<Object> args = new ArrayList<>(uuids);
+            args.add(userId);
+            List<Map<String, Object>> allowedRows = jdbcTemplate.queryForList(
+                "SELECT DISTINCT log_uuid FROM wf_approval_log_view_user WHERE log_uuid IN (" + marks + ")"
+                    + " AND (user_id = ? OR user_id = -1)",
+                args.toArray());
+            Set<String> allowed = allowedRows.stream()
+                .map(r -> strVal(r.get("log_uuid")))
+                .filter(v -> v != null)
+                .collect(Collectors.toSet());
+            result.removeIf(vo -> vo.getLogUuid() != null
+                && restricted.contains(vo.getLogUuid())
+                && !allowed.contains(vo.getLogUuid()));
+        } catch (Exception e) {
+            log.warn("[流转意见] 读取逐条可见人失败，按不限制处理: {}", e.getMessage());
+        }
+    }
+
+    /** 批量填充 E9 流转意见扩展字段，避免逐条查询。 */
+    private void fillOpinionExt(List<ApprovalLogVO> result) {
+        if (result == null || result.isEmpty()) {
+            return;
+        }
+        // E9 卡片互动字段必须先给确定值：历史意见没有 logUuid，会提前返回，
+        // 若在这里不初始化，前端会拿到 null（被全局序列化成 -1）。
+        for (ApprovalLogVO vo : result) {
+            vo.setReplyCount(0);
+            vo.setLikeCount(0);
+            vo.setIsLiked(false);
+            vo.setIsCollected(false);
+            vo.setIsPinned(false);
+        }
+        List<String> uuids = result.stream()
+            .map(ApprovalLogVO::getLogUuid)
+            .filter(u -> u != null && !u.isEmpty())
+            .distinct()
+            .collect(Collectors.toList());
+        if (uuids.isEmpty()) {
+            return;
+        }
+        String marks = String.join(",", Collections.nCopies(uuids.size(), "?"));
+        Map<String, Map<String, Object>> extMap = new HashMap<>();
+        try {
+            for (Map<String, Object> row : jdbcTemplate.queryForList(
+                "SELECT * FROM wf_approval_log_ext WHERE log_uuid IN (" + marks + ")", uuids.toArray())) {
+                extMap.put(String.valueOf(row.get("log_uuid")), row);
+            }
+        } catch (Exception e) {
+            log.warn("[流转意见] 读取扩展表失败，沿用基础字段: {}", e.getMessage());
+            return;
+        }
+
+        Map<String, List<String>> attachMap = queryOpinionRelation("wf_approval_log_attach", "file_id", uuids, marks);
+        Map<String, List<String>> docMap = queryOpinionRelation("wf_approval_log_doc", "doc_id", uuids, marks);
+        Map<String, List<String>> flowMap = queryOpinionRelation("wf_approval_log_flow", "related_inst_id", uuids, marks);
+        Map<String, List<String>> mentionMap = queryOpinionRelation("wf_approval_log_at", "at_user_id", uuids, marks);
+
+        Map<String, Integer> replyCounts = new HashMap<>();
+        Map<String, Integer> likeCounts = new HashMap<>();
+        Map<String, Set<String>> myReactions = new HashMap<>();
+        Long currentUserId = WfAuthUtil.userId();
+        try {
+            for (Map<String, Object> row : jdbcTemplate.queryForList(
+                "SELECT log_uuid, COUNT(*) AS c FROM wf_approval_log_reply WHERE log_uuid IN (" + marks + ") GROUP BY log_uuid",
+                uuids.toArray())) {
+                replyCounts.put(strVal(row.get("log_uuid")), intVal(row.get("c")));
+            }
+            for (Map<String, Object> row : jdbcTemplate.queryForList(
+                "SELECT target_id, COUNT(*) AS c FROM wf_approval_log_reaction WHERE target_type='log' AND kind='like'"
+                    + " AND target_id IN (" + marks + ") GROUP BY target_id", uuids.toArray())) {
+                likeCounts.put(strVal(row.get("target_id")), intVal(row.get("c")));
+            }
+            if (currentUserId != null) {
+                List<Object> reactionArgs = new ArrayList<>(uuids);
+                reactionArgs.add(currentUserId);
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT target_id, kind FROM wf_approval_log_reaction WHERE target_type='log'"
+                        + " AND target_id IN (" + marks + ") AND user_id=?", reactionArgs.toArray())) {
+                    String target = strVal(row.get("target_id"));
+                    String kind = strVal(row.get("kind"));
+                    if (target != null && kind != null) {
+                        myReactions.computeIfAbsent(target, k -> new HashSet<>()).add(kind);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[流转意见] 读取回复/互动统计失败，按0处理: {}", e.getMessage());
+        }
+
+        for (ApprovalLogVO vo : result) {
+            String uuid = vo.getLogUuid();
+            if (uuid == null) {
+                continue;
+            }
+            Map<String, Object> row = extMap.get(uuid);
+            if (row != null) {
+                vo.setRemarkQuote(strVal(row.get("remark_quote")));
+                vo.setFullTextAnnotation(strVal(row.get("fulltext_annotation")));
+                vo.setSpeechAttachment(strVal(row.get("speech_attachment")));
+                vo.setRemarkLocation(strVal(row.get("remark_location")));
+                vo.setSignSource(strVal(row.get("sign_source")));
+                vo.setClientIp(strVal(row.get("client_ip")));
+                vo.setOperatorDept(strVal(row.get("operator_dept")));
+                vo.setOperatorSub(strVal(row.get("operator_sub")));
+                vo.setOperatorJob(strVal(row.get("operator_job")));
+                vo.setSecLevel(intVal(row.get("sec_level")));
+                vo.setReceiverSnapshot(strVal(row.get("receiver_snapshot")));
+                String flowType = strVal(row.get("flow_type"));
+                // main 是缺省分类，不覆盖运行时聚合标记的 sub/parallel。
+                if ("sub".equals(flowType) || "parallel".equals(flowType)) {
+                    vo.setFlowType(flowType);
+                }
+                String extParent = strVal(row.get("parent_inst_id"));
+                if (extParent != null) vo.setParentInstId(extParent);
+                String extGroup = strVal(row.get("parallel_group"));
+                if (extGroup != null) vo.setParallelGroup(extGroup);
+                int handwriting = intVal(row.get("has_handwriting")) == null ? 0 : intVal(row.get("has_handwriting"));
+                int eseal = intVal(row.get("has_eseal")) == null ? 0 : intVal(row.get("has_eseal"));
+                vo.setHasSignature(handwriting == 1 || eseal == 1);
+            }
+            vo.setAttachmentIds(attachMap.getOrDefault(uuid, new ArrayList<>()));
+            vo.setDocIds(docMap.getOrDefault(uuid, new ArrayList<>()));
+            vo.setRelatedInstIds(flowMap.getOrDefault(uuid, new ArrayList<>()));
+            List<String> mentions = mentionMap.getOrDefault(uuid, new ArrayList<>());
+            if (mentions.isEmpty() && vo.getOpinion() != null) {
+                Matcher matcher = Pattern.compile("@(\\d+)").matcher(vo.getOpinion());
+                while (matcher.find()) {
+                    mentions.add(matcher.group(1));
+                }
+            }
+            vo.setMentionUserIds(mentions);
+            vo.setReplyCount(replyCounts.getOrDefault(uuid, 0));
+            vo.setLikeCount(likeCounts.getOrDefault(uuid, 0));
+            Set<String> reactions = myReactions.getOrDefault(uuid, new HashSet<>());
+            vo.setIsLiked(reactions.contains("like"));
+            vo.setIsCollected(reactions.contains("collect"));
+            vo.setIsPinned(reactions.contains("pin"));
+        }
+    }
+
+    private Map<String, List<String>> queryOpinionRelation(String table, String column,
+                                                            List<String> uuids, String marks) {
+        Map<String, List<String>> result = new HashMap<>();
+        try {
+            String sql = "SELECT log_uuid, " + column + " AS v FROM " + table
+                + " WHERE log_uuid IN (" + marks + ")";
+            for (Map<String, Object> row : jdbcTemplate.queryForList(sql, uuids.toArray())) {
+                String uuid = strVal(row.get("log_uuid"));
+                String value = strVal(row.get("v"));
+                if (uuid != null && value != null) {
+                    result.computeIfAbsent(uuid, k -> new ArrayList<>()).add(value);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[流转意见] 读取关系表 {} 失败，按空处理: {}", table, e.getMessage());
+        }
+        return result;
+    }
+
+    private String strVal(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private Integer intVal(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number) return ((Number) value).intValue();
+        try {
+            return Integer.valueOf(String.valueOf(value));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** E9 风格流转意见需要的操作中文名；未知类型原样返回，便于前端降级展示。 */
     private String logTypeName(String logType) {
         if (logType == null) {
@@ -1685,6 +2222,94 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      * 编码进 MESSAGE_，TYPE_ 保留 logType）。前置：须开启 {@code blade.workflow.approval-comment.enabled}
      * 双写且历史评论已回填，否则仅见双写开启后的记录（旧 wf_approval_log 不自动同步）。
      */
+    /**
+     * 读取当前实例关联的主流程/子流程/平行流程意见。
+     *
+     * <p>权限按 E9 口径挂在触发子流程的主流程节点上（isread/isreadMainwf/isreadParallelwf），
+     * 管理员豁免；节点白名单为空表示全部节点可见。</p>
+     */
+    private List<WfApprovalLog> readRelatedApprovalLogs(Long instId) {
+        Map<Long, String[]> related = new LinkedHashMap<>();
+        try {
+            for (Map<String, Object> row : jdbcTemplate.queryForList(
+                "SELECT main_inst_id, sub_inst_id, main_node_key FROM wf_subflow_request WHERE main_inst_id=? AND is_deleted=0",
+                instId)) {
+                Object sub = row.get("sub_inst_id");
+                Object main = row.get("main_inst_id");
+                if (sub != null && !String.valueOf(sub).equals(String.valueOf(instId))) {
+                    related.put(((Number) sub).longValue(), new String[]{
+                        "sub", String.valueOf(main), String.valueOf(main), strVal(row.get("main_node_key"))});
+                }
+            }
+            List<Map<String, Object>> parents = jdbcTemplate.queryForList(
+                "SELECT main_inst_id, main_node_key FROM wf_subflow_request WHERE sub_inst_id=? AND is_deleted=0 LIMIT 1",
+                instId);
+            if (!parents.isEmpty() && parents.get(0).get("main_inst_id") != null) {
+                Long mainInstId = ((Number) parents.get(0).get("main_inst_id")).longValue();
+                String mainNodeKey = strVal(parents.get(0).get("main_node_key"));
+                related.put(mainInstId, new String[]{"main", null, null, mainNodeKey});
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT sub_inst_id, main_node_key FROM wf_subflow_request WHERE main_inst_id=? AND is_deleted=0",
+                    mainInstId)) {
+                    Object sub = row.get("sub_inst_id");
+                    if (sub == null || String.valueOf(sub).equals(String.valueOf(instId))) continue;
+                    related.put(((Number) sub).longValue(), new String[]{
+                        "parallel", String.valueOf(mainInstId), String.valueOf(mainInstId),
+                        strVal(row.get("main_node_key"))});
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[流转意见] 读取主子流程关系失败，按当前实例意见返回: {}", e.getMessage());
+            return new ArrayList<>();
+        }
+
+        List<WfApprovalLog> result = new ArrayList<>();
+        for (Map.Entry<Long, String[]> entry : related.entrySet()) {
+            WfInstance relatedInst = loadInstance(entry.getKey());
+            if (relatedInst == null || !canVisible(relatedInst)) continue;
+            String[] meta = entry.getValue();
+            String flowType = meta[0];
+            Long mainInstId = "main".equals(flowType) ? entry.getKey() : longVal(meta[1]);
+            String mainNodeKey = meta[3];
+            WfInstance mainInst = mainInstId == null ? null : loadInstance(mainInstId);
+            WfProcessNode configNode = (mainInst == null || mainNodeKey == null || mainNodeKey.isEmpty())
+                ? null : loadNodeReadOnly(mainInst.getDefId(), mainNodeKey);
+            if (!canReadRelatedFlow(configNode, flowType)) continue;
+
+            List<WfApprovalLog> relatedLogs = actRead() ? readApprovalLogsFromAct(relatedInst)
+                : logMapper.selectList(Wrappers.<WfApprovalLog>lambdaQuery()
+                    .eq(WfApprovalLog::getInstId, entry.getKey())
+                    .orderByAsc(WfApprovalLog::getOperateTime));
+            for (WfApprovalLog l : relatedLogs) {
+                if (!canReadRelatedNode(configNode, flowType, l.getNodeKey())) continue;
+                l.setFlowType(flowType);
+                l.setParentInstId(meta[1]);
+                l.setParallelGroup(meta[2]);
+                result.add(l);
+            }
+        }
+        return result;
+    }
+
+    private boolean canReadRelatedFlow(WfProcessNode configNode, String flowType) {
+        if (WfAuthUtil.isAdmin()) return true;
+        if (configNode == null) return false;
+        if ("sub".equals(flowType)) return WfNodeSettingsUtil.subflowReadChildWf(configNode) == 1;
+        if ("main".equals(flowType)) return WfNodeSettingsUtil.subflowReadMainWf(configNode) == 1;
+        if ("parallel".equals(flowType)) return WfNodeSettingsUtil.subflowReadParallelWf(configNode) == 1;
+        return false;
+    }
+
+    private boolean canReadRelatedNode(WfProcessNode configNode, String flowType, String nodeKey) {
+        if (WfAuthUtil.isAdmin() || configNode == null || nodeKey == null) return true;
+        List<String> nodes;
+        if ("sub".equals(flowType)) nodes = WfNodeSettingsUtil.subflowReadChildWfNodes(configNode);
+        else if ("main".equals(flowType)) nodes = WfNodeSettingsUtil.subflowReadMainWfNodes(configNode);
+        else if ("parallel".equals(flowType)) nodes = WfNodeSettingsUtil.subflowReadParallelWfNodes(configNode);
+        else nodes = new ArrayList<>();
+        return nodes == null || nodes.isEmpty() || nodes.contains(nodeKey);
+    }
+
     private List<WfApprovalLog> readApprovalLogsFromAct(WfInstance inst) {
         return actLogReader.readFromAct(inst.getEngineInstId(), inst.getId());
     }
@@ -5029,8 +5654,13 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     private void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
                            String logType, String opinion) {
+        appendLog(instId, taskId, nodeKey, operator, logType, opinion, null);
+    }
+
+    private void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
+                           String logType, String opinion, org.springblade.workflow.dto.OpinionResourceDTO resource) {
         // 唯一实现收敛在 WfWriteHelper，避免同名日志写入逻辑在多处分散
-        writeHelper.appendLog(instId, taskId, nodeKey, operator, logType, opinion);
+        writeHelper.appendLog(instId, taskId, nodeKey, operator, logType, opinion, null, resource);
     }
 
     @Override

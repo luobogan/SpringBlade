@@ -98,4 +98,67 @@ public class ApprovalLogVO implements Serializable {
     @Schema(description = "是否存在电子签章/手写签名")
     private Boolean hasSignature;
 
+    @Schema(description = "稳定意见UUID（用于扩展表/讨论/附件关联）")
+    private String logUuid;
+
+    @Schema(description = "引用原文")
+    private String remarkQuote;
+
+    @Schema(description = "全文批注")
+    private String fullTextAnnotation;
+
+    @Schema(description = "语音附件地址或文件ID")
+    private String speechAttachment;
+
+    @Schema(description = "位置信息：经纬度/地址")
+    private String remarkLocation;
+
+    @Schema(description = "意见来源：pc/mobile/api")
+    private String signSource;
+
+    @Schema(description = "客户端IP")
+    private String clientIp;
+
+    @Schema(description = "操作人部门")
+    private String operatorDept;
+
+    @Schema(description = "操作人分部")
+    private String operatorSub;
+
+    @Schema(description = "操作人岗位")
+    private String operatorJob;
+
+    @Schema(description = "操作人密级")
+    private Integer secLevel;
+
+    @Schema(description = "回复数")
+    private Integer replyCount;
+
+    @Schema(description = "赞数")
+    private Integer likeCount;
+
+    @Schema(description = "是否置顶")
+    private Boolean isPinned;
+
+    @Schema(description = "当前用户是否已赞")
+    private Boolean isLiked;
+
+    @Schema(description = "当前用户是否已收藏")
+    private Boolean isCollected;
+
+    @Schema(description = "是否可引用（由后端按节点配置与意见状态计算）")
+    private Boolean canQuote;
+
+    @Schema(description = "是否可转发")
+    private Boolean canForward;
+
+    @Schema(description = "是否可回复")
+    private Boolean canReply;
+
+    @Schema(description = "是否可编辑")
+    private Boolean canEdit;
+
+    @Schema(description = "是否可删除")
+    private Boolean canDelete;
+
 }

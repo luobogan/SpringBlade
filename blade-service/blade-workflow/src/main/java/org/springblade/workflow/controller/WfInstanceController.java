@@ -9,9 +9,14 @@ import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springblade.workflow.constant.WorkflowConstant;
 import org.springblade.workflow.dto.FormSaveDTO;
+import org.springblade.workflow.dto.OpinionPayloadDTO;
+import org.springblade.workflow.dto.OpinionQueryDTO;
 import org.springblade.workflow.dto.StartProcessDTO;
 import org.springblade.workflow.service.IWfInstanceService;
 import org.springblade.workflow.vo.ApprovalLogVO;
+import org.springblade.workflow.vo.OpinionPageVO;
+import org.springblade.workflow.vo.OpinionReplyPageVO;
+import org.springblade.workflow.vo.OpinionReplyVO;
 import org.springblade.workflow.vo.InstanceFreshVO;
 import org.springblade.workflow.vo.InstanceVO;
 import org.springblade.workflow.vo.WfNodeOperatorVO;
@@ -137,6 +142,43 @@ public class WfInstanceController {
     @Operation(summary = "流转/审批记录")
     public R<List<ApprovalLogVO>> logs(@PathVariable("id") Long id) {
         return R.data(instanceService.logs(id));
+    }
+
+    @GetMapping("/{id}/opinions")
+    @Operation(summary = "流转意见高级查询与分页")
+    public R<OpinionPageVO> opinions(@PathVariable("id") Long id, OpinionQueryDTO query) {
+        return R.data(instanceService.opinionPage(id, query == null ? new OpinionQueryDTO() : query));
+    }
+
+    @GetMapping("/opinion/{logUuid}/replies")
+    @Operation(summary = "意见回复/交流列表（兼容旧版全量）")
+    public R<List<OpinionReplyVO>> opinionReplies(@PathVariable("logUuid") String logUuid) {
+        return R.data(instanceService.opinionReplies(logUuid));
+    }
+
+    @GetMapping("/opinion/{logUuid}/replies/page")
+    @Operation(summary = "意见回复/交流分页（按楼层）")
+    public R<OpinionReplyPageVO> opinionRepliesPage(@PathVariable("logUuid") String logUuid,
+                                                    @RequestParam(value = "parentReplyId", required = false) Long parentReplyId,
+                                                    @RequestParam(value = "current", required = false) Integer current,
+                                                    @RequestParam(value = "size", required = false) Integer size) {
+        return R.data(instanceService.opinionRepliesPage(logUuid, parentReplyId, current, size));
+    }
+
+    @PostMapping("/opinion/{logUuid}/reply")
+    @Operation(summary = "新增意见回复/评论/引用")
+    public R<OpinionReplyVO> addOpinionReply(@PathVariable("logUuid") String logUuid,
+                                             @RequestBody OpinionPayloadDTO dto) {
+        return R.data(instanceService.addOpinionReply(logUuid, dto));
+    }
+
+    @PostMapping("/opinion/{targetType}/{targetId}/reaction")
+    @Operation(summary = "意见赞/收藏/置顶")
+    public R<Boolean> opinionReaction(@PathVariable("targetType") String targetType,
+                                      @PathVariable("targetId") String targetId,
+                                      @RequestParam("kind") String kind,
+                                      @RequestParam("on") boolean on) {
+        return R.data(instanceService.setOpinionReaction(targetType, targetId, kind, on));
     }
 
     @GetMapping("/{id}/node-operators")

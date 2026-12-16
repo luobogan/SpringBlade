@@ -2,6 +2,8 @@ package org.springblade.workflow.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springblade.workflow.dto.FormSaveDTO;
+import org.springblade.workflow.dto.OpinionPayloadDTO;
+import org.springblade.workflow.dto.OpinionQueryDTO;
 import org.springblade.workflow.dto.StartProcessDTO;
 import org.springblade.workflow.enums.AdvanceSrc;
 import org.springblade.workflow.vo.ApprovalLogVO;
@@ -9,6 +11,9 @@ import org.springblade.workflow.vo.InstanceFreshVO;
 import org.springblade.workflow.vo.InstanceVO;
 import org.springblade.workflow.vo.MonitorInstanceQuery;
 import org.springblade.workflow.vo.MonitorBatchResult;
+import org.springblade.workflow.vo.OpinionReplyVO;
+import org.springblade.workflow.vo.OpinionReplyPageVO;
+import org.springblade.workflow.vo.OpinionPageVO;
 import org.springblade.workflow.vo.RejectCandidatesVO;
 import org.springblade.workflow.vo.WfInstanceResourceVO;
 import org.springblade.workflow.vo.WfNodeOperatorVO;
@@ -124,6 +129,21 @@ public interface IWfInstanceService {
      * 流转/审批记录
      */
     List<ApprovalLogVO> logs(Long instId);
+
+    /** 流转意见高级查询与分页（复用 logs 的鉴权与聚合结果） */
+    OpinionPageVO opinionPage(Long instId, OpinionQueryDTO query);
+
+    /** 查询某条意见的回复/交流列表（兼容旧调用） */
+    List<OpinionReplyVO> opinionReplies(String logUuid);
+
+    /** 按楼层分页查询回复/交流（parentReplyId 为空/0 查根楼层） */
+    OpinionReplyPageVO opinionRepliesPage(String logUuid, Long parentReplyId, Integer current, Integer size);
+
+    /** 新增回复/评论/引用 */
+    OpinionReplyVO addOpinionReply(String logUuid, OpinionPayloadDTO dto);
+
+    /** 赞/收藏/置顶：on=true 添加，on=false 取消 */
+    Boolean setOpinionReaction(String targetType, String targetId, String kind, boolean on);
 
     /**
      * 节点操作者情况（流程图节点悬浮「操作者」面板）。

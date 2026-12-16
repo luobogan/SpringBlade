@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.secure.utils.SecureUtil;
+import org.springblade.core.tool.utils.StringUtil;
+import org.springblade.workflow.dto.OpinionResourceDTO;
 import org.springblade.workflow.entity.WfApprovalLog;
 import org.springblade.workflow.entity.WfInstance;
 import org.springblade.workflow.entity.WfTask;
@@ -15,12 +17,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springblade.workflow.config.WfRetirementProperties;
 
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 工作流「双写收口器」——生命周期类操作的唯一写入口（方案 A）。
@@ -61,6 +69,7 @@ public class WfWriteHelper {
     private final WfInstanceActWriter actWriter;
     /** 台账写入模式（direct=不落 wf_task）：关待办循环须改读 ACT */
     private final org.springblade.workflow.config.WfLedgerModeProperties ledgerMode;
+    private final JdbcTemplate jdbcTemplate;
 
     /**
      * 审批轨迹下沉开关（迁移阶段2「双写校验」）：开启后 {@link #appendLog} 在写 wf_approval_log 的同时，
@@ -295,24 +304,82 @@ public class WfWriteHelper {
     /** 带网关路由决策说明的流转记录；决策说明经 ACT_HI_COMMENT JSON 传递 */
     public void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
                           String logType, String opinion, String routeDecision) {
-        WfApprovalLog log = new WfApprovalLog();
-        log.setInstId(instId);
-        log.setTaskId(taskId);
-        log.setNodeKey(nodeKey == null ? "" : nodeKey);
-        log.setOperator(operator);
-        log.setLogType(logType);
-        log.setOpinion(opinion == null ? "" : opinion);
-        log.setRouteDecision(routeDecision);
-        log.setOperateTime(new Date());
+        appendLog(instId, taskId, nodeKey, operator, logType, opinion, routeDecision, null);
+    }
+
+    /** 带意见资源的流转记录写入：附件/文档/相关流程/语音/位置/签章 */
+    public void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
+                          String logType, String opinion, String routeDecision, OpinionResourceDTO resource) {
+        WfApprovalLog approvalLog = new WfApprovalLog();
+        approvalLog.setInstId(instId);
+        approvalLog.setTaskId(taskId);
+        approvalLog.setNodeKey(nodeKey == null ? "" : nodeKey);
+        approvalLog.setOperator(operator);
+        approvalLog.setLogType(logType);
+        approvalLog.setOpinion(opinion == null ? "" : opinion);
+        approvalLog.setRouteDecision(routeDecision);
+        String logUuid = UUID.randomUUID().toString().replace("-", "");
+        approvalLog.setLogUuid(logUuid);
+        approvalLog.setOperateTime(new Date());
         boolean actOk = false;
         if (approvalCommentEnabled) {
-            actOk = syncCommentToEngine(instId, taskId, nodeKey, operator, logType, opinion, routeDecision);
+            actOk = syncCommentToEngine(instId, taskId, nodeKey, operator, logType, opinion, routeDecision, logUuid);
+        }
+        // E9 主/子/平行流程分类：当前实例若为子流程，从 wf_subflow_request 取父流程与分组。
+        String flowType = "main";
+        String parentInstId = null;
+        String parallelGroup = null;
+        try {
+            List<Map<String, Object>> subRows = jdbcTemplate.queryForList(
+                "SELECT main_inst_id FROM wf_subflow_request WHERE sub_inst_id=? AND is_deleted=0 LIMIT 1",
+                instId);
+            if (!subRows.isEmpty()) {
+                Object main = subRows.get(0).get("main_inst_id");
+                if (main != null) {
+                    flowType = "sub";
+                    parentInstId = String.valueOf(main);
+                    parallelGroup = String.valueOf(main);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[WfWriteHelper] 读取子流程归属失败，按主流程处理: {}", e.getMessage());
+        }
+        String tenantId = SecureUtil.getTenantId();
+        try {
+            jdbcTemplate.update(
+                "INSERT IGNORE INTO wf_approval_log_ext(log_uuid, inst_id, log_type, node_key, sign_source, tenant_id, flow_type, parent_inst_id, parallel_group,"
+                    + " speech_attachment, remark_location, has_handwriting, has_eseal)"
+                    + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                logUuid, instId, logType, nodeKey == null ? "" : nodeKey, "api", tenantId,
+                flowType, parentInstId, parallelGroup,
+                resource == null ? null : resource.getSpeechAttachment(),
+                resource == null ? null : resource.getRemarkLocation(),
+                resource != null && resource.getSignatureFileId() != null ? 1 : 0,
+                resource != null && (resource.getSealId() != null || !StringUtil.isBlank(resource.getSealImg())) ? 1 : 0);
+        } catch (Exception e) {
+            log.warn("[WfWriteHelper] 写入意见扩展表失败（忽略，不影响主流程）: {}", e.getMessage());
+        }
+        writeOpinionResources(logUuid, instId, tenantId, resource);
+        // E9 @人解析：正文 atsome="@数字" 与显式 atUserIds 走同一套关联表
+        try {
+            Set<String> atUserIds = new HashSet<>();
+            Matcher matcher = Pattern.compile("@(\\d+)").matcher(opinion == null ? "" : opinion);
+            while (matcher.find()) {
+                atUserIds.add(matcher.group(1));
+            }
+            for (String atUserId : atUserIds) {
+                jdbcTemplate.update(
+                    "INSERT IGNORE INTO wf_approval_log_at(log_uuid, at_user_id, tenant_id, target_type, target_id) VALUES(?,?,?,?,?)",
+                    logUuid, Long.valueOf(atUserId), tenantId, "log", logUuid);
+            }
+        } catch (Exception e) {
+            log.warn("[WfWriteHelper] 写入意见@人关系失败（忽略，不影响主流程）: {}", e.getMessage());
         }
         // P6 停写策略：默认(开关开)仍双写 wf_approval_log；开关关时仅在 ACT 同步失败
         // （归档/挂起等 AddCommentCmd 硬校验场景）保留 wf 行作读源=act 的兜底填充，避免意见丢失。
         // T-14 退役：主开关开启时彻底不写 wf_approval_log（读源=act 为唯一源，合并已禁用）。
         if (!retirement.isEnabled() && (approvalLogWriteEnabled || !actOk)) {
-            logMapper.insert(log);
+            logMapper.insert(approvalLog);
         }
     }
 
@@ -327,11 +394,16 @@ public class WfWriteHelper {
      */
     private boolean syncCommentToEngine(Long instId, Long wfTaskId, String nodeKey, Long operator,
                                      String logType, String opinion) {
-        return syncCommentToEngine(instId, wfTaskId, nodeKey, operator, logType, opinion, null);
+        return syncCommentToEngine(instId, wfTaskId, nodeKey, operator, logType, opinion, null, null);
     }
 
     private boolean syncCommentToEngine(Long instId, Long wfTaskId, String nodeKey, Long operator,
                                      String logType, String opinion, String routeDecision) {
+        return syncCommentToEngine(instId, wfTaskId, nodeKey, operator, logType, opinion, routeDecision, null);
+    }
+
+    private boolean syncCommentToEngine(Long instId, Long wfTaskId, String nodeKey, Long operator,
+                                     String logType, String opinion, String routeDecision, String logUuid) {
         try {
             WfInstance inst = instanceMapper.selectById(instId);
             if (inst == null || inst.getEngineInstId() == null) {
@@ -373,6 +445,9 @@ public class WfWriteHelper {
             if (routeDecision != null && !routeDecision.isBlank()) {
                 payload.put("routeDecision", routeDecision);
             }
+            if (logUuid != null && !logUuid.isBlank()) {
+                payload.put("uuid", logUuid);
+            }
             payload.put("ts", System.currentTimeMillis());
             String message = COMMENT_MAPPER.writeValueAsString(payload);
             processService.addComment(engineTaskId, procInstId, logType, message);
@@ -380,6 +455,45 @@ public class WfWriteHelper {
         } catch (Exception e) {
             log.warn("[WfWriteHelper] 审批意见双写引擎失败（忽略，不影响台账）: {}", e.getMessage());
             return false;
+        }
+    }
+
+    private void writeOpinionResources(String logUuid, Long instId, String tenantId, OpinionResourceDTO resource) {
+        if (resource == null) return;
+        try {
+            if (resource.getAttachmentIds() != null) {
+                for (Long fileId : resource.getAttachmentIds()) {
+                    jdbcTemplate.update(
+                        "INSERT IGNORE INTO wf_approval_log_attach(log_uuid, file_id, tenant_id, target_type, target_id)"
+                            + " VALUES(?,?,?,?,?)", logUuid, fileId, tenantId, "log", logUuid);
+                }
+            }
+            if (resource.getDocIds() != null) {
+                for (Long docId : resource.getDocIds()) {
+                    jdbcTemplate.update(
+                        "INSERT IGNORE INTO wf_approval_log_doc(log_uuid, doc_id, tenant_id) VALUES(?,?,?)",
+                        logUuid, docId, tenantId);
+                }
+            }
+            if (resource.getRelatedInstIds() != null) {
+                for (Long relatedId : resource.getRelatedInstIds()) {
+                    jdbcTemplate.update(
+                        "INSERT IGNORE INTO wf_approval_log_flow(log_uuid, related_inst_id, relation, tenant_id) VALUES(?,?,?,?)",
+                        logUuid, relatedId, "main", tenantId);
+                }
+            }
+            if (resource.getSignatureFileId() != null) {
+                jdbcTemplate.update(
+                    "INSERT INTO wf_approval_log_sign(log_uuid, sign_type, file_id, tenant_id) VALUES(?,?,?,?)",
+                    logUuid, "handwritten", resource.getSignatureFileId(), tenantId);
+            }
+            if (resource.getSealId() != null || !StringUtil.isBlank(resource.getSealImg())) {
+                jdbcTemplate.update(
+                    "INSERT INTO wf_approval_log_sign(log_uuid, sign_type, seal_id, seal_img, tenant_id) VALUES(?,?,?,?,?)",
+                    logUuid, "eseal", resource.getSealId(), resource.getSealImg(), tenantId);
+            }
+        } catch (Exception e) {
+            log.warn("[WfWriteHelper] 写入意见资源失败（忽略，不影响主流程）: {}", e.getMessage());
         }
     }
 }

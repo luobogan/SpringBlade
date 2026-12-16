@@ -45,4 +45,7 @@ public class ApproveDTO implements Serializable {
     @Schema(description = "明文密码（仅当前节点开启「二次认证」时需要）")
     private String password;
 
+    @Schema(description = "签字意见资源：附件/文档/相关流程/语音/位置/签章")
+    private OpinionResourceDTO opinionResource;
+
 }
