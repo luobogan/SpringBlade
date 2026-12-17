@@ -3,7 +3,6 @@ package org.springblade.core.boot.file.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.boot.file.dto.FileUploadOptions;
 import org.springblade.core.boot.file.enums.FileStorageType;
-import org.springblade.core.boot.file.id.SnowflakeIdGenerator;
 import org.springblade.core.boot.file.props.FileStorageProperties;
 import org.springblade.core.boot.file.spi.StorageConfigProvider;
 import org.springblade.core.boot.file.store.FileMetadata;
@@ -143,7 +142,7 @@ public class FileStorageService implements IFileStorageService {
 		}
 
 		FileMetadata metadata = new FileMetadata();
-		metadata.setId(SnowflakeIdGenerator.nextId());
+		// ID 由仓储层分配：JDBC 走自增序列表，内存仓储走 AtomicLong；上传服务不再生成雪花 ID。
 		metadata.setFilename(originalName);
 		metadata.setContentType(contentType);
 		metadata.setFilesize(size);

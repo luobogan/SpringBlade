@@ -1021,27 +1021,41 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     public IPage<InstanceVO> picker(Long current, Long pageSize, String keyword, Long excludeId) {
         long cur = (current == null || current < 1) ? 1 : current;
         long size = (pageSize == null || pageSize < 1) ? 20 : Math.min(pageSize, 200);
+        // 候选只允许「当前用户可见」实例：与详情/日志/快照同口径，避免选择器泄露无权流程。
         if (actRead()) {
-            // 读源=act：与 mine 同构，唯一实质差异是**不按 starter 收口** → 全部可见实例
-            Page<ActHiProcinst> page = new Page<>(cur, size);
-            IPage<ActHiProcinst> result = actProcinstMapper.selectPage(page, Wrappers.<ActHiProcinst>lambdaQuery()
+            List<ActHiProcinst> all = actProcinstMapper.selectList(Wrappers.<ActHiProcinst>lambdaQuery()
                 .eq(ActHiProcinst::getTenantId, WfAuthUtil.tenantId())
                 .eq(ActHiProcinst::getIsTest, 0)
-                // 排除自身：businessId 即 wf_instance.id（双写保真），避免把自己关联给自己
                 .ne(excludeId != null, ActHiProcinst::getBusinessId, excludeId)
                 .like(keyword != null && !keyword.isBlank(), ActHiProcinst::getTitle, keyword)
                 .orderByDesc(ActHiProcinst::getStartTime));
-            return result.convert(t -> toInstanceVO(InstanceView.fromActHiProcinst(t)));
+            List<InstanceVO> visible = new ArrayList<>();
+            for (ActHiProcinst t : all) {
+                WfInstance inst = loadInstance(t.getBusinessId());
+                if (canVisible(inst)) visible.add(toInstanceVO(InstanceView.fromActHiProcinst(t)));
+            }
+            return pageOf(visible, cur, size);
         }
-        Page<WfInstance> page = new Page<>(cur, size);
-        IPage<WfInstance> result = instanceMapper.selectPage(page, Wrappers.<WfInstance>lambdaQuery()
+        List<WfInstance> all = instanceMapper.selectList(Wrappers.<WfInstance>lambdaQuery()
             .eq(WfInstance::getIsTest, 0)
             // 草稿不可被关联（从未真正发起，关联它没有意义）
             .ne(WfInstance::getStatus, WfInstance.STATUS_DRAFT)
             .ne(excludeId != null, WfInstance::getId, excludeId)
             .like(keyword != null && !keyword.isBlank(), WfInstance::getTitle, keyword)
             .orderByDesc(WfInstance::getStartTime));
-        return result.convert(this::toInstanceVO);
+        List<InstanceVO> visible = new ArrayList<>();
+        for (WfInstance inst : all) {
+            if (canVisible(inst)) visible.add(toInstanceVO(inst));
+        }
+        return pageOf(visible, cur, size);
+    }
+
+    private IPage<InstanceVO> pageOf(List<InstanceVO> all, long current, long size) {
+        Page<InstanceVO> page = new Page<>(current, size, all.size());
+        long from = Math.min((current - 1) * size, all.size());
+        long to = Math.min(from + size, all.size());
+        page.setRecords(new ArrayList<>(all.subList((int) from, (int) to)));
+        return page;
     }
 
     @Override
@@ -1721,7 +1735,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         Long currentUserId = WfAuthUtil.userId();
         Map<String, List<Long>> atMap = new HashMap<>();
         Map<String, List<Long>> forwardMap = new HashMap<>();
-        Map<String, List<Long>> attachMap = new HashMap<>();
+        Map<String, List<String>> attachMap = new HashMap<>();
+        Map<String, List<String>> docMap = new HashMap<>();
+        Map<String, List<String>> flowMap = new HashMap<>();
         if (!ids.isEmpty()) {
             String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
             List<Object> args = new ArrayList<>(ids);
@@ -1744,10 +1760,24 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                     "SELECT target_id, file_id FROM wf_approval_log_attach"
                         + " WHERE log_uuid=? AND target_type='reply' AND target_id IN (" + marks + ")", args.toArray())) {
                     String target = strVal(row.get("target_id"));
-                    Long fileId = longVal(row.get("file_id"));
+                    String fileId = strVal(row.get("file_id"));
                     if (target != null && fileId != null) {
                         attachMap.computeIfAbsent(target, k -> new ArrayList<>()).add(fileId);
                     }
+                }
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT target_id, doc_id FROM wf_approval_log_doc"
+                        + " WHERE log_uuid=? AND target_type='reply' AND target_id IN (" + marks + ")", args.toArray())) {
+                    String target = strVal(row.get("target_id"));
+                    String docId = strVal(row.get("doc_id"));
+                    if (target != null && docId != null) docMap.computeIfAbsent(target, k -> new ArrayList<>()).add(docId);
+                }
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT target_id, related_inst_id FROM wf_approval_log_flow"
+                        + " WHERE log_uuid=? AND target_type='reply' AND target_id IN (" + marks + ")", args.toArray())) {
+                    String target = strVal(row.get("target_id"));
+                    String relatedId = strVal(row.get("related_inst_id"));
+                    if (target != null && relatedId != null) flowMap.computeIfAbsent(target, k -> new ArrayList<>()).add(relatedId);
                 }
             } catch (Exception e) {
                 log.warn("[流转意见] 读取回复关联失败: {}", e.getMessage());
@@ -1773,7 +1803,14 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 vo.setAtUserIds(atMap.getOrDefault(id, new ArrayList<>()));
                 vo.setForwardUserIds(forwardMap.getOrDefault(id, new ArrayList<>()));
                 vo.setAttachmentIds(attachMap.getOrDefault(id, new ArrayList<>()));
+                vo.setDocIds(docMap.getOrDefault(id, new ArrayList<>()));
+                vo.setRelatedInstIds(flowMap.getOrDefault(id, new ArrayList<>()));
             }
+            vo.setSpeechAttachment(strVal(row.get("speech_attachment")));
+            vo.setRemarkLocation(strVal(row.get("remark_location")));
+            vo.setSignatureFileId(strVal(row.get("signature_file_id")));
+            vo.setSealId(strVal(row.get("seal_id")));
+            vo.setSealImg(strVal(row.get("seal_img")));
             if (currentUserId != null && vo.getId() != null) {
                 List<Map<String, Object>> reactions = jdbcTemplate.queryForList(
                     "SELECT kind FROM wf_approval_log_reaction WHERE target_type='reply' AND target_id=? AND user_id=?",
@@ -1830,12 +1867,19 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             }
         }
         int anonymous = Boolean.TRUE.equals(dto.getAnonymous()) ? 1 : 0;
+        org.springblade.workflow.dto.OpinionResourceDTO resource = dto.getOpinionResource();
         jdbcTemplate.update(
-            "INSERT INTO wf_approval_log_reply(log_uuid, parent_reply_id, reply_type, content, quote_uuid, operator, operate_time, is_anonymous, tenant_id, client_op_id)"
-                + " VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO wf_approval_log_reply(log_uuid, parent_reply_id, reply_type, content, quote_uuid, operator, operate_time, is_anonymous, tenant_id, client_op_id,"
+                + " speech_attachment, remark_location, signature_file_id, seal_id, seal_img)"
+                + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             logUuid, dto.getParentReplyId() == null ? 0 : dto.getParentReplyId(), replyType,
             dto.getContent(), dto.getQuoteUuid(),
-            WfAuthUtil.userId(), new Date(), anonymous, tenantId, dto.getClientOpId());
+            WfAuthUtil.userId(), new Date(), anonymous, tenantId, dto.getClientOpId(),
+            resource == null ? null : resource.getSpeechAttachment(),
+            resource == null ? null : resource.getRemarkLocation(),
+            resource == null ? null : resource.getSignatureFileId(),
+            resource == null ? null : resource.getSealId(),
+            resource == null ? null : resource.getSealImg());
         Long id = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
 
         Set<Long> atUserIds = new HashSet<>();
@@ -1858,13 +1902,38 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                     logUuid, userId, "forward", tenantId, "reply", String.valueOf(id));
             }
         }
-        if (dto.getAttachmentIds() != null) {
-            for (Long fileId : dto.getAttachmentIds()) {
+        List<Long> replyAttachmentIds = new ArrayList<>();
+        if (dto.getAttachmentIds() != null) replyAttachmentIds.addAll(dto.getAttachmentIds());
+        if (resource != null && resource.getAttachmentIds() != null) replyAttachmentIds.addAll(resource.getAttachmentIds());
+        for (Long fileId : replyAttachmentIds) {
+            jdbcTemplate.update(
+                "INSERT IGNORE INTO wf_approval_log_attach(log_uuid, file_id, tenant_id, target_type, target_id)"
+                    + " VALUES(?,?,?,?,?)",
+                logUuid, fileId, tenantId, "reply", String.valueOf(id));
+        }
+        if (resource != null && resource.getDocIds() != null) {
+            for (Long docId : resource.getDocIds()) {
                 jdbcTemplate.update(
-                    "INSERT IGNORE INTO wf_approval_log_attach(log_uuid, file_id, tenant_id, target_type, target_id)"
-                        + " VALUES(?,?,?,?,?)",
-                    logUuid, fileId, tenantId, "reply", String.valueOf(id));
+                    "INSERT IGNORE INTO wf_approval_log_doc(log_uuid, doc_id, tenant_id, target_type, target_id) VALUES(?,?,?,?,?)",
+                    logUuid, docId, tenantId, "reply", String.valueOf(id));
             }
+        }
+        if (resource != null && resource.getRelatedInstIds() != null) {
+            for (Long relatedId : resource.getRelatedInstIds()) {
+                jdbcTemplate.update(
+                    "INSERT IGNORE INTO wf_approval_log_flow(log_uuid, related_inst_id, relation, tenant_id, target_type, target_id) VALUES(?,?,?,?,?,?)",
+                    logUuid, relatedId, "main", tenantId, "reply", String.valueOf(id));
+            }
+        }
+        if (resource != null && resource.getSignatureFileId() != null) {
+            jdbcTemplate.update(
+                "INSERT INTO wf_approval_log_sign(log_uuid, sign_type, file_id, tenant_id, target_type, target_id) VALUES(?,?,?,?,?,?)",
+                logUuid, "handwritten", resource.getSignatureFileId(), tenantId, "reply", String.valueOf(id));
+        }
+        if (resource != null && (resource.getSealId() != null || !StringUtil.isBlank(resource.getSealImg()))) {
+            jdbcTemplate.update(
+                "INSERT INTO wf_approval_log_sign(log_uuid, sign_type, seal_id, seal_img, tenant_id, target_type, target_id) VALUES(?,?,?,?,?,?,?)",
+                logUuid, "eseal", resource.getSealId(), resource.getSealImg(), tenantId, "reply", String.valueOf(id));
         }
         if (dto.getParentReplyId() != null) {
             jdbcTemplate.update("UPDATE wf_approval_log_reply SET reply_count=reply_count+1 WHERE id=?", dto.getParentReplyId());

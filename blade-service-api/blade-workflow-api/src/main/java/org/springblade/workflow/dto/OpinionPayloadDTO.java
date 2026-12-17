@@ -41,4 +41,7 @@ public class OpinionPayloadDTO implements Serializable {
 
     @Schema(description = "回复附件文件ID列表")
     private List<Long> attachmentIds;
+
+    @Schema(description = "签字意见资源：附件/文档/相关流程/语音/位置/签章")
+    private OpinionResourceDTO opinionResource;
 }

@@ -68,6 +68,27 @@ public class OpinionReplyVO implements Serializable {
     @Schema(description = "转发目标用户ID列表")
     private List<Long> forwardUserIds = new ArrayList<>();
 
-    @Schema(description = "回复附件文件ID列表")
-    private List<Long> attachmentIds = new ArrayList<>();
+    @Schema(description = "回复附件文件ID列表（雪花ID用字符串，避免前端精度丢失）")
+    private List<String> attachmentIds = new ArrayList<>();
+
+    @Schema(description = "相关文档ID列表（字符串）")
+    private List<String> docIds = new ArrayList<>();
+
+    @Schema(description = "相关流程实例ID列表（字符串）")
+    private List<String> relatedInstIds = new ArrayList<>();
+
+    @Schema(description = "语音文件ID或URL")
+    private String speechAttachment;
+
+    @Schema(description = "位置描述或经纬度")
+    private String remarkLocation;
+
+    @Schema(description = "手写签名文件ID（字符串）")
+    private String signatureFileId;
+
+    @Schema(description = "电子签章ID（字符串）")
+    private String sealId;
+
+    @Schema(description = "电子签章图片")
+    private String sealImg;
 }
