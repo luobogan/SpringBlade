@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 内存元数据仓储（服务未配置数据源时的降级实现）
@@ -15,12 +16,18 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InMemoryFileMetadataRepository implements FileMetadataRepository {
 
 	private final Map<Long, FileMetadata> store = new ConcurrentHashMap<>();
+	private final AtomicLong sequence = new AtomicLong(0);
 
 	@Override
 	public Long save(FileMetadata metadata) {
-		store.put(metadata.getId(), metadata);
-		log.debug("元数据已写入内存仓储: fileId={}", metadata.getId());
-		return metadata.getId();
+		Long id = metadata.getId();
+		if (id == null) {
+			id = sequence.incrementAndGet();
+			metadata.setId(id);
+		}
+		store.put(id, metadata);
+		log.debug("元数据已写入内存仓储: fileId={}", id);
+		return id;
 	}
 
 	@Override

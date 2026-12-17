@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.Date;
 import java.util.Optional;
@@ -21,6 +22,9 @@ import javax.sql.DataSource;
  */
 @Slf4j
 public class JdbcFileMetadataRepository implements FileMetadataRepository {
+
+	/** 文件 ID 专用自增序列：新文件从 1 递增，存量雪花 ID 不动。 */
+	private static final String NEXT_ID_SQL = "INSERT INTO blade_file_id_seq (id) VALUES (NULL)";
 
 	private static final String INSERT_SQL = "INSERT INTO imagefile "
 		+ "(imagefileid, imagefilename, imagefiletype, imagefileused, filerealpath, iszip, isencrypt, "
@@ -42,34 +46,49 @@ public class JdbcFileMetadataRepository implements FileMetadataRepository {
 
 	@Override
 	public Long save(FileMetadata metadata) {
-		try (Connection conn = dataSource.getConnection();
-			 PreparedStatement ps = conn.prepareStatement(INSERT_SQL)) {
-			Date now = metadata.getCreatedAt() != null ? metadata.getCreatedAt() : new Date();
-			ps.setLong(1, metadata.getId());
-			ps.setString(2, truncate(metadata.getFilename(), 500));
-			ps.setString(3, truncate(metadata.getContentType(), 100));
-			ps.setString(4, truncate(metadata.getPath(), 1000));
-			ps.setInt(5, metadata.isZip() ? 1 : 0);
-			ps.setInt(6, metadata.isEncrypt() ? 1 : 0);
-			if (metadata.getFilesize() == null) {
-				ps.setNull(7, java.sql.Types.BIGINT);
-			} else {
-				ps.setLong(7, metadata.getFilesize());
+		try (Connection conn = dataSource.getConnection()) {
+			Long id = metadata.getId() == null ? nextId(conn) : metadata.getId();
+			metadata.setId(id);
+			try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL)) {
+				Date now = metadata.getCreatedAt() != null ? metadata.getCreatedAt() : new Date();
+				ps.setLong(1, id);
+				ps.setString(2, truncate(metadata.getFilename(), 500));
+				ps.setString(3, truncate(metadata.getContentType(), 100));
+				ps.setString(4, truncate(metadata.getPath(), 1000));
+				ps.setInt(5, metadata.isZip() ? 1 : 0);
+				ps.setInt(6, metadata.isEncrypt() ? 1 : 0);
+				if (metadata.getFilesize() == null) {
+					ps.setNull(7, java.sql.Types.BIGINT);
+				} else {
+					ps.setLong(7, metadata.getFilesize());
+				}
+				ps.setInt(8, metadata.isEncrypt() ? 1 : 0);
+				ps.setString(9, truncate(metadata.getAesCode(), 50));
+				ps.setString(10, truncate(metadata.getStorageStatus(), 50));
+				ps.setString(11, truncate(metadata.getComefrom(), 100));
+				ps.setTimestamp(12, new Timestamp(now.getTime()));
+				ps.setTimestamp(13, new Timestamp(now.getTime()));
+				ps.setString(14, metadata.getTenantId() == null ? "" : metadata.getTenantId());
+				ps.executeUpdate();
 			}
-			ps.setInt(8, metadata.isEncrypt() ? 1 : 0);
-			ps.setString(9, truncate(metadata.getAesCode(), 50));
-			ps.setString(10, truncate(metadata.getStorageStatus(), 50));
-			ps.setString(11, truncate(metadata.getComefrom(), 100));
-			ps.setTimestamp(12, new Timestamp(now.getTime()));
-			ps.setTimestamp(13, new Timestamp(now.getTime()));
-			ps.setString(14, metadata.getTenantId() == null ? "" : metadata.getTenantId());
-			ps.executeUpdate();
-			log.info("附件元数据已保存: fileId={}, filename={}", metadata.getId(), metadata.getFilename());
-			return metadata.getId();
+			log.info("附件元数据已保存: fileId={}, filename={}", id, metadata.getFilename());
+			return id;
 		} catch (SQLException e) {
 			log.error("保存附件元数据失败: fileId={}", metadata.getId(), e);
 			throw new IllegalStateException("保存附件元数据失败: " + e.getMessage(), e);
 		}
+	}
+
+	private Long nextId(Connection conn) throws SQLException {
+		try (PreparedStatement ps = conn.prepareStatement(NEXT_ID_SQL, Statement.RETURN_GENERATED_KEYS)) {
+			ps.executeUpdate();
+			try (ResultSet keys = ps.getGeneratedKeys()) {
+				if (keys.next()) {
+					return keys.getLong(1);
+				}
+			}
+		}
+		throw new SQLException("无法从 blade_file_id_seq 获取自增文件ID");
 	}
 
 	@Override

@@ -126,4 +126,9 @@ public class StartProcessDTO implements Serializable {
      */
     private Boolean billInitiated;
 
+    /**
+     * 签字意见资源：附件/文档/相关流程/语音/位置/签章
+     */
+    private OpinionResourceDTO opinionResource;
+
 }

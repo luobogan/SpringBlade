@@ -1,5 +1,6 @@
 package org.springblade.workflow.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -70,6 +71,22 @@ public class WfApprovalLog extends TenantEntity {
 
     @Schema(description = "网关路由决策说明（经 ACT_HI_COMMENT JSON 传递，不落 wf_approval_log 列）")
     private String routeDecision;
+
+    @TableField(exist = false)
+    @Schema(description = "稳定意见UUID（经 ACT_HI_COMMENT JSON 传递，不落 wf_approval_log 列）")
+    private String logUuid;
+
+    @TableField(exist = false)
+    @Schema(description = "流程分类：main/sub/parallel（仅运行时聚合父子流程意见使用）")
+    private String flowType;
+
+    @TableField(exist = false)
+    @Schema(description = "父流程实例ID（子流程场景，运行时聚合使用）")
+    private String parentInstId;
+
+    @TableField(exist = false)
+    @Schema(description = "平行流程分组标识（运行时聚合使用）")
+    private String parallelGroup;
 
     @DateTimeFormat(pattern = DateUtil.PATTERN_DATETIME)
     @JsonFormat(pattern = DateUtil.PATTERN_DATETIME)

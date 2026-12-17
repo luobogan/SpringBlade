@@ -8,6 +8,7 @@ import org.springblade.workflow.vo.PrintSetVO;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -184,7 +185,8 @@ public final class WfNodeSettingsUtil {
 
     private static boolean fcBool(WfProcessNode node, String key, String field) {
         Object v = fcSetting(node, key).get(field);
-        return v instanceof Boolean && (Boolean) v;
+        if (v instanceof Boolean) return (Boolean) v;
+        return v instanceof Number && ((Number) v).intValue() == 1;
     }
 
     @SuppressWarnings("unchecked")
@@ -553,6 +555,36 @@ public final class WfNodeSettingsUtil {
         return node == null ? null : str(node.getExtJson(), "subflow", "remindPersons");
     }
 
+    /** 主流程是否可查看子流程签字意见（E9 isread，缺省否） */
+    public static int subflowReadChildWf(WfProcessNode node) {
+        return node == null ? 0 : (bool(node.getExtJson(), "subflow", "isRead") ? 1 : 0);
+    }
+
+    /** 主流程可查看的子流程节点Key白名单（空=全部） */
+    public static List<String> subflowReadChildWfNodes(WfProcessNode node) {
+        return node == null ? new java.util.ArrayList<>() : list(node.getExtJson(), "subflow", "isReadNodes");
+    }
+
+    /** 子流程是否可查看主流程签字意见（E9 isreadMainwf，缺省否） */
+    public static int subflowReadMainWf(WfProcessNode node) {
+        return node == null ? 0 : (bool(node.getExtJson(), "subflow", "isReadMainWf") ? 1 : 0);
+    }
+
+    /** 子流程可查看的主流程节点Key白名单（空=全部） */
+    public static List<String> subflowReadMainWfNodes(WfProcessNode node) {
+        return node == null ? new java.util.ArrayList<>() : list(node.getExtJson(), "subflow", "isReadMainWfNodes");
+    }
+
+    /** 子流程是否可查看平行流程签字意见（E9 isreadParallelwf，缺省否） */
+    public static int subflowReadParallelWf(WfProcessNode node) {
+        return node == null ? 0 : (bool(node.getExtJson(), "subflow", "isReadParallelWf") ? 1 : 0);
+    }
+
+    /** 子流程可查看的平行流程节点Key白名单（空=全部） */
+    public static List<String> subflowReadParallelWfNodes(WfProcessNode node) {
+        return node == null ? new java.util.ArrayList<>() : list(node.getExtJson(), "subflow", "isReadParallelWfNodes");
+    }
+
     /** 流程异常处理：continue / stop（缺省 continue，保证不改变既有行为） */
     public static String exceptionMode(WfProcessNode node) {
         String m = node == null ? null : str(node.getExtJson(), "exceptionHandle", "mode");
@@ -720,6 +752,22 @@ public final class WfNodeSettingsUtil {
         vo.setRemarkColumn(opinionRemarkColumn(node));
         vo.setStNull(opinionStNull(node) ? 1 : 0);
         vo.setViewTypes(opinionViewTypes(node));
+        vo.setSignFieldIds(fcList(node, "opinionDisplay", "signFieldIds"));
+        vo.setVdColumns(fcList(node, "opinionDisplay", "vdColumns"));
+        Map<String, Object> vtRaw = fcSetting(node, "opinionDisplay").get("vtFlags") instanceof Map
+            ? (Map<String, Object>) fcSetting(node, "opinionDisplay").get("vtFlags") : Collections.emptyMap();
+        Map<String, Boolean> vtFlags = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : vtRaw.entrySet()) {
+            vtFlags.put(e.getKey(), Boolean.TRUE.equals(e.getValue()) || "1".equals(String.valueOf(e.getValue())));
+        }
+        vo.setVtFlags(vtFlags);
+        Map<String, Object> descRaw = fcSetting(node, "opinionDisplay").get("showDesc") instanceof Map
+            ? (Map<String, Object>) fcSetting(node, "opinionDisplay").get("showDesc") : Collections.emptyMap();
+        Map<String, String> showDesc = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : descRaw.entrySet()) {
+            if (e.getValue() != null) showDesc.put(e.getKey(), String.valueOf(e.getValue()));
+        }
+        vo.setShowDesc(showDesc);
         return vo;
     }
 

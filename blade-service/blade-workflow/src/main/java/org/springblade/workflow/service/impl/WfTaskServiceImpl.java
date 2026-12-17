@@ -416,7 +416,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         // 业务列双写 ACT_*：子状态 DONE 落到 ACT_HI_TASKINST（已办读源前置）；开关默认关
         taskActWriter.sync(task);
         appendLog(inst.getId(), task.getId(), task.getNodeKey(), operator,
-            WfApprovalLog.LOG_APPROVE, opinion);
+            WfApprovalLog.LOG_APPROVE, opinion, dto == null ? null : dto.getOpinionResource());
 
         // 2. 按节点审批方式判定是否推进引擎。
         //    引擎多实例模式下放行由 Flowable 完成条件驱动，跳过自研发散计数（运行时会签门禁让位引擎）：
@@ -2388,9 +2388,14 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
     private void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
                            String logType, String opinion) {
+        appendLog(instId, taskId, nodeKey, operator, logType, opinion, null);
+    }
+
+    private void appendLog(Long instId, Long taskId, String nodeKey, Long operator,
+                           String logType, String opinion, org.springblade.workflow.dto.OpinionResourceDTO resource) {
         // 委托 WfWriteHelper 唯一实现：wf_approval_log + ACT_HI_COMMENT 审批意见双写（P3-4）。
         // 此前本类自带 logMapper.insert 直写、绕过双写，导致引擎侧评论恒为空、读源=act 时流转意见无数据。
-        writeHelper.appendLog(instId, taskId, nodeKey, operator, logType, opinion);
+        writeHelper.appendLog(instId, taskId, nodeKey, operator, logType, opinion, null, resource);
     }
 
     // ------------------------------------------------------------------ 二次认证 + 字段校验

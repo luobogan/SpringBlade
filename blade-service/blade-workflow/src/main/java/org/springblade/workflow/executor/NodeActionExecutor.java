@@ -315,13 +315,19 @@ public class NodeActionExecutor {
         dto.setDefId(subDef.getId());
         dto.setParentId(inst.getId());
         dto.setFormId(inst.getFormId());
-        dto.setDataId(inst.getDataId());
+        // 子流程必须创建独立业务行：父/子复用 dataId 会撞 wf_instance.uk_biz_key(formId,dataId)，
+        // 触发时嵌套事务被标记 rollback-only，父流程审批最终报 500。
+        dto.setDataId(null);
         dto.setStarter(operator);
         dto.setUrgency(inst.getUrgency());
         dto.setTitle((inst.getTitle() == null ? "" : inst.getTitle()) + "-子流程");
-        // E9 字段映射：父流程字段值传入子流程发起参数
+        // E9 字段映射：父流程字段值 + 节点规则字段映射一起传入子流程发起参数
+        java.util.Map<String, Object> childValues = loadParentFormData(inst);
         if (fieldValues != null && !fieldValues.isEmpty()) {
-            dto.setFieldValues(fieldValues);
+            childValues.putAll(fieldValues);
+        }
+        if (!childValues.isEmpty()) {
+            dto.setFieldValues(childValues);
         }
         Long subInstId = instanceService.start(dto);
         // 登记主/子流程关系（供「全部归档才能提交 / 数据汇总 / 提醒 / 自动流转」消费）

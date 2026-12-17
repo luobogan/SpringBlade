@@ -2,6 +2,16 @@
 server:
   port: 8010
 
+spring:
+  servlet:
+    multipart:
+      enabled: true
+      # 富文本附件/公文正文可能较大，与 E9 100MB 上传口径对齐
+      max-file-size: 100MB
+      max-request-size: 100MB
+  codec:
+    max-in-memory-size: 100MB
+
 oss:
   enable: true
   name: qiniu

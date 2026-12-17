@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:wf="http://www.springblade.org/workflow"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.springblade.org/workflow">
+  <process id="e2e_opinion_config_v1" name="E2E意见显示配置" isExecutable="true">
+    <startEvent id="StartEvent_1" name="开始" flowable:initiator="initiator"/>
+    <userTask id="Task_Create" name="申请填单" flowable:assignee="${initiator}">
+      <extensionElements>
+        <wf:node nodeType="0" signOrder="0" allowReject="1" autoApprove="0">
+          <wf:operator opType="17" objId="" signOrder="0" bhxj="0"/>
+        </wf:node>
+      </extensionElements>
+    </userTask>
+    <userTask id="Task_Config" name="意见显示配置节点" flowable:assignee="${initiator}">
+      <extensionElements>
+        <wf:node nodeType="1" signOrder="0" allowReject="1" autoApprove="0">
+          <wf:operator opType="17" objId="" signOrder="0" bhxj="0"/>
+          <wf:extJson><![CDATA[{"settings":{"formContent":{"opinionDisplay":{"viewTypeAll":1,"showType":0,"remarkColumn":2,"stNull":1,"viewTypes":["approve","submit"],"signFieldIds":["1","2","6"],"vdColumns":["vsignupload","vdposition"],"vtFlags":{"approve":true,"reject":false},"showDesc":{"nodeName":"审批节点","operatorName":"操作人"}},"printSet":{"flowComment":2,"showType":1,"remarkColumn":3,"stNull":true,"viewTypes":["approve","submit"]}}}}}]]></wf:extJson>
+        </wf:node>
+      </extensionElements>
+    </userTask>
+    <endEvent id="EndEvent_Archive" name="归档">
+      <extensionElements><wf:node nodeType="3"/></extensionElements>
+    </endEvent>
+    <sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_Create"/>
+    <sequenceFlow id="Flow_2" sourceRef="Task_Create" targetRef="Task_Config"/>
+    <sequenceFlow id="Flow_3" sourceRef="Task_Config" targetRef="EndEvent_Archive"/>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane bpmnElement="e2e_opinion_config_v1" id="BPMNPlane_1">
+      <bpmndi:BPMNShape bpmnElement="StartEvent_1" id="StartEvent_1_di"><omgdc:Bounds x="80" y="80" width="30" height="30"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="Task_Create" id="Task_Create_di"><omgdc:Bounds x="180" y="55" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="Task_Config" id="Task_Config_di"><omgdc:Bounds x="380" y="55" width="140" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="EndEvent_Archive" id="EndEvent_Archive_di"><omgdc:Bounds x="600" y="80" width="30" height="30"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="Flow_1" id="Flow_1_di"><omgdi:waypoint x="110" y="95"/><omgdi:waypoint x="180" y="95"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="Flow_2" id="Flow_2_di"><omgdi:waypoint x="300" y="95"/><omgdi:waypoint x="380" y="95"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="Flow_3" id="Flow_3_di"><omgdi:waypoint x="520" y="95"/><omgdi:waypoint x="600" y="95"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
