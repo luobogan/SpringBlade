@@ -1964,15 +1964,23 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             jdbcTemplate.update(
                 "INSERT IGNORE INTO wf_approval_log_reaction(target_type, target_id, user_id, kind, tenant_id) VALUES(?,?,?,?,?)",
                 targetType, targetId, userId, kind, TenantUtil.getTenantId());
-            if ("pin".equals(kind) && "reply".equals(targetType)) {
-                jdbcTemplate.update("UPDATE wf_approval_log_reply SET is_pinned=1 WHERE id=?", Long.valueOf(targetId));
+            if ("pin".equals(kind)) {
+                if ("reply".equals(targetType)) {
+                    jdbcTemplate.update("UPDATE wf_approval_log_reply SET is_pinned=1 WHERE id=?", Long.valueOf(targetId));
+                } else if ("log".equals(targetType)) {
+                    jdbcTemplate.update("UPDATE wf_approval_log_ext SET is_pinned=1 WHERE log_uuid=?", targetId);
+                }
             }
         } else {
             jdbcTemplate.update(
                 "DELETE FROM wf_approval_log_reaction WHERE target_type=? AND target_id=? AND user_id=? AND kind=?",
                 targetType, targetId, userId, kind);
-            if ("pin".equals(kind) && "reply".equals(targetType)) {
-                jdbcTemplate.update("UPDATE wf_approval_log_reply SET is_pinned=0 WHERE id=?", Long.valueOf(targetId));
+            if ("pin".equals(kind)) {
+                if ("reply".equals(targetType)) {
+                    jdbcTemplate.update("UPDATE wf_approval_log_reply SET is_pinned=0 WHERE id=?", Long.valueOf(targetId));
+                } else if ("log".equals(targetType)) {
+                    jdbcTemplate.update("UPDATE wf_approval_log_ext SET is_pinned=0 WHERE log_uuid=?", targetId);
+                }
             }
         }
         return on;
@@ -1991,6 +1999,21 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     private Date dateVal(Object value) {
         if (value == null) return null;
         if (value instanceof Date) return (Date) value;
+        if (value instanceof java.time.LocalDateTime) {
+            return Date.from(((java.time.LocalDateTime) value).atZone(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof java.time.LocalDate) {
+            return Date.from(((java.time.LocalDate) value).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof CharSequence) {
+            String text = value.toString().trim();
+            if (text.isEmpty()) return null;
+            try {
+                return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").parse(text);
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
         return null;
     }
 
@@ -2156,7 +2179,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             Set<String> reactions = myReactions.getOrDefault(uuid, new HashSet<>());
             vo.setIsLiked(reactions.contains("like"));
             vo.setIsCollected(reactions.contains("collect"));
-            vo.setIsPinned(reactions.contains("pin"));
+            // E9 口径：置顶是全局状态，不按当前用户区分。
+            vo.setIsPinned(row != null && intVal(row.get("is_pinned")) != null && intVal(row.get("is_pinned")) == 1);
         }
     }
 
@@ -2219,6 +2243,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 return "督办";
             case "t":
                 return "抄送";
+            case "w":
+                return "抄送收回";
             case "y":
                 return "批示";
             case "e":
@@ -2274,7 +2300,21 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         ApprovalLogVO vo = new ApprovalLogVO();
         vo.setNodeKey(archiveKey);
         vo.setNodeName(archiveName);
-        vo.setOperator(last.getOperator());
+        // 归档人：优先按归档节点配置的操作者解析（典型为 opType=17 创建人本人 → 发起人），
+        // 与归档节点上一节点的「接收人」口径一致；解析不到时退回最后一条真实记录的操作人。
+        Long archiveOperator = last.getOperator();
+        try {
+            Long starter = inst.getStarter() != null ? inst.getStarter() : last.getOperator();
+            List<Long> ids = operatorResolver.resolve(
+                inst.getDefId(), archiveKey, inst.getId(), starter, starter);
+            if (ids != null && !ids.isEmpty()) {
+                archiveOperator = ids.get(0);
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 解析归档节点操作者失败，退回最后办理人. instId={}, nodeKey={}, {}",
+                inst.getId(), archiveKey, e.getMessage());
+        }
+        vo.setOperator(archiveOperator);
         vo.setLogType(WfApprovalLog.LOG_APPROVE);
         vo.setLogTypeName("归档");
         vo.setFlowType("main");
@@ -4956,9 +4996,12 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             return true;
         }
         // 被征询人不是 wf_task 办理人，只有 wf_ext_task 行；E9 口径下征询参与人同样可见流程表单。
+        // 已收回的抄送（type=3 且 status=2）不再计入参与人（收回后接收人不再可见）。
         Long extCount = extTaskMapper.selectCount(Wrappers.<WfExtTask>lambdaQuery()
             .eq(WfExtTask::getInstId, inst.getId())
-            .eq(WfExtTask::getAssignee, me));
+            .eq(WfExtTask::getAssignee, me)
+            .and(w -> w.ne(WfExtTask::getType, WfExtTask.TYPE_CIRCULATE)
+                .or().ne(WfExtTask::getStatus, WfExtTask.STATUS_REJECT)));
         return extCount != null && extCount > 0;
     }
 
@@ -5138,6 +5181,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             case "b" -> "consultReply";
             case "h" -> "transfer";
             case "t" -> "circulate";
+            case "w" -> "circulateRetract";
             default -> logType;
         };
     }

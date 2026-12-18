@@ -778,10 +778,13 @@ public class WfTaskActReader {
             todoResidue = countOne(todoResSql.toString(), todoResArgs.toArray());
 
             // 已办段：协办/抄送/传阅/已读（未读也进已办侧，与原 status=7/8/11 行为一致）
+            // 已收回的抄送（type=3 且 status=2）排除，与列表侧 extTaskQuery 同口径（否则收回后角标仍计数）
             StringBuilder doneResSql = new StringBuilder("SELECT COUNT(*) FROM wf_ext_task t "
                 + "WHERE t.assignee = ? AND t.is_test = 0"
                 + " AND t.is_deleted = 0"
                 + " AND t.type IN (" + EXT_DONE_TYPE_SQL + ")"
+                + " AND NOT (t.type = " + WfExtTask.TYPE_CIRCULATE
+                + " AND t.status = " + WfExtTask.STATUS_REJECT + ")"
                 + " AND t.type <> " + EXT_DECORATION_TYPE
                 // 【草稿移出待办 · 方案 A】口径对称，防止将来出现草稿已办态
                 + " AND NOT EXISTS (SELECT 1 FROM wf_instance i WHERE i.id = t.inst_id "

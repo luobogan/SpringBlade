@@ -17,6 +17,7 @@ import org.springblade.workflow.dto.AddSignDTO;
 import org.springblade.workflow.dto.WfTaskListFilter;
 import org.springblade.workflow.dto.ApproveDTO;
 import org.springblade.workflow.dto.CirculateDTO;
+import org.springblade.workflow.dto.CirculateRetractDTO;
 import org.springblade.workflow.dto.ForwardDTO;
 import org.springblade.workflow.dto.RejectDTO;
 import org.springblade.workflow.dto.TimeoutSetDTO;
@@ -55,6 +56,7 @@ import org.springblade.message.dto.NoticeBizStateDTO;
 import org.springblade.message.feign.INoticeClient;
 import org.springblade.system.user.entity.UserInfo;
 import org.springblade.system.user.feign.IUserClient;
+import org.springblade.system.user.vo.UserVO;
 import org.springblade.workflow.entity.WfFormSnapshot;
 import org.springblade.workflow.mapper.WfFormSnapshotMapper;
 import org.springblade.workflow.reject.WfRejectManager;
@@ -66,6 +68,7 @@ import org.springblade.workflow.config.WfRetirementProperties;
 import org.springblade.workflow.config.WfTaskResidueProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springblade.workflow.config.WfLedgerModeProperties;
+import org.springblade.workflow.vo.CirculateRetractableVO;
 import org.springblade.workflow.vo.RejectCandidateVO;
 import org.springblade.workflow.vo.RejectCandidatesVO;
 import org.springblade.workflow.vo.TaskVO;
@@ -1110,12 +1113,18 @@ public class WfTaskServiceImpl implements IWfTaskService {
         if (dto == null || dto.getAssignees() == null || dto.getAssignees().isEmpty()) {
             throw new ServiceException("抄送人不能为空");
         }
+        // 抄送批次归属（零 DDL）：一次 circulate 调用 = 一个批次，ext_json 记录 batchId + 发起人；
+        // create_user 同步写操作者（供审计/兜底），收回时据此校验「只能收回本人发出的抄送」。
+        Long operatorId = SecureUtil.getUserId();
+        String batchId = java.util.UUID.randomUUID().toString().replace("-", "");
+        String circulateExtJson = "{\"batchId\":\"" + batchId + "\",\"circulator\":" + operatorId + "}";
         for (Long assignee : dto.getAssignees()) {
             // 【去 wf_ 表 · P6 退役第一台阶】扩展任务（抄送）写入 wf_ext_task，不再写 wf_task、不再 sync ACT。
             // wf_task 收敛为「仅引擎任务本体台账」；列表/角标的扩展任务段改由 wf_ext_task 读取。
             WfExtTask cc = new WfExtTask();
             cc.setInstId(inst.getId());
             cc.setEngineTaskId(task.getEngineTaskId());
+            cc.setBizTaskId(task.getId());
             cc.setNodeKey(task.getNodeKey());
             cc.setAssignee(assignee);
             cc.setType(WfExtTask.TYPE_CIRCULATE);
@@ -1125,6 +1134,8 @@ public class WfTaskServiceImpl implements IWfTaskService {
             if (inst != null) {
                 cc.setTitle(inst.getTitle());
             }
+            cc.setCreateUser(operatorId);
+            cc.setExtJson(circulateExtJson);
             // 标记继承：同 forward（V10 / C2）—— 抄送任务会进入被抄送人的「已办」（V9）
             cc.setIsTest(inst.getIsTest() == null ? 0 : inst.getIsTest());
             extTaskMapper.insert(cc);
@@ -1132,6 +1143,282 @@ public class WfTaskServiceImpl implements IWfTaskService {
         appendLog(inst.getId(), task.getId(), task.getNodeKey(), SecureUtil.getUserId(),
             WfApprovalLog.LOG_CIRCULATE, dto.getOpinion());
         return true;
+    }
+
+    /**
+     * 查询当前登录用户在该实例下可收回的抄送批次（对齐 E9 getForwardDatas）。
+     *
+     * <p>可收回判定：① 实例运行中/暂停（归档/撤销/不通过等终态不可收回）；② 批次归属当前用户
+     * （{@code ext_json.circulator}）；③ 批次所在节点勾选了抄送收回菜单
+     * （{@code circulateRetract} 或兼容别名 {@code forwardRetract}，等价 E9 {@code forwardback=1}）；
+     * ④ 节点级策略 {@code operateMenu.retractPolicy=unreadOnly} 时，有任一接收人已读则标记不可收回。</p>
+     */
+    @Override
+    public CirculateRetractableVO retractableCirculate(Long instanceId) {
+        CirculateRetractableVO out = new CirculateRetractableVO();
+        out.setCanRetract(false);
+        Long me = WfAuthUtil.userId();
+        if (instanceId == null || me == null) {
+            return out;
+        }
+        WfInstance inst = instanceMapper.selectById(instanceId);
+        if (inst == null) {
+            throw new ServiceException("流程实例不存在");
+        }
+        if (!isRetractableInstanceStatus(inst)) {
+            return out;
+        }
+        List<WfExtTask> rows = extTaskMapper.selectList(Wrappers.<WfExtTask>lambdaQuery()
+            .eq(WfExtTask::getInstId, instanceId)
+            .eq(WfExtTask::getType, WfExtTask.TYPE_CIRCULATE)
+            .eq(WfExtTask::getIsTest, 0)
+            .in(WfExtTask::getStatus, WfExtTask.STATUS_PENDING, WfExtTask.STATUS_DONE)
+            .orderByDesc(WfExtTask::getId));
+        if (rows == null || rows.isEmpty()) {
+            return out;
+        }
+        Map<String, List<WfExtTask>> groups = new LinkedHashMap<>();
+        for (WfExtTask r : rows) {
+            Map<String, Object> meta = parseCirculateMeta(r.getExtJson());
+            String batchId = meta == null ? null : strOf(meta.get("batchId"));
+            Long circulator = meta == null ? null : longOf(meta.get("circulator"));
+            if (batchId == null || batchId.isBlank() || circulator == null || !circulator.equals(me)) {
+                continue;
+            }
+            groups.computeIfAbsent(batchId, k -> new ArrayList<>()).add(r);
+        }
+        if (groups.isEmpty()) {
+            return out;
+        }
+        Set<Long> userIds = new LinkedHashSet<>();
+        userIds.add(me);
+        for (List<WfExtTask> list : groups.values()) {
+            for (WfExtTask r : list) {
+                if (r.getAssignee() != null) {
+                    userIds.add(r.getAssignee());
+                }
+            }
+        }
+        Map<Long, String> names = resolveUserNames(userIds);
+        Map<String, WfProcessNode> nodeCache = new HashMap<>();
+        List<CirculateRetractableVO.Batch> batches = new ArrayList<>();
+        boolean canRetract = false;
+        for (Map.Entry<String, List<WfExtTask>> e : groups.entrySet()) {
+            List<WfExtTask> list = e.getValue();
+            WfExtTask first = list.get(0);
+            String nodeKey = first.getNodeKey() == null ? "" : first.getNodeKey();
+            WfProcessNode node = nodeCache.computeIfAbsent(nodeKey, k -> loadNode(inst.getDefId(), k));
+            // 节点级开关：未勾选抄送收回的节点不进入可收回列表（等价 E9 节点 forwardback=1）
+            if (node == null || !WfNodeSettingsUtil.allowCirculateRetract(node)) {
+                continue;
+            }
+            CirculateRetractableVO.Batch b = new CirculateRetractableVO.Batch();
+            b.setBatchId(e.getKey());
+            b.setNodeKey(first.getNodeKey());
+            b.setNodeName(node.getNodeName() == null ? first.getNodeKey() : node.getNodeName());
+            b.setOperatorId(me);
+            b.setOperatorName(names.getOrDefault(me, String.valueOf(me)));
+            b.setOperateTime(first.getReceiveTime() != null ? first.getReceiveTime() : first.getCreateTime());
+            b.setOpinion(first.getOpinion());
+            boolean unreadOnly = WfNodeSettingsUtil.RETRACT_POLICY_UNREAD_ONLY
+                .equals(WfNodeSettingsUtil.circulateRetractPolicy(node));
+            boolean anyRead = false;
+            List<CirculateRetractableVO.Recipient> recipients = new ArrayList<>();
+            for (WfExtTask r : list) {
+                CirculateRetractableVO.Recipient rc = new CirculateRetractableVO.Recipient();
+                rc.setAssignee(r.getAssignee());
+                rc.setAssigneeName(names.getOrDefault(r.getAssignee(), String.valueOf(r.getAssignee())));
+                rc.setStatus(r.getStatus());
+                boolean read = r.getViewTime() != null
+                    || Integer.valueOf(WfExtTask.STATUS_DONE).equals(r.getStatus());
+                rc.setRead(read);
+                rc.setViewTime(r.getViewTime());
+                if (read) {
+                    anyRead = true;
+                }
+                recipients.add(rc);
+            }
+            b.setRecipients(recipients);
+            if (unreadOnly && anyRead) {
+                b.setRetractable(false);
+                b.setReason("接收人已读，按节点设置不可收回");
+            } else {
+                b.setRetractable(true);
+                canRetract = true;
+            }
+            batches.add(b);
+        }
+        batches.sort(java.util.Comparator.comparing(
+            CirculateRetractableVO.Batch::getOperateTime,
+            java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        out.setBatches(batches);
+        out.setCanRetract(canRetract);
+        return out;
+    }
+
+    /**
+     * 收回选中的抄送批次（对齐 E9 doBack）：扩展任务置 {@code STATUS_REJECT(2)}（逻辑作废，保留审计），
+     * 每个批次追加一条「抄送收回」日志（原抄送日志保留，不物理删除）。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> retractCirculate(CirculateRetractDTO dto) {
+        Long me = WfAuthUtil.userId();
+        if (me == null) {
+            throw new WfAccessDeniedException("无权收回：未登录");
+        }
+        if (dto == null || dto.getInstanceId() == null) {
+            throw new ServiceException("流程实例不能为空");
+        }
+        if (dto.getBatchIds() == null || dto.getBatchIds().isEmpty()) {
+            throw new ServiceException("请选择要收回的抄送");
+        }
+        WfInstance inst = instanceMapper.selectById(dto.getInstanceId());
+        if (inst == null) {
+            throw new ServiceException("流程实例不存在");
+        }
+        if (!isRetractableInstanceStatus(inst)) {
+            throw new ServiceException("流程已归档或终止，不能收回抄送");
+        }
+        List<WfExtTask> rows = extTaskMapper.selectList(Wrappers.<WfExtTask>lambdaQuery()
+            .eq(WfExtTask::getInstId, inst.getId())
+            .eq(WfExtTask::getType, WfExtTask.TYPE_CIRCULATE)
+            .eq(WfExtTask::getIsTest, 0)
+            .in(WfExtTask::getStatus, WfExtTask.STATUS_PENDING, WfExtTask.STATUS_DONE));
+        Map<String, List<WfExtTask>> groups = new LinkedHashMap<>();
+        for (WfExtTask r : rows) {
+            Map<String, Object> meta = parseCirculateMeta(r.getExtJson());
+            String batchId = meta == null ? null : strOf(meta.get("batchId"));
+            if (batchId != null && !batchId.isBlank()) {
+                groups.computeIfAbsent(batchId, k -> new ArrayList<>()).add(r);
+            }
+        }
+        Set<String> wanted = new LinkedHashSet<>();
+        for (String id : dto.getBatchIds()) {
+            if (id != null && !id.isBlank()) {
+                wanted.add(id.trim());
+            }
+        }
+        if (wanted.isEmpty()) {
+            throw new ServiceException("请选择要收回的抄送");
+        }
+        String opinion = dto.getOpinion() == null || dto.getOpinion().isBlank()
+            ? "收回抄送" : dto.getOpinion();
+        int retractedBatches = 0;
+        int retractedRows = 0;
+        for (String batchId : wanted) {
+            List<WfExtTask> list = groups.get(batchId);
+            if (list == null || list.isEmpty()) {
+                throw new ServiceException("所选抄送已收回或不存在");
+            }
+            WfExtTask first = list.get(0);
+            Map<String, Object> meta = parseCirculateMeta(first.getExtJson());
+            Long circulator = meta == null ? null : longOf(meta.get("circulator"));
+            if (circulator == null || !circulator.equals(me)) {
+                throw new WfAccessDeniedException("无权收回：只能收回本人发出的抄送");
+            }
+            WfProcessNode node = loadNode(inst.getDefId(), first.getNodeKey());
+            if (node == null || !WfNodeSettingsUtil.allowCirculateRetract(node)) {
+                throw new ServiceException("该节点未开启抄送收回");
+            }
+            if (WfNodeSettingsUtil.RETRACT_POLICY_UNREAD_ONLY.equals(WfNodeSettingsUtil.circulateRetractPolicy(node))) {
+                for (WfExtTask r : list) {
+                    if (r.getViewTime() != null || Integer.valueOf(WfExtTask.STATUS_DONE).equals(r.getStatus())) {
+                        throw new ServiceException("接收人已读，按节点设置不可收回");
+                    }
+                }
+            }
+            Date now = new Date();
+            for (WfExtTask r : list) {
+                WfExtTask patch = new WfExtTask();
+                patch.setId(r.getId());
+                patch.setStatus(WfExtTask.STATUS_REJECT);
+                patch.setOperateTime(now);
+                extTaskMapper.updateById(patch);
+                retractedRows++;
+            }
+            appendLog(inst.getId(), first.getBizTaskId(), first.getNodeKey(), me,
+                WfApprovalLog.LOG_CIRCULATE_RETRACT, opinion);
+            retractedBatches++;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("retractedBatches", retractedBatches);
+        out.put("retractedRows", retractedRows);
+        return out;
+    }
+
+    /** 仅运行中/暂停实例允许收回抄送（归档/撤销/不通过/草稿均为终态或未启动） */
+    private static boolean isRetractableInstanceStatus(WfInstance inst) {
+        if (inst == null || inst.getStatus() == null) {
+            return false;
+        }
+        return inst.getStatus() == WfInstance.STATUS_RUNNING || inst.getStatus() == WfInstance.STATUS_SUSPENDED;
+    }
+
+    /** 解析抄送扩展任务 ext_json（{batchId, circulator}）；坏数据返回 null */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseCirculateMeta(String extJson) {
+        if (extJson == null || extJson.isBlank()) {
+            return null;
+        }
+        try {
+            return JsonUtil.parse(extJson, Map.class);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String strOf(Object v) {
+        return v == null ? null : String.valueOf(v);
+    }
+
+    private static Long longOf(Object v) {
+        if (v instanceof Number) {
+            return ((Number) v).longValue();
+        }
+        if (v instanceof CharSequence) {
+            try {
+                return Long.parseLong(v.toString().trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** 批量解析用户姓名（失败降级为 ID，不阻塞收回弹窗） */
+    private Map<Long, String> resolveUserNames(Set<Long> ids) {
+        Map<Long, String> names = new LinkedHashMap<>();
+        if (ids == null || ids.isEmpty()) {
+            return names;
+        }
+        for (Long id : ids) {
+            if (id != null) {
+                names.put(id, String.valueOf(id));
+            }
+        }
+        try {
+            String csv = ids.stream().filter(java.util.Objects::nonNull)
+                .map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+            if (csv.isEmpty()) {
+                return names;
+            }
+            R<List<UserVO>> r = userClient.names(csv);
+            if (r != null && r.isSuccess() && r.getData() != null) {
+                for (UserVO u : r.getData()) {
+                    if (u == null || u.getId() == null) {
+                        continue;
+                    }
+                    String n = u.getName() != null && !u.getName().isBlank() ? u.getName() : u.getAccount();
+                    if (n != null && !n.isBlank()) {
+                        names.put(u.getId(), n);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 抄送收回解析用户姓名失败（降级为ID）. {}", e.getMessage());
+        }
+        return names;
     }
 
     /**
@@ -1208,6 +1495,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
             if (ext == null) {
                 return false;
             }
+            if (ext.getType() != null && ext.getType() == WfExtTask.TYPE_CIRCULATE
+                && Integer.valueOf(WfExtTask.STATUS_REJECT).equals(ext.getStatus())) {
+                throw new ServiceException("该抄送已收回");
+            }
             WfAuthUtil.requireSelfOrAdmin(ext.getAssignee(), "标记已读");
             if (ext.getViewTime() != null
                 && ext.getStatus() != null && ext.getStatus() != WfExtTask.STATUS_PENDING) {
@@ -1245,6 +1536,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
             WfExtTask ext = resolveExtTask(taskId);
             if (ext == null) {
                 throw new ServiceException("任务不存在");
+            }
+            if (ext.getType() != null && ext.getType() == WfExtTask.TYPE_CIRCULATE
+                && Integer.valueOf(WfExtTask.STATUS_REJECT).equals(ext.getStatus())) {
+                throw new ServiceException("该抄送已收回");
             }
             WfAuthUtil.requireSelfOrAdmin(ext.getAssignee(), "查看");
             return toVO(ext);
@@ -1631,6 +1926,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
         } else {
             qw.in(WfExtTask::getType, WfExtTask.TYPE_COADJUTANT, WfExtTask.TYPE_CIRCULATE,
                 WfExtTask.TYPE_READ, WfExtTask.TYPE_READED);
+            // 已收回的抄送（type=3 且 status=2）不再进入接收人「已办」列表与角标：
+            // 与 WfTaskActReader#countFromAct 的 doneResSql 同口径，保证列表条数=角标数。
+            qw.and(w -> w.ne(WfExtTask::getType, WfExtTask.TYPE_CIRCULATE)
+                .or().ne(WfExtTask::getStatus, WfExtTask.STATUS_REJECT));
         }
         // 草稿实例的待办已由「我的请求」承载，与 wfTaskQuery / countFromAct 同口径排除
         qw.notExists("SELECT 1 FROM wf_instance i WHERE i.id = inst_id "

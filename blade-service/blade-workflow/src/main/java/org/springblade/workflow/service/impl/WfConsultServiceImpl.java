@@ -195,7 +195,12 @@ public class WfConsultServiceImpl implements IWfConsultService {
         }
         mine.setOriginalUser(mine.getAssignee());
         mine.setAssignee(dto.getAssignee());
-        mine.setOpinion(dto.getOpinion());
+        // 征询转办弹窗只选目标人，不提供说明输入；dto.opinion 是办理页「签字意见」的残留值（多为空），
+        // 若直接覆盖会把被征询的问题正文（ext_task.opinion）抹掉，转办后的新被征询人看不到原问题。
+        // 故转办保持原征询意见不变（仅当原值为空且本次显式带了说明时才补写）。
+        if (StringUtil.isBlank(mine.getOpinion()) && StringUtil.isNotBlank(dto.getOpinion())) {
+            mine.setOpinion(dto.getOpinion());
+        }
         extTaskMapper.updateById(mine);
         return true;
     }

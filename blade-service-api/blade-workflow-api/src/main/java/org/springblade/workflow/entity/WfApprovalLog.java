@@ -46,6 +46,8 @@ public class WfApprovalLog extends TenantEntity {
     public static final String LOG_SUPERVISE = "s";
     /** 抄送 */
     public static final String LOG_CIRCULATE = "t";
+    /** 抄送收回（对齐 E9 转发收回；保留原抄送日志并追加本条） */
+    public static final String LOG_CIRCULATE_RETRACT = "w";
     /** 批示 */
     public static final String LOG_INSTRUCTION = "y";
 

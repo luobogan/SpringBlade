@@ -228,6 +228,39 @@ public final class WfNodeSettingsUtil {
         return menus != null && menus.contains(menu);
     }
 
+    /** 抄送收回菜单码（新规范码） */
+    public static final String MENU_CIRCULATE_RETRACT = "circulateRetract";
+    /** 抄送收回兼容别名（等价 E9 forwardback，存量节点可能勾的是它） */
+    public static final String MENU_FORWARD_RETRACT = "forwardRetract";
+    /** 已读后收回策略：允许（默认，对齐 E9） */
+    public static final String RETRACT_POLICY_ALWAYS = "always";
+    /** 已读后收回策略：仅未读可收回（节点级更严开关） */
+    public static final String RETRACT_POLICY_UNREAD_ONLY = "unreadOnly";
+
+    /**
+     * 节点是否开启「抄送收回」入口（对应 E9 节点属性 {@code forwardback=1}）。
+     * 勾选 {@code circulateRetract} 或兼容别名 {@code forwardRetract} 任一即可。
+     */
+    public static boolean allowCirculateRetract(WfProcessNode node) {
+        if (node == null) {
+            return false;
+        }
+        List<String> menus = operateMenus(node);
+        return menus != null && (menus.contains(MENU_CIRCULATE_RETRACT) || menus.contains(MENU_FORWARD_RETRACT));
+    }
+
+    /**
+     * 节点级「已读后是否仍允许收回」策略（{@code settings.operateMenu.retractPolicy}）：
+     * {@code always}（默认，对齐 E9：仅查看不阻止收回）/ {@code unreadOnly}（接收人已读后不可收回）。
+     */
+    public static String circulateRetractPolicy(WfProcessNode node) {
+        if (node == null) {
+            return RETRACT_POLICY_ALWAYS;
+        }
+        String v = str(node.getExtJson(), "operateMenu", "retractPolicy");
+        return RETRACT_POLICY_UNREAD_ONLY.equals(v) ? RETRACT_POLICY_UNREAD_ONLY : RETRACT_POLICY_ALWAYS;
+    }
+
     // ---- E9 第二套菜单「其他流程参与人」（operateMenu.participantItems）----
 
     /** 操作主体常量（对齐 E9 CustomOperationUtil.OPERATORTYPE） */

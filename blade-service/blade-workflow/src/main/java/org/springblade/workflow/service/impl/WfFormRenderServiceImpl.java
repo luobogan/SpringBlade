@@ -1013,7 +1013,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
                     .eq(org.springblade.workflow.entity.WfExtTask::getAssignee, me)
                     .in(org.springblade.workflow.entity.WfExtTask::getType,
                         org.springblade.workflow.entity.WfExtTask.TYPE_CIRCULATE,
-                        org.springblade.workflow.entity.WfExtTask.TYPE_READ));
+                        org.springblade.workflow.entity.WfExtTask.TYPE_READ)
+                    // 已收回的抄送（type=3 且 status=2）不再视为接收人身份
+                    .ne(org.springblade.workflow.entity.WfExtTask::getStatus,
+                        org.springblade.workflow.entity.WfExtTask.STATUS_REJECT));
             for (org.springblade.workflow.entity.WfExtTask t : rows) {
                 if (t.getType() != null && t.getType() == org.springblade.workflow.entity.WfExtTask.TYPE_CIRCULATE) {
                     return org.springblade.workflow.utils.WfNodeSettingsUtil.OT_CC;

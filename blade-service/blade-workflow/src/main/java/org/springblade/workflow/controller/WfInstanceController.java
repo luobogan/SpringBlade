@@ -44,8 +44,8 @@ import java.util.List;
  * <p><b>鉴权</b>：发起 / 我的请求 / 详情 / 流转记录 / 节点操作者 / 快照 / 撤回 / 终止
  * 都是<b>全体员工</b>走流程的必经能力，因此类上只要求「已登录」
  * （{@link WorkflowConstant#HAS_AUTH}），不再要求 {@code workflow} 角色。
- * 运行期控制中偏运维的两个动作（恢复 {@code /resume}、作废 {@code /cancel}）
- * 仍保留流程管理员角色门（方法级注解覆盖类级）。</p>
+ * 运行期控制中偏运维的「恢复 {@code /resume}」仍保留流程管理员角色门（方法级注解覆盖类级）；
+ * 「终止（撤销作废）{@code /cancel}」与撤回同口径，限发起人或管理员（服务层记录级校验兜底）。</p>
  *
  * <p>「能不能动<b>这一条</b>」由服务层记录级校验兜底（{@code WfInstanceServiceImpl}
  * 的 {@code requireVisible} / {@code canVisible}）：读取限发起人、参与人、管理员；
@@ -253,8 +253,7 @@ public class WfInstanceController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
-    @Operation(summary = "撤销（作废）", description = "运行期运维动作：仅流程管理员")
+    @Operation(summary = "终止（撤销作废）", description = "发起人本人或流程管理员可操作，终结实例并关闭残留待办")
     public R<Boolean> cancel(@PathVariable("id") Long id,
                              @RequestParam(value = "opinion", required = false) String opinion) {
         return R.data(instanceService.cancel(id, opinion), "已撤销");

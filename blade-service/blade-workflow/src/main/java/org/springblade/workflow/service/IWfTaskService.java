@@ -4,11 +4,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springblade.workflow.dto.AddSignDTO;
 import org.springblade.workflow.dto.ApproveDTO;
 import org.springblade.workflow.dto.CirculateDTO;
+import org.springblade.workflow.dto.CirculateRetractDTO;
 import org.springblade.workflow.dto.ForwardDTO;
 import org.springblade.workflow.dto.RejectDTO;
 import org.springblade.workflow.dto.TimeoutSetDTO;
 import org.springblade.workflow.dto.UrgeDTO;
 import org.springblade.workflow.dto.WfTaskListFilter;
+import org.springblade.workflow.vo.CirculateRetractableVO;
 import org.springblade.workflow.vo.RejectCandidatesVO;
 import org.springblade.workflow.vo.WfTaskVO;
 
@@ -136,6 +138,19 @@ public interface IWfTaskService {
      * 抄送 / 传阅
      */
     boolean circulate(Long taskId, CirculateDTO dto);
+
+    /**
+     * 查询当前登录用户在该实例下可收回的抄送批次（对齐 E9 getForwardDatas）。
+     *
+     * <p>按 instanceId 查询，不要求当前有待办；仅返回本人在已开启「抄送收回」的节点
+     * （{@code circulateRetract}/{@code forwardRetract}）发出且未被收回的批次。</p>
+     */
+    CirculateRetractableVO retractableCirculate(Long instanceId);
+
+    /**
+     * 收回选中的抄送批次（对齐 E9 doBack）：扩展任务置 {@code status=2}，追加「抄送收回」日志。
+     */
+    Map<String, Object> retractCirculate(CirculateRetractDTO dto);
 
     /**
      * 催办 / 督办
