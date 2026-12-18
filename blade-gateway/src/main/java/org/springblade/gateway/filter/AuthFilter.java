@@ -17,19 +17,21 @@ package org.springblade.gateway.filter;
 
 import com.alibaba.nacos.common.utils.StringUtils;
 import io.jsonwebtoken.Claims;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.common.tenant.TenantAuthSnapshot;
 import org.springblade.core.launch.props.BladeProperties;
 import org.springblade.gateway.props.AuthProperties;
 import org.springblade.gateway.provider.AuthProvider;
 import org.springblade.gateway.provider.ResponseProvider;
 import org.springblade.gateway.utils.JwtCrypto;
 import org.springblade.gateway.utils.JwtUtil;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -42,7 +44,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PRIVATE_KEY;
 import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PUBLIC_KEY;
@@ -54,12 +58,28 @@ import static org.springblade.gateway.utils.JwtCrypto.BLADE_AUTH_PUBLIC_KEY;
  */
 @Slf4j
 @Component
-@AllArgsConstructor
 public class AuthFilter implements GlobalFilter, Ordered {
 	private final AuthProperties authProperties;
 	private final JsonMapper jsonMapper;
 	private final BladeProperties bladeProperties;
+	private final ReactiveStringRedisTemplate reactiveStringRedisTemplate;
 	private final AntPathMatcher antPathMatcher = new AntPathMatcher();
+
+	public AuthFilter(AuthProperties authProperties, JsonMapper jsonMapper, BladeProperties bladeProperties,
+					  ReactiveStringRedisTemplate reactiveStringRedisTemplate) {
+		this.authProperties = authProperties;
+		this.jsonMapper = jsonMapper;
+		this.bladeProperties = bladeProperties;
+		this.reactiveStringRedisTemplate = reactiveStringRedisTemplate;
+	}
+
+	/** 总开关：关闭后退回纯 JWT 验签（应急回滚） */
+	@Value("${blade.tenant.auth-check-enabled:true}")
+	private boolean tenantAuthCheckEnabled;
+
+	/** 租户缓存缺失或 Redis 异常时是否放行（默认 fail-open，记录告警；停用/到期/删除写缓存后仍会立即拒绝） */
+	@Value("${blade.tenant.auth-cache.fail-open:true}")
+	private boolean tenantAuthFailOpen;
 
 	@Override
 	public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -103,7 +123,63 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		ServerHttpRequest tenantRequest = exchange.getRequest().mutate()
 			.header("Tenant-Id", jwtTenantId)
 			.build();
-		return chain.filter(exchange.mutate().request(tenantRequest).build());
+		ServerWebExchange mutatedExchange = exchange.mutate().request(tenantRequest).build();
+		if (!tenantAuthCheckEnabled) {
+			return chain.filter(mutatedExchange);
+		}
+		return checkTenantAuth(jwtTenantId, claims).flatMap(decision -> {
+			if (decision.isPresent()) {
+				log.warn("[TenantAuth] 拒绝请求 path={}, tenantId={}, reason={}", path, jwtTenantId, decision.get());
+				return unAuth(resp, decision.get());
+			}
+			return chain.filter(mutatedExchange);
+		});
+	}
+
+	/**
+	 * 校验租户实时状态/到期/令牌版本：读取 blade:tenant:auth:{tenantId} 缓存，
+	 * 命中时直接判定；缓存缺失或 Redis 异常按 fail-open/fail-closed 配置处理并记录告警。
+	 *
+	 * @return Mono 包装拒绝原因（Optional 为空表示放行）
+	 */
+	private Mono<Optional<String>> checkTenantAuth(String tenantId, Claims claims) {
+		String key = TenantAuthSnapshot.key(tenantId);
+		return reactiveStringRedisTemplate.opsForValue().get(key)
+			.map(raw -> Optional.ofNullable(evaluateTenantAuth(raw, claims)))
+			.defaultIfEmpty(Optional.ofNullable(tenantMissDecision(tenantId)))
+			.timeout(Duration.ofMillis(800))
+			.onErrorResume(ex -> {
+				log.warn("[TenantAuth] 读取租户状态缓存异常 tenantId={}, error={}", tenantId, ex.toString());
+				return Mono.just(Optional.ofNullable(tenantAuthFailOpen ? null : "租户状态校验失败，请稍后重试"));
+			});
+	}
+
+	private String tenantMissDecision(String tenantId) {
+		if (tenantAuthFailOpen) {
+			log.warn("[TenantAuth] 租户状态缓存缺失，按 fail-open 放行 tenantId={}", tenantId);
+			return null;
+		}
+		return "租户状态校验失败，请稍后重试";
+	}
+
+	private String evaluateTenantAuth(String raw, Claims claims) {
+		TenantAuthSnapshot snapshot = TenantAuthSnapshot.parse(raw);
+		if (snapshot == null) {
+			log.warn("[TenantAuth] 缓存值格式非法 value={}", raw);
+			return "租户状态异常，请重新登录";
+		}
+		if (snapshot.isDisabled()) {
+			return "租户已停用，无法访问";
+		}
+		if (snapshot.isExpired(System.currentTimeMillis())) {
+			return "租户已过期，无法访问";
+		}
+		Object tvClaim = claims.get("tv");
+		String tokenVersion = tvClaim == null ? null : String.valueOf(tvClaim);
+		if (!snapshot.versionMatches(tokenVersion)) {
+			return "登录状态已失效，请重新登录";
+		}
+		return null;
 	}
 
 	private boolean isSkip(String path) {

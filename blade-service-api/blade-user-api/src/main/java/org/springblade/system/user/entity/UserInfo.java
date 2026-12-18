@@ -58,4 +58,10 @@ public class UserInfo implements Serializable {
 	@Schema(description = "第三方授权id")
 	private String oauthId;
 
+	/**
+	 * 租户认证版本（签发 access token 时写入 JWT 的 tv 声明）
+	 */
+	@Schema(description = "租户认证版本")
+	private Long tenantAuthVersion;
+
 }

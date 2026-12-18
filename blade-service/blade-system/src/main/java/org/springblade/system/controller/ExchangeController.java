@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.system.entity.ExchangeAgreement;
 import org.springblade.system.entity.ExchangeLog;
 import org.springblade.system.entity.ExchangeRecord;
@@ -28,6 +29,7 @@ public class ExchangeController extends BladeController {
 
     @PostMapping("/agreement")
     @Operation(summary = "创建交换协议（幂等）")
+    @PreAuth(RoleConstant.HAS_ROLE_ADMIN)
     public R<ExchangeAgreement> createAgreement(@RequestBody ExchangeAgreement agreement) {
         return R.data(exchangeService.createAgreement(agreement));
     }
@@ -44,6 +46,7 @@ public class ExchangeController extends BladeController {
 
     @PostMapping("/start")
     @Operation(summary = "发起交换")
+    @PreAuth(RoleConstant.HAS_ROLE_ADMIN)
     public R<ExchangeRecord> start(
         @RequestParam Long agreementId,
         @RequestParam(required = false, defaultValue = "PUSH") String action,
@@ -54,6 +57,7 @@ public class ExchangeController extends BladeController {
 
     @PostMapping("/transition/{recordId}")
     @Operation(summary = "状态流转 DELIVER/CONFIRM/REJECT/WITHDRAW/RETRY")
+    @PreAuth(RoleConstant.HAS_ROLE_ADMIN)
     public R<ExchangeRecord> transition(
         @PathVariable Long recordId,
         @RequestParam String action,
@@ -73,18 +77,21 @@ public class ExchangeController extends BladeController {
 
     @PostMapping("/deliver/{recordId}")
     @Operation(summary = "投递交换载荷到目标租户（生成新ID映射）")
+    @PreAuth(RoleConstant.HAS_ROLE_ADMIN)
     public R<String> deliver(@PathVariable Long recordId) {
         return R.data(exchangeService.deliver(recordId));
     }
 
     @GetMapping("/logs/{recordId}")
     @Operation(summary = "交换审计日志")
+    @PreAuth("hasAuth()")
     public R<List<ExchangeLog>> listLogs(@PathVariable Long recordId) {
         return R.data(exchangeService.listLogs(recordId));
     }
 
     @GetMapping("/trace/{traceId}")
     @Operation(summary = "全链路追踪审计")
+    @PreAuth("hasAuth()")
     public R<List<Map<String, Object>>> trace(@PathVariable String traceId) {
         return R.data(exchangeService.trace(traceId));
     }

@@ -106,7 +106,8 @@ public class MallAuthController {
 
             // 根据手机号查询用户
             R<UserInfo> userResult = userClient.getUserByPhone(tenantId, request.getPhone());
-            if (!userResult.isSuccess() || userResult.getData() == null || userResult.getData().getUser() == null) {
+            if (!userResult.isSuccess() || userResult.getData() == null || userResult.getData().getUser() == null
+                || userResult.getData().getUser().getId() == null) {
                 return R.fail("手机号或密码错误");
             }
 
@@ -508,7 +509,8 @@ public class MallAuthController {
 
             // 查询用户信息
             R<UserInfo> userInfoResult = userClient.userInfo(userId);
-            if (!userInfoResult.isSuccess() || userInfoResult.getData() == null) {
+            if (!userInfoResult.isSuccess() || userInfoResult.getData() == null
+                || userInfoResult.getData().getUser() == null || userInfoResult.getData().getUser().getId() == null) {
                 return R.fail("用户不存在");
             }
 
@@ -610,7 +612,8 @@ public class MallAuthController {
 
             // 查询用户信息
             R<UserInfo> userInfoResult = userClient.userInfo(userId);
-            if (!userInfoResult.isSuccess() || userInfoResult.getData() == null) {
+            if (!userInfoResult.isSuccess() || userInfoResult.getData() == null
+                || userInfoResult.getData().getUser() == null || userInfoResult.getData().getUser().getId() == null) {
                 log.warn("[updateUserInfo] 用户不存在, userId: {}", userId);
                 return R.fail("用户不存在");
             }

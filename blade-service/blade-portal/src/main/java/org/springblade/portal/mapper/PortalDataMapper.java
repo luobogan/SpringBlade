@@ -63,6 +63,6 @@ public interface PortalDataMapper {
 		+ "`category` AS `category`, "
 		+ "COALESCE(`release_time`, `create_time`) AS `releaseTime` "
 		+ "FROM `blade_notice` "
-		+ "WHERE `id` = #{id} AND `is_deleted` = 0")
-	Map<String, Object> selectNoticeById(@Param("id") Long id);
+		+ "WHERE `id` = #{id} AND `tenant_id` = #{tenantId} AND `is_deleted` = 0")
+	Map<String, Object> selectNoticeById(@Param("id") Long id, @Param("tenantId") String tenantId);
 }

@@ -3127,7 +3127,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     private String fetchUserName(Long id) {
         try {
             org.springblade.core.tool.api.R<org.springblade.system.user.entity.UserInfo> r = userClient.userInfo(id);
-            if (r != null && r.getData() != null && r.getData().getUser() != null) {
+            if (r != null && r.getData() != null && r.getData().getUser() != null
+                && r.getData().getUser().getId() != null) {
                 String n = r.getData().getUser().getRealName();
                 return n != null ? n : null;
             }
@@ -4027,6 +4028,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 try {
                     R<UserInfo> r = userClient.userInfo(id);
                     if (r != null && r.getData() != null && r.getData().getUser() != null
+                        && r.getData().getUser().getId() != null
                         && r.getData().getUser().getRealName() != null) {
                         names.add(r.getData().getUser().getRealName());
                     }

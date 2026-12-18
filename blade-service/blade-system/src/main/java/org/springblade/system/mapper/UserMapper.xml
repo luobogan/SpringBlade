@@ -58,12 +58,17 @@
         blade_role
         <where>
             is_deleted = 0
-            <if test="array != null and array.length > 0">
-                AND id IN
-                <foreach collection="array" item="ids" index="index" open="(" close=")" separator=",">
-                    #{ids}
-                </foreach>
-            </if>
+            <choose>
+                <when test="array != null and array.length > 0">
+                    AND id IN
+                    <foreach collection="array" item="ids" index="index" open="(" close=")" separator=",">
+                        #{ids}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
         </where>
     </select>
 
@@ -74,12 +79,17 @@
             blade_role
         <where>
             is_deleted = 0
-            <if test="array != null and array.length > 0">
-                AND id IN
-            <foreach collection="array" item="ids" index="index" open="(" close=")" separator=",">
-                #{ids}
-            </foreach>
-            </if>
+            <choose>
+                <when test="array != null and array.length > 0">
+                    AND id IN
+                    <foreach collection="array" item="ids" index="index" open="(" close=")" separator=",">
+                        #{ids}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
         </where>
     </select>
 
@@ -90,12 +100,17 @@
             blade_dept
         <where>
             is_deleted = 0
-            <if test="array != null and array.length > 0">
-                AND id IN
-            <foreach collection="array" item="ids" index="index" open="(" close=")" separator=",">
-                #{ids}
-            </foreach>
-            </if>
+            <choose>
+                <when test="array != null and array.length > 0">
+                    AND id IN
+                    <foreach collection="array" item="ids" index="index" open="(" close=")" separator=",">
+                        #{ids}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
         </where>
     </select>
 

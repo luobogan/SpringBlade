@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 浏览框服务实现
@@ -24,6 +25,34 @@ public class BrowserServiceImpl implements IBrowserService {
     private final ModeBrowserMapper modeBrowserMapper;
     private final JdbcTemplate jdbcTemplate;
 
+    private static final Pattern SAFE_IDENT = Pattern.compile("^[A-Za-z0-9_]+$");
+    private static final Pattern DANGEROUS_SQL = Pattern.compile(
+        "(?i)(;|\\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|call|replace|merge|rename|exec|execute)\\s|\\binto\\s+(outfile|dumpfile)\\b|\\bload_file\\s*\\()");
+
+    /**
+     * 浏览框配置 SQL 仅允许单条只读 SELECT，防止配置被篡改后执行写操作/多语句。
+     */
+    private static void assertSelectOnly(String sql, String source) {
+        if (sql == null || sql.isBlank()) {
+            throw new IllegalArgumentException(source + " SQL 为空");
+        }
+        String trimmed = sql.trim();
+        String upper = trimmed.toUpperCase();
+        if (!(upper.startsWith("SELECT") || upper.startsWith("WITH"))) {
+            throw new IllegalArgumentException(source + " 仅允许只读 SELECT 查询语句");
+        }
+        if (DANGEROUS_SQL.matcher(trimmed).find()) {
+            throw new IllegalArgumentException(source + " 包含禁止的 SQL 片段");
+        }
+    }
+
+    private static String safeIdent(String ident, String fallback) {
+        if (ident != null && !ident.isBlank() && SAFE_IDENT.matcher(ident.trim()).matches()) {
+            return ident.trim();
+        }
+        return fallback;
+    }
+
     @Override
     public List<Map<String, Object>> queryBrowserData(Long browserId, Map<String, Object> params) {
         ModeBrowser browser = modeBrowserMapper.selectById(browserId);
@@ -33,6 +62,7 @@ public class BrowserServiceImpl implements IBrowserService {
 
         // SQL数据源
         if ("0".equals(browser.getDatafrom()) && browser.getSqltext() != null && !browser.getSqltext().isBlank()) {
+            assertSelectOnly(browser.getSqltext(), "浏览框数据 SQL");
             return jdbcTemplate.queryForList(browser.getSqltext());
         }
 
@@ -45,11 +75,12 @@ public class BrowserServiceImpl implements IBrowserService {
         if (browser == null || browser.getSqltext() == null) {
             return null;
         }
+        assertSelectOnly(browser.getSqltext(), "浏览框数据 SQL");
 
         // 添加WHERE条件查询单条
         String sql = browser.getSqltext();
         String keyField = browser.getKeyfield() != null ? browser.getKeyfield() : "id";
-        sql = "SELECT * FROM (" + sql + ") _b WHERE " + keyField + " = ?";
+        sql = "SELECT * FROM (" + sql + ") _b WHERE " + safeIdent(keyField, "id") + " = ?";
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, value);
         return rows.isEmpty() ? null : rows.get(0);
@@ -61,14 +92,17 @@ public class BrowserServiceImpl implements IBrowserService {
         if (browser == null || browser.getSqltext() == null) {
             return List.of();
         }
+        assertSelectOnly(browser.getSqltext(), "浏览框数据 SQL");
 
         String showField = browser.getShowfield() != null ? browser.getShowfield() : "name";
         String sql = browser.getSqltext();
+        String field = safeIdent(showField, "name");
 
-        // 添加LIKE搜索条件
+        // 添加LIKE搜索条件（参数绑定，避免拼接注入）
         if (keyword != null && !keyword.isBlank()) {
             boolean hasWhere = sql.toUpperCase().contains("WHERE");
-            sql += (hasWhere ? " AND " : " WHERE ") + showField + " LIKE '%" + keyword.replace("'", "''") + "%'";
+            sql += (hasWhere ? " AND " : " WHERE ") + field + " LIKE ?";
+            return jdbcTemplate.queryForList(sql, "%" + keyword + "%");
         }
 
         return jdbcTemplate.queryForList(sql);
@@ -76,6 +110,7 @@ public class BrowserServiceImpl implements IBrowserService {
 
     @Override
     public List<Map<String, Object>> executeBrowserSql(String sqlText, Map<String, Object> params) {
+        assertSelectOnly(sqlText, "浏览框数据 SQL");
         return jdbcTemplate.queryForList(sqlText);
     }
 

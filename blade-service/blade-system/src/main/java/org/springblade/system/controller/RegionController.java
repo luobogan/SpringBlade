@@ -60,7 +60,7 @@ public class RegionController extends BladeController {
 	@Operation(summary = "详情", description = "传入region")
 	public R<RegionVO> detail(Region region) {
 		Region detail = regionService.getOne(Condition.getQueryWrapper(region));
-		return R.data(RegionWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : RegionWrapper.build().entityVO(detail));
 	}
 
 	/**

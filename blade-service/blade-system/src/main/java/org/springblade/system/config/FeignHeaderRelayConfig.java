@@ -40,9 +40,11 @@ public class FeignHeaderRelayConfig {
                     }
                 }
             }
-            // 显式租户上下文兜底（异步/定时任务无 ServletRequest）
+            // 显式租户上下文优先并替换已有 Tenant-Id（跨租户投递必须覆盖源请求头）
             String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
             if (StringUtil.isNotBlank(ctxTenant)) {
+                template.removeHeader("Tenant-Id");
+                template.removeHeader("tenant-id");
                 template.header("Tenant-Id", ctxTenant);
             }
         };

@@ -4,10 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import org.springblade.common.tenant.TenantDataSourceRouter;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.swagger.annotation.ApiOrder;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tenant.BladeTenantHolder;
+import org.springblade.core.tenant.TenantUtil;
 import org.springblade.system.entity.Param;
 import org.springblade.system.service.IParamService;
 import org.springframework.web.bind.annotation.*;
@@ -46,12 +48,14 @@ public class ParamPublicController extends BladeController {
 		BladeTenantHolder.setIgnore(true);
 		try {
 			// T3-4: 先查租户级配置层（captcha_mode 等公共开关统一走 feature config）
+			// feature 配置表是跨租户控制面，统一存共享库，读取必须显式切 default 数据源。
 			try {
-				String featureValue = jdbcTemplate.queryForObject(
-					"SELECT config_value FROM blade_tenant_feature_config "
-						+ "WHERE config_key=? AND tenant_id IN (?, '*') AND status=1 AND is_deleted=0 "
-						+ "ORDER BY CASE WHEN tenant_id=? THEN 0 ELSE 1 END LIMIT 1",
-					String.class, paramKey, tenantId, tenantId);
+				String featureValue = TenantUtil.ignore(() -> TenantDataSourceRouter.useDefault(
+					"param-public:feature-config", () -> jdbcTemplate.queryForObject(
+						"SELECT config_value FROM blade_tenant_feature_config "
+							+ "WHERE config_key=? AND tenant_id IN (?, '*') AND status=1 AND is_deleted=0 "
+							+ "ORDER BY CASE WHEN tenant_id=? THEN 0 ELSE 1 END LIMIT 1",
+						String.class, paramKey, tenantId, tenantId)));
 				if (featureValue != null && !featureValue.isBlank()) {
 					return R.data(featureValue);
 				}

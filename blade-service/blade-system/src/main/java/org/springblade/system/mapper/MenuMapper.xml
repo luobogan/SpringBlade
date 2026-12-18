@@ -88,11 +88,18 @@
         <if test="param2.alias!=null and param2.alias!=''">
             and menu.alias like concat(concat('%', #{param2.alias}),'%')
         </if>
+        <if test="param2.tenantId!=null and param2.tenantId!=''">
+            and menu.tenant_id = #{param2.tenantId}
+        </if>
         ORDER BY menu.tenant_id, menu.sort
     </select>
 
     <select id="tree" resultMap="treeNodeResultMap">
-        select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0 and (status is null or status = 1) and category = 1 ORDER BY tenant_id, sort
+        select id, parent_id, name as title, id as 'value', id as 'key' from blade_menu where is_deleted = 0 and (status is null or status = 1) and category = 1
+        <if test="tenantId != null and tenantId != ''">
+            and tenant_id = #{tenantId}
+        </if>
+        ORDER BY tenant_id, sort
     </select>
 
     <select id="allMenu" resultMap="menuResultMap">

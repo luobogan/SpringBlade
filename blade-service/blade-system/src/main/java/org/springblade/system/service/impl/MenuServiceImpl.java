@@ -24,6 +24,7 @@ import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.common.tenant.PlatformAdminUtil;
 import org.springblade.core.tenant.TenantUtil;
+import org.springblade.core.tenant.exception.TenantException;
 import org.springblade.core.tool.constant.BladeConstant;
 import org.springblade.core.tool.node.ForestNodeMerger;
 import org.springblade.core.tool.support.Kv;
@@ -90,6 +91,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		if (menu == null) {
 			return false;
 		}
+		bindMenuTenant(menu);
 		if (menu.getStatus() == null) {
 			menu.setStatus(1);
 		}
@@ -131,6 +133,27 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 
 	private boolean isMenuEnabled(Integer status) {
 		return status == null || Func.equals(status, 1);
+	}
+
+	private void bindMenuTenant(Menu menu) {
+		Long id = menu.getId();
+		if (id == null) {
+			if (Func.isEmpty(menu.getTenantId()) || !SecureUtil.isAdministrator()) {
+				menu.setTenantId(SecureUtil.getTenantId());
+			}
+			return;
+		}
+		Menu existing = baseMapper.selectById(id);
+		if (existing == null) {
+			if (Func.isEmpty(menu.getTenantId()) || !SecureUtil.isAdministrator()) {
+				menu.setTenantId(SecureUtil.getTenantId());
+			}
+			return;
+		}
+		if (!SecureUtil.isAdministrator() && !Func.equals(SecureUtil.getTenantId(), existing.getTenantId())) {
+			throw new TenantException("无权操作非本租户的菜单");
+		}
+		menu.setTenantId(existing.getTenantId());
 	}
 
 	@Override
@@ -192,7 +215,11 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		if (Func.isEmpty(Func.toStr(param.get(PARENT_ID)))) {
 			parentId = null;
 		}
-		return baseMapper.lazyMenuList(parentId, param);
+		Map<String, Object> query = param == null ? new HashMap<>() : new HashMap<>(param);
+		if (!PlatformAdminUtil.isPlatformAdmin()) {
+			query.put("tenantId", TenantUtil.getTenantId());
+		}
+		return baseMapper.lazyMenuList(parentId, query);
 	}
 
 	@Override
@@ -633,7 +660,8 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 
 	@Override
 	public List<MenuVO> tree() {
-		return ForestNodeMerger.merge(baseMapper.tree());
+		String tenantId = PlatformAdminUtil.isPlatformAdmin() ? null : TenantUtil.getTenantId();
+		return ForestNodeMerger.merge(baseMapper.tree(tenantId));
 	}
 
 	@Override

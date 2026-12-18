@@ -109,7 +109,7 @@ public class DocDetailServiceImpl implements IDocDetailService {
             vars.put("docSubject", doc.getDocSubject());
             dto.setVariables(vars);
             R<String> r = workflowClient.startProcess(dto);
-            if (r == null || !r.isSuccess() || r.getData() == null) {
+            if (r == null || !r.isSuccess() || r.getData() == null || r.getData().isBlank()) {
                 // fail-closed：发起失败不得静默置生效
                 throw new ServiceException("发起审批流程失败：" + (r == null ? "无响应" : r.getMsg()));
             }

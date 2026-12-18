@@ -915,7 +915,8 @@ public class WfOperatorResolver {
         }
         try {
             R<UserInfo> r = userClient.userInfo(starter);
-            if (r == null || !r.isSuccess() || r.getData() == null || r.getData().getUser() == null) {
+            if (r == null || !r.isSuccess() || r.getData() == null || r.getData().getUser() == null
+                || r.getData().getUser().getId() == null) {
                 log.warn("[blade-workflow] 查创建人信息失败，矩阵 -12 条件无法取值. starter={}", starter);
                 return null;
             }

@@ -9,6 +9,7 @@ import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.core.tool.utils.StringUtil;
+import org.springblade.core.tool.utils.WebUtil;
 import org.springblade.formmode.dto.FormDataDTO;
 import org.springblade.formmode.dto.FormDataSaveDTO;
 import org.springblade.formmode.entity.ModeInfo;
@@ -183,6 +184,10 @@ public class FormDataServiceImpl implements IFormDataService {
 
         // 删除操作
         if ("del".equals(src) && formDataDTO.getDataid() != null) {
+            // 跨租户行 id 直接可达：删除前先校验数据行归属当前租户（fail-closed，不依赖写开关）
+            if (!rowBelongsToCurrentTenant(mainTableName, formDataDTO.getDataid())) {
+                throw new ServiceException("数据不存在或不属于当前租户");
+            }
             // 行级写权限：仅本人创建 / 命中共享规则可删除
             assertRowWriteScope(mainTableName, formDataDTO.getModeid(), formDataDTO.getDataid());
             Long deletedId = TableNameContextHolder.executeWithTableName(mainTableName, () -> {
@@ -279,8 +284,11 @@ public class FormDataServiceImpl implements IFormDataService {
                 appendAuditColumn(columns, placeholders, values, tableCols,
                     new String[]{"create_dept"}, deptId);
             }
-            Long tenantId = currentTenantId();
-            if (tenantId != null) {
+            if (tableCols.contains("tenant_id")) {
+                String tenantId = currentTenantId();
+                if (StringUtil.isBlank(tenantId)) {
+                    throw new ServiceException("租户上下文缺失，禁止写入表单数据");
+                }
                 appendAuditColumn(columns, placeholders, values, tableCols,
                     new String[]{"tenant_id"}, tenantId);
             }
@@ -377,6 +385,10 @@ public class FormDataServiceImpl implements IFormDataService {
                 }, keyHolder);
                 generatedId[0] = keyHolder.getKey() == null ? null : keyHolder.getKey().longValue();
             } else {
+                // 跨租户行 id 直接可达：更新前先校验数据行归属当前租户（fail-closed，不依赖写开关）
+                if (!rowBelongsToCurrentTenant(mainTableName, finalDataId)) {
+                    throw new ServiceException("数据不存在或不属于当前租户");
+                }
                 // 行级写权限：仅本人创建 / 命中共享规则可编辑
                 assertRowWriteScope(mainTableName, formDataDTO.getModeid(), finalDataId);
                 // 构建UPDATE语句（审计列只写目标表存在的，命名兼容同上）
@@ -490,6 +502,14 @@ public class FormDataServiceImpl implements IFormDataService {
         }
         try {
             Map<String, BizValueCoercer.ColumnMeta> colMeta = BizValueCoercer.loadColumnMeta(jdbcTemplate, tableName);
+            // 先校验行归属租户：共享业务表跨租户行 id 直接可达，不能仅凭创建人/共享规则判定写入权
+            if (colMeta.containsKey("tenant_id")) {
+                String current = currentTenantId();
+                String rowTenant = rowTenantId(tableName, dataId);
+                if (StringUtil.isBlank(current) || rowTenant == null || !current.equals(rowTenant)) {
+                    throw new ServiceException("无权操作其它租户的数据");
+                }
+            }
             String creatorCol = colMeta.containsKey("modedatacreator") ? "modedatacreator"
                 : (colMeta.containsKey("modedatacreater") ? "modedatacreater" : null);
             if (creatorCol == null) {
@@ -617,9 +637,13 @@ public class FormDataServiceImpl implements IFormDataService {
                 long matrixId = ((Number) matrixIdObj).longValue();
                 String bizField = String.valueOf(bizFieldObj).trim().toLowerCase();
                 String valueField = r.get("matrix_value_field") == null ? null : String.valueOf(r.get("matrix_value_field"));
-                // 取该数据行的字段值（含列名大小写归一）
-                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT * FROM `" + tableName + "` WHERE id=?", dataId);
+                // 取该数据行的字段值（含列名大小写归一）；带 tenant_id 列时限定当前租户
+                List<Map<String, Object>> rows = hasTenantColumn(tableName)
+                    ? jdbcTemplate.queryForList(
+                        "SELECT * FROM `" + tableName + "` WHERE id=? AND `tenant_id`=?",
+                        dataId, Func.toStr(SecureUtil.getTenantId(), "000000"))
+                    : jdbcTemplate.queryForList(
+                        "SELECT * FROM `" + tableName + "` WHERE id=?", dataId);
                 if (rows == null || rows.isEmpty()) continue;
                 Map<String, Object> row = new LinkedHashMap<>();
                 rows.get(0).forEach((k, v) -> row.put(k.toLowerCase(), v));
@@ -971,8 +995,13 @@ public class FormDataServiceImpl implements IFormDataService {
                         row.put(col, BizValueCoercer.coerce(colMeta.get(ck), v));
                     });
                     // 审计列（目标表存在才写，兼容多种历史命名）
+                    String detailTenant = currentTenantId();
+                    if (columns.containsKey("tenant_id") && StringUtil.isBlank(detailTenant)) {
+                        throw new ServiceException("租户上下文缺失，禁止写入明细数据");
+                    }
                     putIfColumn(row, columns, "modedatacreator", userId);
                     putIfColumn(row, columns, "modedatacreater", userId);
+                    putIfColumn(row, columns, "tenant_id", detailTenant);
                     putIfColumn(row, columns, "modedatacreatedate", today);
                     putIfColumn(row, columns, "modedatacreatetime", now);
                     putIfColumn(row, columns, "modedatamodifier", userId);
@@ -1048,24 +1077,22 @@ public class FormDataServiceImpl implements IFormDataService {
         }
     }
 
-    private Long currentTenantId() {
+    private String currentTenantId() {
         try {
-            // 优先取创建人在 blade_user 中的租户，确保业务行归属创建人租户；
-            // 用户查不到时再回退当前请求租户。
-            Long userId = currentUserId();
-            if (userId != null) {
-                List<String> rows = jdbcTemplate.queryForList(
-                    "SELECT tenant_id FROM blade_user WHERE id=? AND is_deleted=0", String.class, userId);
-                if (!rows.isEmpty()) {
-                    String userTenant = rows.get(0);
-                    if (!StringUtil.isBlank(userTenant)) {
-                        String normalized = userTenant.trim();
-                        return normalized.matches("\\d+") ? Long.valueOf(normalized) : null;
-                    }
+            // 优先采用网关/Feign 已确定的请求租户头：保留前导零，且支持服务端跨租户投递时显式覆盖；
+            // 禁止再转成 Long（"000000"→0、"083914"→83914 会破坏行级租户归属）。
+            jakarta.servlet.http.HttpServletRequest request = WebUtil.getRequest();
+            if (request != null) {
+                String header = request.getHeader("Tenant-Id");
+                if (StringUtil.isBlank(header)) {
+                    header = request.getHeader("tenant-id");
+                }
+                if (StringUtil.isNotBlank(header)) {
+                    return header.trim();
                 }
             }
-            String tenantId = Func.toStr(SecureUtil.getTenantId(), "");
-            return tenantId.matches("\\d+") ? Long.valueOf(tenantId) : null;
+            String tenantId = Func.toStr(org.springblade.core.tenant.TenantUtil.getTenantId(), "");
+            return StringUtil.isBlank(tenantId) ? null : tenantId.trim();
         } catch (Exception ignored) {
             return null;
         }
@@ -1158,8 +1185,19 @@ public class FormDataServiceImpl implements IFormDataService {
 
         final String finalTable = tableName;
         return TableNameContextHolder.executeWithTableName(finalTable, () -> {
+            Map<String, BizValueCoercer.ColumnMeta> mainColMeta =
+                BizValueCoercer.loadColumnMeta(jdbcTemplate, finalTable);
             String sql = "SELECT * FROM `" + finalTable + "` WHERE id = ?";
-            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, dataId);
+            List<Map<String, Object>> rows;
+            if (mainColMeta.containsKey("tenant_id")) {
+                String current = currentTenantId();
+                if (StringUtil.isBlank(current)) {
+                    return null;
+                }
+                rows = jdbcTemplate.queryForList(sql + " AND `tenant_id` = ?", dataId, current);
+            } else {
+                rows = jdbcTemplate.queryForList(sql, dataId);
+            }
             if (rows.isEmpty()) return null;
 
             Map<String, Object> row = rows.get(0);
@@ -1245,6 +1283,7 @@ public class FormDataServiceImpl implements IFormDataService {
             StringBuilder countSql = new StringBuilder("SELECT COUNT(*) FROM `" + mainTableName + "` WHERE 1=1");
             StringBuilder dataSql = new StringBuilder("SELECT * FROM `" + mainTableName + "` WHERE 1=1");
             List<Object> queryParams = new ArrayList<>();
+            appendTenantFilter(mainTableName, tableCols, countSql, dataSql, queryParams);
 
             // 数据范围：命中方案但未配规则 → 无可见数据；五档行范围优先；
             // 完全未命中方案时才回退本人创建 OR 单条共享。
@@ -1353,6 +1392,7 @@ public class FormDataServiceImpl implements IFormDataService {
             StringBuilder countSql = new StringBuilder("SELECT COUNT(*) FROM `" + table + "` WHERE 1=1");
             StringBuilder dataSql = new StringBuilder("SELECT " + selectCols + " FROM `" + table + "` WHERE 1=1");
             List<Object> queryParams = new ArrayList<>();
+            appendTenantFilter(table, tableCols, countSql, dataSql, queryParams);
 
             // ① formmode 行级范围：命中方案但未配规则 → 无可见数据；五档行范围优先；
             //    完全未命中方案时才回退本人创建 OR 单条共享。
@@ -1468,9 +1508,18 @@ public class FormDataServiceImpl implements IFormDataService {
             // 行级写权限：仅本人创建 / 命中共享规则可编辑 + 通用数据权限行规则
             assertRowWriteScope(table, formId, dataId, resourceCode);
 
+            List<Object> updateArgs = new ArrayList<>(setValues);
+            updateArgs.add(dataId);
             String sql = "UPDATE `" + table + "` SET " + String.join(",", setParts) + " WHERE id=?";
-            setValues.add(dataId);
-            return jdbcTemplate.update(sql, setValues.toArray()) > 0;
+            if (tableCols.contains("tenant_id")) {
+                String current = currentTenantId();
+                if (StringUtil.isBlank(current)) {
+                    throw new ServiceException("租户上下文缺失，禁止写入数据");
+                }
+                sql += " AND `tenant_id`=?";
+                updateArgs.add(current);
+            }
+            return jdbcTemplate.update(sql, updateArgs.toArray()) > 0;
         }));
     }
 
@@ -1701,6 +1750,11 @@ public class FormDataServiceImpl implements IFormDataService {
         if (!SAFE_IDENT.matcher(tableName).matches()) {
             throw new RuntimeException("表单表名不合法: " + tableName);
         }
+        // 存在性 + 租户归属校验（跨租户 id 直接访问按数据不存在处理，避免泄露存在性）
+        if (!rowBelongsToCurrentTenant(tableName, dataId)) {
+            log.warn("[formmode] 删除业务数据拒绝：数据不存在或不属于当前租户. formId={}, dataId={}", formId, dataId);
+            return false;
+        }
         Integer cnt = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM `" + tableName + "` WHERE id = ?", Integer.class, dataId);
         if (cnt == null || cnt == 0) {
@@ -1729,6 +1783,11 @@ public class FormDataServiceImpl implements IFormDataService {
             : bill.getTableName();
         if (!SAFE_IDENT.matcher(mainTable).matches()) {
             log.warn("[formmode] 读明细失败：主表名不合法. formId={}, table={}", formId, mainTable);
+            return result;
+        }
+        // 主表行必须归属当前租户，避免按 dataId 直接读其它租户明细
+        if (!rowBelongsToCurrentTenant(mainTable, dataId)) {
+            log.warn("[formmode] 读明细拒绝：数据行不属于当前租户. formId={}, dataId={}", formId, dataId);
             return result;
         }
 
@@ -1947,11 +2006,20 @@ public class FormDataServiceImpl implements IFormDataService {
         //       查重失败仅告警并降级为普通插入，绝不阻断主流程。
         if (create && dto.getRequestId() != null) {
             String idemCol = requestIdColumn(columns);
-            if (idemCol != null) {
+            String requestTenant = currentTenantId();
+            String tenantCol = columns.get("tenant_id");
+            if (idemCol != null && (tenantCol == null || StringUtil.isNotBlank(requestTenant))) {
                 try {
-                    java.util.List<Long> existIds = jdbcTemplate.queryForList(
-                        "SELECT id FROM `" + tableName + "` WHERE `" + idemCol + "` = ? LIMIT 1",
-                        Long.class, dto.getRequestId());
+                    java.util.List<Long> existIds;
+                    if (tenantCol != null) {
+                        existIds = jdbcTemplate.queryForList(
+                            "SELECT id FROM `" + tableName + "` WHERE `" + idemCol + "` = ? AND `" + tenantCol + "` = ? LIMIT 1",
+                            Long.class, dto.getRequestId(), requestTenant);
+                    } else {
+                        existIds = jdbcTemplate.queryForList(
+                            "SELECT id FROM `" + tableName + "` WHERE `" + idemCol + "` = ? LIMIT 1",
+                            Long.class, dto.getRequestId());
+                    }
                     if (existIds != null && !existIds.isEmpty()) {
                         log.info("[formmode] 幂等命中：requestId 已存在，直接返回既有数据ID. requestId={}, dataId={}",
                             dto.getRequestId(), existIds.get(0));
@@ -2014,8 +2082,13 @@ public class FormDataServiceImpl implements IFormDataService {
             putIfColumn(row, columns, "create_user", userId);
             Long deptId = currentPrimaryDeptId();
             if (deptId != null) putIfColumn(row, columns, "create_dept", deptId);
-            Long tenantId = currentTenantId();
-            if (tenantId != null) putIfColumn(row, columns, "tenant_id", tenantId);
+            if (columns.containsKey("tenant_id")) {
+                String tenantId = currentTenantId();
+                if (StringUtil.isBlank(tenantId)) {
+                    throw new ServiceException("租户上下文缺失，禁止写入业务数据");
+                }
+                putIfColumn(row, columns, "tenant_id", tenantId);
+            }
         }
         putIfColumn(row, columns, "modedatacreatedate", today);
         putIfColumn(row, columns, "modedatacreatetime", now);
@@ -2053,6 +2126,10 @@ public class FormDataServiceImpl implements IFormDataService {
             // 若按「他人数据」拒绝，除发起人外的审批人在办理页 form/save 都会失败
             // （Feign 侧表现为「表单建模服务不可用」）。工作流调用已经过流程参与人鉴权
             // （WfAuthUtil），行级归属由流程侧保证，此处跳过 formmode 的创建人校验。
+            // 注意：租户归属校验不受 workflowContext 豁免（跨租户行 id 永远不可写）
+            if (!rowBelongsToCurrentTenant(tableName, dataId)) {
+                throw new ServiceException("数据不存在或不属于当前租户");
+            }
             if (!Boolean.TRUE.equals(dto.getWorkflowContext())) {
                 assertRowWriteScope(tableName, dto.getFormId(), dataId);
             }
@@ -2123,6 +2200,10 @@ public class FormDataServiceImpl implements IFormDataService {
         if (!SAFE_IDENT.matcher(tableName).matches()) {
             return;
         }
+        // 唯一性只在同租户内校验：不同租户的数据互不冲突
+        String tenantCol = columns.get("tenant_id");
+        String currentTenant = currentTenantId();
+        boolean scopeByTenant = tenantCol != null && StringUtil.isNotBlank(currentTenant);
         for (WorkflowBillField f : fields) {
             if (f == null || f.getUniquevalue() == null || f.getUniquevalue() != 1) {
                 continue;
@@ -2143,15 +2224,19 @@ public class FormDataServiceImpl implements IFormDataService {
                 continue; // 空值不参与唯一校验（与「必填」校验分离）
             }
             try {
-                Integer cnt;
-                if (excludeId == null) {
-                    cnt = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(1) FROM `" + tableName + "` WHERE `" + col + "` = ?", Integer.class, v);
-                } else {
-                    cnt = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(1) FROM `" + tableName + "` WHERE `" + col + "` = ? AND id <> ?",
-                        Integer.class, v, excludeId);
+                StringBuilder sql = new StringBuilder("SELECT COUNT(1) FROM `")
+                    .append(tableName).append("` WHERE `").append(col).append("` = ?");
+                List<Object> args = new ArrayList<>();
+                args.add(v);
+                if (scopeByTenant) {
+                    sql.append(" AND `").append(tenantCol).append("` = ?");
+                    args.add(currentTenant);
                 }
+                if (excludeId != null) {
+                    sql.append(" AND id <> ?");
+                    args.add(excludeId);
+                }
+                Integer cnt = jdbcTemplate.queryForObject(sql.toString(), Integer.class, args.toArray());
                 if (cnt != null && cnt > 0) {
                     String label = StringUtil.isBlank(f.getFieldname()) ? dbName : f.getFieldname();
                     throw new RuntimeException(
@@ -2193,10 +2278,69 @@ public class FormDataServiceImpl implements IFormDataService {
         return fieldName == null
             || "id".equalsIgnoreCase(fieldName)
             || "requestId".equalsIgnoreCase(fieldName)
+            || "tenant_id".equalsIgnoreCase(fieldName)
             || fieldName.toLowerCase().startsWith("modedata")
             || "modeuuid".equalsIgnoreCase(fieldName)
             || "lastModDate".equalsIgnoreCase(fieldName)
             || "lastModTime".equalsIgnoreCase(fieldName);
+    }
+
+    /** 业务表是否存在 tenant_id 列；所有共享业务表都应有该列用于多租户隔离 */
+    private boolean hasTenantColumn(String tableName) {
+        try {
+            return BizValueCoercer.loadColumnMeta(jdbcTemplate, tableName).containsKey("tenant_id");
+        } catch (Exception e) {
+            log.warn("[formmode] 读取表列信息失败. table={}, err={}", tableName, e.getMessage());
+            return true;
+        }
+    }
+
+    /** 读取业务行归属租户；表无 tenant_id 列时返回 null（历史表兼容） */
+    private String rowTenantId(String tableName, Long dataId) {
+        try {
+            if (!hasTenantColumn(tableName)) {
+                return null;
+            }
+            List<Object> vals = jdbcTemplate.queryForList(
+                "SELECT `tenant_id` FROM `" + tableName + "` WHERE id = ?", Object.class, dataId);
+            if (vals == null || vals.isEmpty() || vals.get(0) == null) {
+                return null;
+            }
+            return String.valueOf(vals.get(0)).trim();
+        } catch (Exception e) {
+            log.warn("[formmode] 读取业务行租户失败. table={}, dataId={}, err={}", tableName, dataId, e.getMessage());
+            return null;
+        }
+    }
+
+    /** 业务行是否属于当前租户。无 tenant_id 列的历史表不做行级租户限制 */
+    private boolean rowBelongsToCurrentTenant(String tableName, Long dataId) {
+        if (!hasTenantColumn(tableName)) {
+            return true;
+        }
+        String current = currentTenantId();
+        if (StringUtil.isBlank(current)) {
+            return false;
+        }
+        String rowTenant = rowTenantId(tableName, dataId);
+        return current.equals(rowTenant);
+    }
+
+    /** 分页/统计 SQL 追加租户隔离条件（表含 tenant_id 列时）；缺失租户上下文按无数据处理 */
+    private void appendTenantFilter(String tableName, Set<String> tableCols,
+                                    StringBuilder countSql, StringBuilder dataSql, List<Object> params) {
+        if (tableCols == null || !tableCols.contains("tenant_id")) {
+            return;
+        }
+        String current = currentTenantId();
+        if (StringUtil.isBlank(current)) {
+            countSql.append(" AND 1=0");
+            dataSql.append(" AND 1=0");
+            return;
+        }
+        countSql.append(" AND `tenant_id` = ?");
+        dataSql.append(" AND `tenant_id` = ?");
+        params.add(current);
     }
 
     // ------------------------------------------------------------ Excel 批量导入

@@ -63,7 +63,7 @@ public class NoticeController extends BladeController implements CacheNames {
 	@Operation(summary = "详情", description = "传入notice")
 	public R<NoticeVO> detail(Notice notice) {
 		Notice detail = noticeService.getOne(Condition.getQueryWrapper(notice));
-		return R.data(NoticeWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : NoticeWrapper.build().entityVO(detail));
 	}
 
 	/**

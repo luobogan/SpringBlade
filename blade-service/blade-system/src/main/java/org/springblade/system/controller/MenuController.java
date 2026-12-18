@@ -29,6 +29,9 @@ import org.springblade.core.mp.support.Condition;
 import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.swagger.annotation.ApiOrder;
+import org.springblade.core.secure.utils.SecureUtil;
+import org.springblade.core.tenant.TenantUtil;
+import org.springblade.core.tenant.exception.TenantException;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.support.Kv;
@@ -43,6 +46,7 @@ import org.springblade.system.vo.GrantTreeVO;
 import org.springblade.system.vo.MenuVO;
 import org.springblade.system.wrapper.MenuWrapper;
 import org.springframework.web.bind.annotation.*;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,6 +58,7 @@ import java.util.Set;
  *
  * @author Chill
  */
+@Slf4j
 @RestController
 @AllArgsConstructor
 @RequestMapping("/menu")
@@ -74,8 +79,12 @@ public class MenuController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "详情", description = "传入menu")
 	public R<MenuVO> detail(Menu menu) {
-		Menu detail = menuService.getOne(Condition.getQueryWrapper(menu));
-		return R.data(MenuWrapper.build().entityVO(detail));
+		var queryWrapper = Condition.getQueryWrapper(menu);
+		if (!org.springblade.common.tenant.PlatformAdminUtil.isPlatformAdmin()) {
+			queryWrapper.lambda().eq(Menu::getTenantId, TenantUtil.getTenantId());
+		}
+		Menu detail = menuService.getOne(queryWrapper);
+		return R.data(detail == null ? null : MenuWrapper.build().entityVO(detail));
 	}
 
 	/**
@@ -89,7 +98,12 @@ public class MenuController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "列表", description = "传入menu")
 	public R<List<MenuVO>> list(@Parameter(hidden = true) @RequestParam Map<String, Object> menu) {
-		List<Menu> list = menuService.list(Condition.getQueryWrapper(menu, Menu.class).lambda().orderByAsc(Menu::getSort));
+		var queryWrapper = Condition.getQueryWrapper(menu, Menu.class);
+		if (!org.springblade.common.tenant.PlatformAdminUtil.isPlatformAdmin()) {
+			queryWrapper.lambda().eq(Menu::getTenantId, TenantUtil.getTenantId());
+		}
+		queryWrapper.lambda().orderByAsc(Menu::getSort);
+		List<Menu> list = menuService.list(queryWrapper);
 		return R.data(MenuWrapper.build().listNodeVO(list));
 	}
 
@@ -104,7 +118,12 @@ public class MenuController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "菜单列表", description = "传入menu")
 	public R<List<MenuVO>> menuList(@Parameter(hidden = true) @RequestParam Map<String, Object> menu) {
-		List<Menu> list = menuService.list(Condition.getQueryWrapper(menu, Menu.class).lambda().eq(Menu::getCategory, 1).orderByAsc(Menu::getSort));
+		var queryWrapper = Condition.getQueryWrapper(menu, Menu.class);
+		if (!org.springblade.common.tenant.PlatformAdminUtil.isPlatformAdmin()) {
+			queryWrapper.lambda().eq(Menu::getTenantId, TenantUtil.getTenantId());
+		}
+		queryWrapper.lambda().eq(Menu::getCategory, 1).orderByAsc(Menu::getSort);
+		List<Menu> list = menuService.list(queryWrapper);
 		return R.data(MenuWrapper.build().listNodeVO(list));
 	}
 
@@ -155,6 +174,7 @@ public class MenuController extends BladeController {
 		@Parameter(description = "主键集合", required = true) @RequestParam String ids,
 		@Parameter(description = "1=启用，0=停用", required = true) @RequestParam Integer status) {
 		List<Long> menuIds = Func.toLongList(ids);
+		verifyMenuOwnership(menuIds);
 		if (containsModelMenu(menuIds)) {
 			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
 		}
@@ -169,6 +189,7 @@ public class MenuController extends BladeController {
 	@Operation(summary = "删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
 		List<Long> menuIds = Func.toLongList(ids);
+		verifyMenuOwnership(menuIds);
 		if (containsModelMenu(menuIds)) {
 			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
 		}
@@ -183,10 +204,23 @@ public class MenuController extends BladeController {
 	@Operation(summary = "递归删除", description = "删除选中菜单及其全部子菜单")
 	public R<Integer> removeRecursive(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
 		List<Long> menuIds = Func.toLongList(ids);
+		verifyMenuOwnership(menuIds);
 		if (containsModelMenu(menuIds)) {
 			return R.fail(ModelMenuUtil.DENY_MENU_MESSAGE);
 		}
 		return R.data(menuService.removeRecursive(menuIds));
+	}
+
+	private void verifyMenuOwnership(List<Long> menuIds) {
+		if (menuIds == null || menuIds.isEmpty() || SecureUtil.isAdministrator()) {
+			return;
+		}
+		List<Long> distinctIds = menuIds.stream().distinct().collect(java.util.stream.Collectors.toList());
+		List<Menu> menus = menuService.listByIds(distinctIds);
+		String tenantId = SecureUtil.getTenantId();
+		if (menus.size() != distinctIds.size() || menus.stream().anyMatch(m -> !tenantId.equals(m.getTenantId()))) {
+			throw new TenantException("无权操作非本租户的菜单");
+		}
 	}
 
 	/**
@@ -288,12 +322,18 @@ public class MenuController extends BladeController {
 	 * 顶部菜单数据
 	 */
 	@GetMapping("/top-menu")
-	@Operation(summary = "顶部菜单数据", description = "顶部菜单数据")
+	@Operation(summary = "顶部菜单数据", description = "顶部菜单数据（按当前会话租户隔离）")
 	public R<List<TopMenu>> topMenu(BladeUser user) {
 		if (Func.isEmpty(user)) {
 			return null;
 		}
-		List<TopMenu> list = topMenuService.list(Wrappers.<TopMenu>query().lambda().orderByAsc(TopMenu::getSort));
+		String tenantId = Func.isNotBlank(user.getTenantId()) ? user.getTenantId() : SecureUtil.getTenantId();
+		if (Func.isBlank(tenantId)) {
+			return R.data(java.util.Collections.emptyList());
+		}
+		List<TopMenu> list = topMenuService.list(Wrappers.<TopMenu>query().lambda()
+			.eq(TopMenu::getTenantId, tenantId)
+			.orderByAsc(TopMenu::getSort));
 		return R.data(list);
 	}
 
@@ -328,14 +368,57 @@ public class MenuController extends BladeController {
 	 */
 	@GetMapping("/role-name/list")
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
-	@Operation(summary = "角色菜单显示名列表", description = "按角色+菜单查询自定义显示名")
+	@Operation(summary = "角色菜单显示名列表", description = "按角色+菜单查询自定义显示名（强制按租户隔离）")
 	public R<List<Map<String, Object>>> roleNameList(@RequestParam(required = false) Long roleId,
-	                                                 @RequestParam(required = false) Long menuId) {
-		StringBuilder sql = new StringBuilder("SELECT id, role_id, menu_id, name_override, tenant_id FROM blade_role_menu_name WHERE 1=1");
-		List<Object> args = new java.util.ArrayList<>();
-		if (roleId != null) { sql.append(" AND role_id=?"); args.add(roleId); }
-		if (menuId != null) { sql.append(" AND menu_id=?"); args.add(menuId); }
-		return R.data(jdbcTemplate.queryForList(sql.toString(), args.toArray()));
+	                                                 @RequestParam(required = false) Long menuId,
+	                                                 @RequestParam(required = false) String tenantId) {
+		String sessionTenant = SecureUtil.getTenantId();
+		String targetTenant = sessionTenant;
+		boolean crossTenantAdmin = false;
+		if (org.springblade.common.tenant.PlatformAdminUtil.isPlatformAdmin()
+			&& Func.isNotBlank(tenantId) && !tenantId.equals(sessionTenant)) {
+			targetTenant = tenantId.trim();
+			crossTenantAdmin = true;
+			log.info("[Audit] 平台管理员跨租户查询角色菜单显示名 targetTenant={}, operatorTenant={}, roleId={}, menuId={}",
+				targetTenant, sessionTenant, roleId, menuId);
+		}
+		if (Func.isBlank(targetTenant)) {
+			return R.fail("缺少租户上下文");
+		}
+		final String effectiveTenant = targetTenant;
+		java.util.function.Supplier<R<List<Map<String, Object>>>> query = () -> {
+			if (roleId != null && !tenantOwns("blade_role", roleId, effectiveTenant)) {
+				return R.fail("角色不属于目标租户");
+			}
+			if (menuId != null && !tenantOwns("blade_menu", menuId, effectiveTenant)) {
+				return R.fail("菜单不属于目标租户");
+			}
+			StringBuilder sql = new StringBuilder("SELECT id, role_id, menu_id, name_override, tenant_id FROM blade_role_menu_name WHERE tenant_id=?");
+			List<Object> args = new java.util.ArrayList<>();
+			args.add(effectiveTenant);
+			if (roleId != null) { sql.append(" AND role_id=?"); args.add(roleId); }
+			if (menuId != null) { sql.append(" AND menu_id=?"); args.add(menuId); }
+			return R.data(jdbcTemplate.queryForList(sql.toString(), args.toArray()));
+		};
+		// 平台管理员跨租户治理查询必须落到 shared 库（当前 000000 上下文默认路由 platform_ds）
+		if (crossTenantAdmin) {
+			return org.springblade.common.tenant.TenantDataSourceRouter.useDefault(
+				"menu-role-name:platform-admin-query", query);
+		}
+		return query.get();
+	}
+
+	/**
+	 * 校验角色/菜单归属指定租户（表名为内部固定常量，不接受外部输入）
+	 */
+	private boolean tenantOwns(String table, long id, String tenantId) {
+		List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+			"SELECT tenant_id FROM " + table + " WHERE id=? AND COALESCE(is_deleted,0)=0", id);
+		if (rows.isEmpty()) {
+			return false;
+		}
+		Object owner = rows.get(0).get("tenant_id");
+		return owner != null && tenantId.equals(String.valueOf(owner));
 	}
 
 	/**
@@ -354,7 +437,19 @@ public class MenuController extends BladeController {
 		} catch (Exception ex) {
 			return R.fail("roleId / menuId 必填且必须为数字");
 		}
-		String tenantId = org.springblade.core.tenant.TenantUtil.getTenantId();
+		String tenantId = SecureUtil.getTenantId();
+		if (Func.isBlank(tenantId)) {
+			tenantId = org.springblade.core.tenant.TenantUtil.getTenantId();
+		}
+		if (Func.isBlank(tenantId)) {
+			return R.fail("缺少租户上下文");
+		}
+		if (!tenantOwns("blade_role", r, tenantId)) {
+			return R.fail("角色不属于当前租户");
+		}
+		if (!tenantOwns("blade_menu", m, tenantId)) {
+			return R.fail("菜单不属于当前租户");
+		}
 		String n = name == null ? null : String.valueOf(name).trim();
 		if (Func.isBlank(n)) {
 			jdbcTemplate.update("DELETE FROM blade_role_menu_name WHERE role_id=? AND menu_id=? AND tenant_id=?", r, m, tenantId);

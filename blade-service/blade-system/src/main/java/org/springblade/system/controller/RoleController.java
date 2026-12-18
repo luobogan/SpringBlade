@@ -67,7 +67,7 @@ public class RoleController extends BladeController {
 	@Operation(summary = "详情", description = "传入role")
 	public R<RoleVO> detail(Role role) {
 		Role detail = roleService.getOne(Condition.getQueryWrapper(role));
-		return R.data(RoleWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : RoleWrapper.build().entityVO(detail));
 	}
 
 	/**

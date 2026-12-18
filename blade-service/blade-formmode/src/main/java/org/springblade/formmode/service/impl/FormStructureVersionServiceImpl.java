@@ -143,6 +143,16 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			return;
 		}
 		try {
+			// 表单归属校验：跨租户 formId 不允许捕获/读取结构快照
+			String tenant = currentTenant();
+			Long owned = jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM workflow_bill WHERE id = ? AND tenant_id = ? AND is_deleted = 0",
+				Long.class, formId, tenant);
+			if (owned == null || owned == 0) {
+				log.warn("[formmode][VERSION] 表单不存在或不属于当前租户，跳过版本捕获. formId={}, tenant={}",
+					formId, tenant);
+				return;
+			}
 			Map<String, Object> snapshot = buildSnapshot(formId);
 			String json = objectMapper.writeValueAsString(snapshot);
 			FormStructureVersion latest = latestVersion(formId);
@@ -190,6 +200,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 	private FormStructureVersion latestVersion(Long formId) {
 		return versionMapper.selectOne(
 			Wrappers.<FormStructureVersion>lambdaQuery()
+				.eq(FormStructureVersion::getTenantId, currentTenant())
 				.eq(FormStructureVersion::getFormId, formId)
 				.orderByDesc(FormStructureVersion::getVersionNo)
 				.last("LIMIT 1")
@@ -278,6 +289,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		Page<FormStructureVersion> page = new Page<>(current == null ? 1 : current, size == null ? 20 : size);
 		IPage<FormStructureVersion> raw = versionMapper.selectPage(page,
 			Wrappers.<FormStructureVersion>lambdaQuery()
+				.eq(FormStructureVersion::getTenantId, currentTenant())
 				.eq(FormStructureVersion::getFormId, formId)
 				.orderByDesc(FormStructureVersion::getVersionNo));
 		IPage<FormStructureVersionVO> result = new Page<>(raw.getCurrent(), raw.getSize(), raw.getTotal());
@@ -294,7 +306,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 
 	@Override
 	public FormStructureVersionVO getVersion(Long versionId) {
-		FormStructureVersion entity = versionMapper.selectById(versionId);
+		FormStructureVersion entity = getOwnedVersion(versionId);
 		if (entity == null) {
 			return null;
 		}
@@ -308,8 +320,8 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 
 	@Override
 	public FormStructureDiffVO diff(Long fromVersionId, Long toVersionId) {
-		FormStructureVersion from = versionMapper.selectById(fromVersionId);
-		FormStructureVersion to = versionMapper.selectById(toVersionId);
+		FormStructureVersion from = getOwnedVersion(fromVersionId);
+		FormStructureVersion to = getOwnedVersion(toVersionId);
 		if (from == null || to == null) {
 			throw new IllegalArgumentException("版本不存在");
 		}
@@ -554,6 +566,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		Page<FormStructureVersionLog> page = new Page<>(current == null ? 1 : current, size == null ? 20 : size);
 		IPage<FormStructureVersionLog> raw = logMapper.selectPage(page,
 			Wrappers.<FormStructureVersionLog>lambdaQuery()
+				.eq(FormStructureVersionLog::getTenantId, currentTenant())
 				.eq(FormStructureVersionLog::getFormId, formId)
 				.eq(action != null && !action.isBlank(), FormStructureVersionLog::getAction, action)
 				.orderByDesc(FormStructureVersionLog::getCreateTime));
@@ -572,10 +585,23 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 	// 回滚
 	// ------------------------------------------------------------------
 
+	/** 按租户读取版本，跨租户/不存在统一返回 null */
+	private FormStructureVersion getOwnedVersion(Long versionId) {
+		if (versionId == null) {
+			return null;
+		}
+		List<FormStructureVersion> rows = versionMapper.selectList(
+			Wrappers.<FormStructureVersion>lambdaQuery()
+				.eq(FormStructureVersion::getTenantId, currentTenant())
+				.eq(FormStructureVersion::getId, versionId)
+				.last("LIMIT 1"));
+		return rows == null || rows.isEmpty() ? null : rows.get(0);
+	}
+
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public boolean rollback(Long versionId) {
-		FormStructureVersion target = versionMapper.selectById(versionId);
+		FormStructureVersion target = getOwnedVersion(versionId);
 		if (target == null) {
 			return false;
 		}

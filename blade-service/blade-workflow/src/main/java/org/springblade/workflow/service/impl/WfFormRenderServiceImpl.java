@@ -283,10 +283,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
                 formmodeClient.getFormLayout(inst.getFormId(), editable ? 0 : 1, nodeKey);
             // 只读态未配「显示布局」时回退编辑布局，保证不空白（fail-safe）
-            if (!editable && (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null)) {
+            if (!editable && !hasLayout(layoutResult)) {
                 layoutResult = formmodeClient.getFormLayout(inst.getFormId(), 0, nodeKey);
             }
-            if (layoutResult != null && layoutResult.isSuccess() && layoutResult.getData() != null) {
+            if (hasLayout(layoutResult)) {
                 vo.setLayoutId(layoutResult.getData().getId());
                 vo.setLayoutJson(layoutResult.getData().getLayoutJson());
                 vo.setLayoutType(editable ? 0 : 1);
@@ -379,10 +379,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
                 R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
                     formmodeClient.getFormLayout(formId, 1, nodeKey);
                 // 未配显示布局时回退编辑布局，保证预览不空白（fail-safe）
-                if (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null) {
+                if (!hasLayout(layoutResult)) {
                     layoutResult = formmodeClient.getFormLayout(formId, 0, nodeKey);
                 }
-                if (layoutResult != null && layoutResult.isSuccess() && layoutResult.getData() != null) {
+                if (hasLayout(layoutResult)) {
                     vo.setLayoutId(layoutResult.getData().getId());
                     vo.setLayoutJson(layoutResult.getData().getLayoutJson());
                     vo.setLayoutType(1);
@@ -521,7 +521,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         try {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
                 formmodeClient.getFormLayout(formId, 0, nodeKey);
-            if (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null) {
+            if (!hasLayout(layoutResult)) {
                 return;
             }
             String layoutJson = layoutResult.getData().getLayoutJson();
@@ -759,7 +759,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         try {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
                 formmodeClient.getFormLayout(formId, 0, nodeKey);
-            if (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null) {
+            if (!hasLayout(layoutResult)) {
                 return names;
             }
             String layoutJson = layoutResult.getData().getLayoutJson();
@@ -871,7 +871,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         try {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
                 formmodeClient.getFormLayout(formId, 0, nodeKey);
-            if (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null) {
+            if (!hasLayout(layoutResult)) {
                 return;
             }
             String layoutJson = layoutResult.getData().getLayoutJson();
@@ -1029,5 +1029,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             log.warn("[blade-workflow] 接收人身份判定失败（按非接收人处理）. instId={}, err={}", instanceId, e.getMessage());
         }
         return null;
+    }
+
+    /** 空对象经全局 null-to-empty 序列化为 {}，布局是否存在必须按主键判定 */
+    private static boolean hasLayout(R<org.springblade.formmode.vo.FormLayoutVO> r) {
+        return r != null && r.isSuccess() && r.getData() != null && r.getData().getId() != null;
     }
 }

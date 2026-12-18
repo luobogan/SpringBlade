@@ -61,4 +61,8 @@ public class WorkflowFormula extends Model<WorkflowFormula> implements Serializa
     @TableField("is_deleted")
     @Schema(name = "是否删除（0未删除 1已删除）")
     private Integer isDeleted;
+
+    @TableField("tenant_id")
+    @Schema(name = "租户ID")
+    private String tenantId;
 }

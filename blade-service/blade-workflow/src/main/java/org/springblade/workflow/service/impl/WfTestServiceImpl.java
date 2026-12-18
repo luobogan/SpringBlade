@@ -2059,7 +2059,8 @@ public class WfTestServiceImpl implements IWfTestService {
         try {
             org.springblade.core.tool.api.R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
                 formmodeClient.getFormLayout(formId, 0, nodeKey);
-            if (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null) {
+            if (layoutResult == null || !layoutResult.isSuccess() || layoutResult.getData() == null
+                || layoutResult.getData().getId() == null) {
                 return;
             }
             String layoutJson = layoutResult.getData().getLayoutJson();
@@ -2587,7 +2588,8 @@ public class WfTestServiceImpl implements IWfTestService {
         }
         try {
             org.springblade.core.tool.api.R<org.springblade.system.user.entity.UserInfo> r = userClient.userInfo(id);
-            if (r != null && r.isSuccess() && r.getData() != null && r.getData().getUser() != null) {
+            if (r != null && r.isSuccess() && r.getData() != null && r.getData().getUser() != null
+                && r.getData().getUser().getId() != null) {
                 org.springblade.system.user.entity.User u = r.getData().getUser();
                 String n = u.getRealName() != null ? u.getRealName() : u.getName();
                 if (n != null && !n.isBlank()) {

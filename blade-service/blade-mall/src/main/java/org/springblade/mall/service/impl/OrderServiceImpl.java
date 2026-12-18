@@ -85,7 +85,8 @@ public class OrderServiceImpl implements OrderService {
 
         // 检查用户是否存在
         R<UserInfo> userResult = userClient.userInfo(orderDTO.getUserId());
-        if (!userResult.isSuccess() || userResult.getData() == null) {
+        if (!userResult.isSuccess() || userResult.getData() == null
+            || userResult.getData().getUser() == null || userResult.getData().getUser().getId() == null) {
             throw new RuntimeException("用户不存在");
         }
 

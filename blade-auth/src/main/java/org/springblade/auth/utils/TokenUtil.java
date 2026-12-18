@@ -25,8 +25,12 @@ import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.tool.utils.*;
 import org.springblade.system.user.entity.User;
 import org.springblade.system.user.entity.UserInfo;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 
 import java.time.Duration;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -35,6 +39,7 @@ import java.util.Map;
  *
  * @author Chill
  */
+@Slf4j
 public class TokenUtil {
 
 	public final static String CAPTCHA_HEADER_KEY = "Captcha-Key";
@@ -51,6 +56,22 @@ public class TokenUtil {
 	public final static String USER_HAS_TOO_MANY_FAILS = "用户登录失败次数过多";
 	public final static String IP_HAS_TOO_MANY_FAILS = "用户登录失败次数过多，请稍后再试";
 	public final static String DEFAULT_AVATAR = "https://bladex.cn/images/logo.png";
+	/** JWT 中的租户认证版本声明 */
+	public final static String TV_CLAIM = "tv";
+	/** 登录密文校验失败（不区分原因，避免泄露细节；不计入账号失败次数） */
+	public final static String LOGIN_DECRYPT_FAILED = "登录请求校验失败，请重试";
+	/** 账号/IP 失败计数 TTL（秒） */
+	private static final long FAIL_TTL_SECONDS = 30L * 60L;
+	/** 原子计数脚本：兼容旧版 JDK 序列化残留值（非数字时先删除再计数），每次失败刷新 30 分钟 TTL */
+	private static final DefaultRedisScript<Long> INC_FAIL_SCRIPT = new DefaultRedisScript<>(
+		"local v = redis.call('GET', KEYS[1])\n" +
+			"if v then\n" +
+			"  local n = tonumber(v)\n" +
+			"  if not n then redis.call('DEL', KEYS[1]) end\n" +
+			"end\n" +
+			"local cur = redis.call('INCR', KEYS[1])\n" +
+			"redis.call('EXPIRE', KEYS[1], ARGV[1])\n" +
+			"return cur", Long.class);
 
 	/**
 	 * 创建认证token
@@ -72,6 +93,7 @@ public class TokenUtil {
 		param.put(TokenConstant.ACCOUNT, user.getAccount());
 		param.put(TokenConstant.USER_NAME, user.getAccount());
 		param.put(TokenConstant.ROLE_NAME, Func.join(userInfo.getRoles()));
+		param.put(TV_CLAIM, String.valueOf(userInfo.getTenantAuthVersion() == null ? 0L : userInfo.getTenantAuthVersion()));
 
 		TokenInfo accessToken = SecureUtil.createJWT(param, "audience", "issuser", TokenConstant.ACCESS_TOKEN);
 		AuthInfo authInfo = new AuthInfo();
@@ -115,17 +137,19 @@ public class TokenUtil {
 	public static String decryptPassword(String rawPassword, String publicKey, String privateKey) {
 		// 其中有空则匹配失败
 		if (StringUtil.isAnyBlank(publicKey, privateKey)) {
+			log.warn("[SM2] 登录密码解密失败: 未配置 SM2 密钥对");
 			return StringPool.EMPTY;
 		}
-		// 处理部分工具类加密不带04前缀的情况
-		if (!StringUtil.startsWithIgnoreCase(rawPassword, ENCRYPT_PREFIX)) {
-			rawPassword = ENCRYPT_PREFIX + rawPassword;
+		if (StringUtil.isBlank(rawPassword)) {
+			log.warn("[SM2] 登录密码解密失败: 密文为空");
+			return StringPool.EMPTY;
 		}
-		// 解密密码
-		String decryptPassword = SM2Util.decrypt(rawPassword, privateKey);
-		// 签名校验
-		boolean isVerified = SM2Util.verify(decryptPassword, SM2Util.sign(decryptPassword, privateKey), publicKey);
-		if (!isVerified) {
+		// 交由 SM2Util 兼容“无 04 前缀但随机以 04 开头”的密文并校验 C3 完整性，
+		// 去掉原先多余的私钥自签+公钥验签步骤（该步骤仅引入随机性，不增加安全性）。
+		String decryptPassword = SM2Util.decrypt(rawPassword.trim(), publicKey, privateKey);
+		if (StringUtil.isBlank(decryptPassword)) {
+			log.warn("[SM2] 登录密码解密失败: 密文长度={}, 前缀={}", rawPassword.length(),
+				StringUtil.startsWithIgnoreCase(rawPassword, ENCRYPT_PREFIX) ? ENCRYPT_PREFIX : "none");
 			return StringPool.EMPTY;
 		}
 		return decryptPassword;
@@ -137,7 +161,7 @@ public class TokenUtil {
 	public final static Integer FAIL_COUNT = 5;
 
 	/**
-	 * 检查账号和IP是否被锁定
+	 * 检查账号和IP是否被锁定（账号/租户维度 IP 均使用租户前缀隔离）
 	 *
 	 * @param bladeRedis Redis缓存
 	 * @param tenantId   租户ID
@@ -147,20 +171,45 @@ public class TokenUtil {
 		String ip = WebUtil.getIP();
 
 		// 检查账号锁定
-		int userFailCount = Func.toInt(bladeRedis.get(CacheNames.tenantKey(tenantId, CacheNames.USER_FAIL_KEY, account)), 0);
+		int userFailCount = readFailCount(bladeRedis, CacheNames.tenantKey(tenantId, CacheNames.USER_FAIL_KEY, account));
 		if (userFailCount >= FAIL_COUNT) {
 			throw new ServiceException(USER_HAS_TOO_MANY_FAILS);
 		}
 
-		// 检查IP锁定
-		int ipFailCount = Func.toInt(bladeRedis.get(CacheNames.IP_FAIL_KEY + ip), 0);
+		// 检查IP锁定（租户维度，避免跨租户共享 NAT 出口互相锁定）
+		int ipFailCount = readFailCount(bladeRedis, CacheNames.tenantKey(tenantId, CacheNames.IP_FAIL_KEY, ip));
 		if (ipFailCount >= FAIL_COUNT) {
 			throw new ServiceException(IP_HAS_TOO_MANY_FAILS);
 		}
 	}
 
+	private static int readFailCount(BladeRedis bladeRedis, String key) {
+		try {
+			String value = bladeRedis.getStringRedisTemplate().opsForValue().get(key);
+			if (StringUtil.isBlank(value)) {
+				return 0;
+			}
+			return Integer.parseInt(value.trim());
+		} catch (NumberFormatException ex) {
+			// 旧版 JDK 序列化残留值：视为未锁定，下次失败写入时脚本会清理
+			return 0;
+		} catch (Exception ex) {
+			log.warn("[LoginFail] 读取登录失败计数失败 key={}", key, ex);
+			return 0;
+		}
+	}
+
+	private static void incrementFailCount(BladeRedis bladeRedis, String key) {
+		try {
+			bladeRedis.getStringRedisTemplate().execute(INC_FAIL_SCRIPT, Collections.singletonList(key),
+				String.valueOf(FAIL_TTL_SECONDS));
+		} catch (Exception ex) {
+			log.error("[LoginFail] 递增登录失败计数失败 key={}", key, ex);
+		}
+	}
+
 	/**
-	 * 处理登录失败，增加失败次数
+	 * 处理登录失败，原子增加失败次数（账号 key 与租户维度 IP key）
 	 *
 	 * @param bladeRedis Redis缓存
 	 * @param tenantId   租户ID
@@ -170,16 +219,14 @@ public class TokenUtil {
 		String ip = WebUtil.getIP();
 
 		// 增加账号错误锁定次数
-		int userFailCount = Func.toInt(bladeRedis.get(CacheNames.tenantKey(tenantId, CacheNames.USER_FAIL_KEY, account)), 0);
-		bladeRedis.setEx(CacheNames.tenantKey(tenantId, CacheNames.USER_FAIL_KEY, account), userFailCount + 1, Duration.ofMinutes(30));
+		incrementFailCount(bladeRedis, CacheNames.tenantKey(tenantId, CacheNames.USER_FAIL_KEY, account));
 
-		// 增加IP错误锁定次数
-		int ipFailCount = Func.toInt(bladeRedis.get(CacheNames.IP_FAIL_KEY + ip), 0);
-		bladeRedis.setEx(CacheNames.IP_FAIL_KEY + ip, ipFailCount + 1, Duration.ofMinutes(30));
+		// 增加IP错误锁定次数（租户维度）
+		incrementFailCount(bladeRedis, CacheNames.tenantKey(tenantId, CacheNames.IP_FAIL_KEY, ip));
 	}
 
 	/**
-	 * 处理登录成功，清除失败缓存
+	 * 处理登录成功，仅清除当前租户账号与当前租户 IP 失败缓存（不影响其他租户）
 	 *
 	 * @param bladeRedis Redis缓存
 	 * @param tenantId   租户ID
@@ -191,8 +238,8 @@ public class TokenUtil {
 		// 清除账号登录失败缓存
 		bladeRedis.del(CacheNames.tenantKey(tenantId, CacheNames.USER_FAIL_KEY, account));
 
-		// 清除IP登录失败缓存
-		bladeRedis.del(CacheNames.IP_FAIL_KEY + ip);
+		// 清除当前租户 IP 登录失败缓存
+		bladeRedis.del(CacheNames.tenantKey(tenantId, CacheNames.IP_FAIL_KEY, ip));
 	}
 
 }

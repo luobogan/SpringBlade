@@ -7,7 +7,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.secure.annotation.PreAuth;
+import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.utils.Func;
 import org.springblade.workflow.constant.WorkflowConstant;
 import org.springblade.formmode.dto.FormLayoutSaveDTO;
 import org.springblade.formmode.dto.FormLayoutSyncDTO;
@@ -121,6 +123,21 @@ public class FormLayoutController extends BladeController {
         }
     }
 
+    private static String currentTenant() {
+        return Func.toStr(SecureUtil.getTenantId(), "000000");
+    }
+
+    /** 表单是否属于当前租户（不存在/跨租户统一按无权处理，避免泄露存在性） */
+    private boolean formOwnedByCurrentTenant(Long formId, String tenantId) {
+        if (formId == null) {
+            return false;
+        }
+        Long count = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM workflow_bill WHERE id=? AND tenant_id=? AND is_deleted=0",
+            Long.class, formId, tenantId);
+        return count != null && count > 0;
+    }
+
     /** 查询表单四类布局类型显示名（含默认值） */
     @GetMapping("/type-names/{formId}")
     @Operation(summary = "查询布局类型显示名", description = "未配置的布局类型返回默认名称")
@@ -131,9 +148,10 @@ public class FormLayoutController extends BladeController {
         defaults.put(3, "监控");
         defaults.put(4, "打印");
         try {
+            String tenantId = currentTenant();
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT layout_type, layout_name FROM form_layout_type_name WHERE form_id=? AND tenant_id='000000'",
-                formId);
+                "SELECT layout_type, layout_name FROM form_layout_type_name WHERE form_id=? AND tenant_id=?",
+                formId, tenantId);
             if (rows != null) {
                 for (Map<String, Object> row : rows) {
                     Object t = row.get("layout_type");
@@ -164,15 +182,17 @@ public class FormLayoutController extends BladeController {
             if (type != 0 && type != 1 && type != 3 && type != 4) return R.fail("布局类型非法");
             String name = dto.getLayoutName() == null ? "" : dto.getLayoutName().trim();
             if (name.isEmpty()) return R.fail("显示名不能为空");
+            String tenantId = currentTenant();
+            if (!formOwnedByCurrentTenant(formId, tenantId)) return R.fail("表单不存在或无权操作");
             Long count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM form_layout_type_name WHERE form_id=? AND layout_type=? AND tenant_id='000000'",
-                Long.class, formId, type);
+                "SELECT COUNT(*) FROM form_layout_type_name WHERE form_id=? AND layout_type=? AND tenant_id=?",
+                Long.class, formId, type, tenantId);
             if (count != null && count > 0) {
-                jdbcTemplate.update("UPDATE form_layout_type_name SET layout_name=?, update_time=NOW() WHERE form_id=? AND layout_type=? AND tenant_id='000000'",
-                    name, formId, type);
+                jdbcTemplate.update("UPDATE form_layout_type_name SET layout_name=?, update_time=NOW() WHERE form_id=? AND layout_type=? AND tenant_id=?",
+                    name, formId, type, tenantId);
             } else {
-                jdbcTemplate.update("INSERT INTO form_layout_type_name (tenant_id,form_id,layout_type,layout_name,create_time,update_time) VALUES ('000000',?,?,?,NOW(),NOW())",
-                    formId, type, name);
+                jdbcTemplate.update("INSERT INTO form_layout_type_name (tenant_id,form_id,layout_type,layout_name,create_time,update_time) VALUES (?,?,?,?,NOW(),NOW())",
+                    tenantId, formId, type, name);
             }
             return R.data(true);
         } catch (NumberFormatException e) {
@@ -233,11 +253,11 @@ public class FormLayoutController extends BladeController {
         String node = normalizeNodeKey(nodeKey);
         List<Long> ids = node == null
             ? jdbcTemplate.queryForList(
-                "SELECT id FROM form_layout WHERE form_id=? AND layout_type=? AND (node_key IS NULL OR node_key='') AND status=1 LIMIT 1",
-                Long.class, formId, layoutType)
+                "SELECT id FROM form_layout WHERE tenant_id=? AND form_id=? AND layout_type=? AND (node_key IS NULL OR node_key='') AND status=1 LIMIT 1",
+                Long.class, currentTenant(), formId, layoutType)
             : jdbcTemplate.queryForList(
-                "SELECT id FROM form_layout WHERE form_id=? AND layout_type=? AND node_key=? AND status=1 LIMIT 1",
-                Long.class, formId, layoutType, node);
+                "SELECT id FROM form_layout WHERE tenant_id=? AND form_id=? AND layout_type=? AND node_key=? AND status=1 LIMIT 1",
+                Long.class, currentTenant(), formId, layoutType, node);
         return (ids == null || ids.isEmpty()) ? null : ids.get(0);
     }
 
@@ -288,7 +308,7 @@ public class FormLayoutController extends BladeController {
     @Operation(summary = "删除表单布局", description = "根据ID删除表单布局")
     public R<Boolean> delete(
             @Parameter(description = "布局ID") @PathVariable Long id) {
-        boolean result = formLayoutService.removeById(id);
+        boolean result = formLayoutService.deleteLayoutById(id);
         return R.data(result);
     }
 }

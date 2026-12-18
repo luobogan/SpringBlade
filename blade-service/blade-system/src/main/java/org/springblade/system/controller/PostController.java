@@ -59,7 +59,7 @@ public class PostController extends BladeController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	public R<PostVO> detail(Post post) {
 		Post detail = postService.getOne(Condition.getQueryWrapper(post));
-		return R.data(PostWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : PostWrapper.build().entityVO(detail));
 	}
 
 	/**

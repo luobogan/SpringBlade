@@ -55,7 +55,7 @@ public interface MenuMapper extends BaseMapper<Menu> {
 	 *
 	 * @return 菜单树形结构
 	 */
-	List<MenuVO> tree();
+	List<MenuVO> tree(@Param("tenantId") String tenantId);
 
 	/**
 	 * 授权树形结构

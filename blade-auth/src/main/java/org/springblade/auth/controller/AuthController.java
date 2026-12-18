@@ -54,9 +54,11 @@ public class AuthController {
 
 	private BladeRedis bladeRedis;
 
+	private TokenGranterBuilder tokenGranterBuilder;
+
 	@PostMapping("token")
-	@Operation(summary = "获取认证token", description = "传入租户ID:tenantId,账号:account,密码:password")
-	public R<AuthInfo> token(@Parameter(description = "授权类型", required = true) @RequestParam(defaultValue = "password", required = false) String grantType,
+	@Operation(summary = "获取认证token", description = "传入租户ID:tenantId,账号:account,密码:password,grantType必须显式传入")
+	public R<AuthInfo> token(@Parameter(description = "授权类型", required = true) @RequestParam(required = false) String grantType,
 							 @Parameter(description = "刷新令牌") @RequestParam(required = false) String refreshToken,
 							 @Parameter(description = "租户ID", required = true) @RequestParam(defaultValue = "000000", required = false) String tenantId,
 							 @Parameter(description = "账号") @RequestParam(required = false) String account,
@@ -72,7 +74,7 @@ public class AuthController {
 			.set("refreshToken", refreshToken)
 			.set("userType", userType);
 
-		ITokenGranter granter = TokenGranterBuilder.getGranter(grantType);
+		ITokenGranter granter = tokenGranterBuilder.getGranter(grantType);
 		UserInfo userInfo = granter.grant(tokenParameter);
 
 		if (userInfo == null || userInfo.getUser() == null || userInfo.getUser().getId() == null) {

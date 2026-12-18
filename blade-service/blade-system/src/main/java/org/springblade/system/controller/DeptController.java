@@ -60,7 +60,7 @@ public class DeptController extends BladeController {
 	@Operation(summary = "详情", description = "传入dept")
 	public R<DeptVO> detail(Dept dept) {
 		Dept detail = deptService.getOne(Condition.getQueryWrapper(dept));
-		return R.data(DeptWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : DeptWrapper.build().entityVO(detail));
 	}
 
 	/**

@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.secure.utils.SecureUtil;
+import org.springblade.core.tool.utils.Func;
 import org.springblade.formmode.entity.FormLayout;
 import org.springblade.formmode.entity.WorkflowBill;
 import org.springblade.formmode.mapper.FormLayoutMapper;
@@ -98,9 +100,15 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
         return null;
     }
 
+    /** 当前租户（与元数据表租户隔离口径一致） */
+    private static String currentTenant() {
+        return Func.toStr(SecureUtil.getTenantId(), "000000");
+    }
+
     @Override
     public List<FormLayout> listByFormId(Long formId, Integer layoutType, String nodeKey) {
         return lambdaQuery()
+                .eq(FormLayout::getTenantId, currentTenant())
                 .eq(FormLayout::getFormId, formId)
                 .eq(FormLayout::getStatus, 1)
                 .eq(layoutType != null, FormLayout::getLayoutType, layoutType)
@@ -115,6 +123,7 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
      */
     private FormLayout findOne(Long formId, int layoutType, String nodeKey) {
         LambdaQueryWrapper<FormLayout> q = Wrappers.<FormLayout>lambdaQuery()
+                .eq(FormLayout::getTenantId, currentTenant())
                 .eq(FormLayout::getFormId, formId)
                 .eq(FormLayout::getStatus, 1)
                 .eq(FormLayout::getLayoutType, layoutType);
@@ -134,6 +143,7 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
     private FormLayout latestByFormId(Long formId) {
         // 使用 list() 替代 one()，避免重复数据导致异常；多条时按创建时间取最新
         List<FormLayout> list = lambdaQuery()
+                .eq(FormLayout::getTenantId, currentTenant())
                 .eq(FormLayout::getFormId, formId)
                 .eq(FormLayout::getStatus, 1)
                 .orderByDesc(FormLayout::getCreateTime)
@@ -153,6 +163,7 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
      */
     private FormLayout findAny(Long formId, int layoutType, String nodeKey) {
         LambdaQueryWrapper<FormLayout> q = Wrappers.<FormLayout>lambdaQuery()
+                .eq(FormLayout::getTenantId, currentTenant())
                 .eq(FormLayout::getFormId, formId)
                 .eq(FormLayout::getLayoutType, layoutType);
         if (nodeKey == null || nodeKey.isBlank()) {
@@ -167,12 +178,24 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
 
     @Override
     public boolean saveFormLayout(FormLayout formLayout) {
-        // 检查 formId 是否存在于 workflow_bill 表
+        String tenantId = currentTenant();
+        // 检查 formId 是否存在（且归属当前租户）于 workflow_bill 表
         if (formLayout.getFormId() != null) {
             WorkflowBill bill = workflowBillMapper.selectById(formLayout.getFormId());
-            if (bill == null) {
-                log.error("保存表单布局失败: formId={} 不存在于 workflow_bill 表", formLayout.getFormId());
+            if (bill == null || (bill.getTenantId() != null && !tenantId.equals(bill.getTenantId()))) {
+                log.error("保存表单布局失败: formId={} 不存在于当前租户({})的 workflow_bill 表", formLayout.getFormId(), tenantId);
                 throw new IllegalArgumentException("表单ID不存在: " + formLayout.getFormId());
+            }
+        }
+
+        // 显式指定 id 更新时校验记录归属，禁止跨租户覆盖布局
+        if (formLayout.getId() != null) {
+            FormLayout owned = lambdaQuery()
+                    .eq(FormLayout::getId, formLayout.getId())
+                    .eq(FormLayout::getTenantId, tenantId)
+                    .one();
+            if (owned == null) {
+                throw new IllegalArgumentException("布局不存在或无权操作: " + formLayout.getId());
             }
         }
 
@@ -189,6 +212,8 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
                         existing.getId(), formLayout.getFormId(), type, formLayout.getNodeKey());
             }
         }
+        // 归属强制由服务端绑定当前租户（新增写入当前租户，更新保持当前租户）
+        formLayout.setTenantId(tenantId);
 
         boolean saved = formLayout.getId() == null ? save(formLayout) : updateById(formLayout);
         if (saved) {
@@ -199,11 +224,22 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
     }
 
     @Override
+    public boolean deleteLayoutById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        return remove(Wrappers.<FormLayout>lambdaQuery()
+                .eq(FormLayout::getId, id)
+                .eq(FormLayout::getTenantId, currentTenant()));
+    }
+
+    @Override
     public boolean deleteByNode(Long formId, String nodeKey) {
         if (formId == null || nodeKey == null || nodeKey.isBlank()) {
             return false;
         }
         List<FormLayout> list = lambdaQuery()
+                .eq(FormLayout::getTenantId, currentTenant())
                 .eq(FormLayout::getFormId, formId)
                 .eq(FormLayout::getNodeKey, nodeKey)
                 .list();

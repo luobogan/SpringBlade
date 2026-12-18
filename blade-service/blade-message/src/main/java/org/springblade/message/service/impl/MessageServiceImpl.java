@@ -459,7 +459,8 @@ public class MessageServiceImpl extends BaseServiceImpl<org.springblade.message.
 	private User resolveUser(Long userId) {
 		try {
 			R<UserInfo> result = userClient.userInfo(userId);
-			if (result != null && result.isSuccess() && result.getData() != null) {
+			if (result != null && result.isSuccess() && result.getData() != null
+				&& result.getData().getUser() != null && result.getData().getUser().getId() != null) {
 				return result.getData().getUser();
 			}
 		} catch (Exception ignored) {

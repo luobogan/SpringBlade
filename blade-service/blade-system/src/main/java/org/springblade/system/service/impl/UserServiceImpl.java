@@ -32,6 +32,8 @@ import org.springblade.core.mp.support.Query;
 import org.springblade.core.redis.cache.BladeRedis;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.tenant.TenantGuard;
+import org.springblade.core.tenant.TenantUtil;
+import org.springblade.common.tenant.TenantDataSourceRouter;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.constant.BladeConstant;
 import org.springblade.core.tool.utils.*;
@@ -62,17 +64,24 @@ import org.springblade.system.vo.UserFormSchemaVO;
 import org.springblade.system.wrapper.UserWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.springblade.core.tenant.TenantGuard.EntityType.ROLE;
@@ -92,6 +101,11 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 	private static final Integer DEFAULT_PERSON_STATUS = 1;
 	/** SM2 密文前缀（与 blade-auth TokenUtil.ENCRYPT_PREFIX 一致），用于识别前端加密密码 */
 	private static final String SM2_PREFIX = "04";
+	/** 租户账号配额并发控制：Redis 分布式锁（租户维度） */
+	private static final String USER_QUOTA_LOCK_PREFIX = "lock:tenant:user-quota:";
+	private static final long USER_QUOTA_LOCK_SECONDS = 15L;
+	private static final DefaultRedisScript<Long> USER_QUOTA_UNLOCK_SCRIPT = new DefaultRedisScript<>(
+		"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", Long.class);
 
 	private final IDeptService deptService;
 	private final IPostService postService;
@@ -228,18 +242,78 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 			}
 		}
 		boolean isCreate = Func.isEmpty(user.getId());
-		boolean saved = isCreate ? save(user) : updateById(user);
-		// P2 伴生写入：自定义字段值落扩展表（按cus_fielddata；与主表同事务）
-		if (saved && Func.isNotEmpty(user.getExtData())) {
-			userExtDataService.saveExtData(user.getId(), user.getExtData());
+		String quotaLockKey = null;
+		String quotaLockValue = null;
+		boolean quotaLockRegistered = false;
+		if (isCreate) {
+			quotaLockKey = USER_QUOTA_LOCK_PREFIX + user.getTenantId();
+			quotaLockValue = UUID.randomUUID().toString();
+			Boolean locked;
+			try {
+				locked = bladeRedis.getStringRedisTemplate().opsForValue()
+					.setIfAbsent(quotaLockKey, quotaLockValue, Duration.ofSeconds(USER_QUOTA_LOCK_SECONDS));
+			} catch (Exception ex) {
+				log.error("[TenantQuota] 获取配额锁异常 tenantId={}", user.getTenantId(), ex);
+				throw new ServiceException("系统繁忙，请稍后重试");
+			}
+			if (!Boolean.TRUE.equals(locked)) {
+				throw new ServiceException("系统繁忙，请稍后重试");
+			}
+			// 锁必须持有到事务提交/回滚之后释放，避免并发请求读到未提交数据
+			if (TransactionSynchronizationManager.isSynchronizationActive()) {
+				final String releaseKey = quotaLockKey;
+				final String releaseValue = quotaLockValue;
+				TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+					@Override
+					public void afterCompletion(int status) {
+						releaseUserQuotaLock(releaseKey, releaseValue);
+					}
+				});
+				quotaLockRegistered = true;
+			}
 		}
-		// P3-3 伴生初始化：新用户信息完善度（按HrmInfoStatus；与主表同事务）
-		if (saved && isCreate) {
-			userCompleteStatusService.initDefault(user.getId());
-			// P3-4 消息通知：事务提交成功后才发，失败仅记日志不回滚建档
-			notifyManagerOnCreate(user);
+		try {
+			if (isCreate) {
+				Tenant tenant = getTenantRegistry(user.getTenantId());
+				Integer accountNumber = tenant == null ? null : tenant.getAccountNumber();
+				if (accountNumber != null && accountNumber > 0) {
+					Long current = baseMapper.selectCount(Wrappers.<User>query().lambda()
+						.eq(User::getTenantId, user.getTenantId())
+						.eq(User::getIsDeleted, BladeConstant.DB_NOT_DELETED));
+					if (current != null && current >= accountNumber) {
+						throw new ServiceException("租户账号数已达上限(" + accountNumber + ")，无法新增用户");
+					}
+				}
+			}
+			boolean saved = isCreate ? save(user) : updateById(user);
+			// P2 伴生写入：自定义字段值落扩展表（按cus_fielddata；与主表同事务）
+			if (saved && Func.isNotEmpty(user.getExtData())) {
+				userExtDataService.saveExtData(user.getId(), user.getExtData());
+			}
+			// P3-3 伴生初始化：新用户信息完善度（按HrmInfoStatus；与主表同事务）
+			if (saved && isCreate) {
+				userCompleteStatusService.initDefault(user.getId());
+				// P3-4 消息通知：事务提交成功后才发，失败仅记日志不回滚建档
+				notifyManagerOnCreate(user);
+			}
+			return saved;
+		} finally {
+			if (isCreate && !quotaLockRegistered) {
+				releaseUserQuotaLock(quotaLockKey, quotaLockValue);
+			}
 		}
-		return saved;
+	}
+
+	private void releaseUserQuotaLock(String key, String value) {
+		if (Func.isBlank(key) || Func.isBlank(value)) {
+			return;
+		}
+		try {
+			bladeRedis.getStringRedisTemplate().execute(USER_QUOTA_UNLOCK_SCRIPT,
+				Collections.singletonList(key), value);
+		} catch (Exception ex) {
+			log.warn("[TenantQuota] 释放配额锁失败 key={}", key, ex);
+		}
 	}
 
 	/**
@@ -411,24 +485,89 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 	public UserInfo userInfo(Long userId) {
 		UserInfo userInfo = new UserInfo();
 		User user = baseMapper.selectById(userId);
-		userInfo.setUser(user);
-		if (Func.isNotEmpty(user)) {
-			List<String> roleAlias = baseMapper.getRoleAlias(Func.toStrArray(user.getRoleId()));
-			userInfo.setRoles(roleAlias);
+		if (user == null || user.getId() == null) {
+			return userInfo;
 		}
+		Tenant tenant = getTenantRegistry(user.getTenantId());
+		if (tenant == null) {
+			throw new ServiceException("租户不存在或已失效");
+		}
+		assertTenantLoginAllowed(tenant);
+		userInfo.setTenantAuthVersion(tenant.getAuthVersion() == null ? 0L : tenant.getAuthVersion());
+		userInfo.setUser(user);
+		userInfo.setRoles(resolveRoleAlias(user.getRoleId()));
 		return userInfo;
 	}
 
 	@Override
 	public UserInfo userInfo(String tenantId, String account, String password) {
 		UserInfo userInfo = new UserInfo();
+		Tenant tenant = getTenantRegistry(tenantId);
+		assertTenantLoginAllowed(tenant);
 		User user = baseMapper.getUser(tenantId, account, password);
-		userInfo.setUser(user);
-		if (Func.isNotEmpty(user)) {
-			List<String> roleAlias = baseMapper.getRoleAlias(Func.toStrArray(user.getRoleId()));
-			userInfo.setRoles(roleAlias);
+		if (user == null || user.getId() == null) {
+			return userInfo;
 		}
+		userInfo.setTenantAuthVersion(tenant == null || tenant.getAuthVersion() == null ? 0L : tenant.getAuthVersion());
+		userInfo.setUser(user);
+		userInfo.setRoles(resolveRoleAlias(user.getRoleId()));
 		return userInfo;
+	}
+
+	private void assertTenantLoginAllowed(Tenant tenant) {
+		if (tenant == null) {
+			return;
+		}
+		if (tenant.getStatus() != null && tenant.getStatus() == 0) {
+			throw new ServiceException("租户已停用，禁止登录");
+		}
+		LocalDateTime expire = parseExpireTime(tenant.getExpireTime());
+		if (expire != null && expire.isBefore(LocalDateTime.now())) {
+			throw new ServiceException("租户已过期，禁止登录");
+		}
+	}
+
+	private Tenant getTenantRegistry(String tenantId) {
+		if (Func.isBlank(tenantId)) {
+			return null;
+		}
+		return TenantUtil.ignore(() -> TenantDataSourceRouter.useDefault("user-tenant-lifecycle",
+			() -> tenantService.getByTenantId(tenantId)));
+	}
+
+	private LocalDateTime parseExpireTime(String value) {
+		if (Func.isBlank(value)) {
+			return null;
+		}
+		String text = value.trim();
+		String[] dateTimePatterns = {"yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm"};
+		for (String pattern : dateTimePatterns) {
+			try {
+				return LocalDateTime.parse(text, DateTimeFormatter.ofPattern(pattern));
+			} catch (DateTimeParseException ignored) {
+			}
+		}
+		try {
+			return LocalDate.parse(text, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
+		} catch (DateTimeParseException ignored) {
+			log.warn("Unrecognized tenant expireTime value: {}", value);
+			return null;
+		}
+	}
+
+	/**
+	 * 解析用户角色别名：roleId 为空/非数字/不存在时返回空集合，禁止退化为全表角色查询。
+	 */
+	private List<String> resolveRoleAlias(String roleIds) {
+		if (Func.isBlank(roleIds)) {
+			return Collections.emptyList();
+		}
+		String[] ids = Func.toStrArray(roleIds);
+		if (ids == null || ids.length == 0) {
+			return Collections.emptyList();
+		}
+		List<String> aliases = baseMapper.getRoleAlias(ids);
+		return aliases == null ? Collections.emptyList() : aliases;
 	}
 
 	@Override
@@ -507,7 +646,14 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 
 	@Override
 	public List<String> getDeptName(String deptIds) {
-		return baseMapper.getDeptName(Func.toStrArray(deptIds));
+		if (Func.isEmpty(deptIds)) {
+			return Collections.emptyList();
+		}
+		String[] ids = Func.toStrArray(deptIds);
+		if (ids == null || ids.length == 0) {
+			return Collections.emptyList();
+		}
+		return baseMapper.getDeptName(ids);
 	}
 
 	@Override

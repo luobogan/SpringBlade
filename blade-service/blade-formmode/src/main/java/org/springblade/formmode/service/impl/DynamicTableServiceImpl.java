@@ -61,7 +61,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 "`modedatamodifydate` VARCHAR(10) DEFAULT NULL," +
                 "`modedatamodifytime` VARCHAR(8) DEFAULT NULL," +
                 "`mode_uuid` VARCHAR(100) DEFAULT NULL," +
-                "PRIMARY KEY (`id`)" +
+                "`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID'," +
+                "PRIMARY KEY (`id`)," +
+                "KEY `idx_tenant_id` (`tenant_id`)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态主数据表 " + tableName + "'";
         jdbcTemplate.execute(sql);
         return true;
@@ -78,8 +80,10 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         String sql = "CREATE TABLE IF NOT EXISTS `" + tableName + "` (" +
                 "`id` BIGINT NOT NULL AUTO_INCREMENT," +
                 "`main_id` BIGINT DEFAULT NULL COMMENT '主表ID'," +
+                "`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID'," +
                 "PRIMARY KEY (`id`)," +
-                "KEY `idx_main_id` (`main_id`)" +
+                "KEY `idx_main_id` (`main_id`)," +
+                "KEY `idx_tenant_id` (`tenant_id`)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态明细表 " + tableName + "'";
         jdbcTemplate.execute(sql);
         return true;
@@ -512,10 +516,12 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             sql.append("`modedatamodifydate` VARCHAR(10) DEFAULT NULL,");
             sql.append("`modedatamodifytime` VARCHAR(8) DEFAULT NULL,");
             sql.append("`mode_uuid` VARCHAR(100) DEFAULT NULL,");
+            sql.append("`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID',");
         } else {
             // 明细表系统字段
             sql.append("`id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '数据ID',");
             sql.append("`main_id` BIGINT DEFAULT NULL COMMENT '主表ID',");
+            sql.append("`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID',");
         }
 
         // 使用Set去重，避免重复字段
@@ -535,10 +541,11 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 columnName = generatedName;
             }
 
-            // 只跳过已经在表中定义的系统字段（如 id），其他系统字段允许用户自定义
-            // 这样用户可以添加 create_time, update_time, create_user, update_user, create_dept, tenant_id 等字段
-            if ("id".equals(columnName.toLowerCase())) {
-                log.info("跳过已存在的主键字段: {}.{}", tableName, columnName);
+            // 只跳过已经在表中定义的系统字段（id / tenant_id）；其余系统字段允许用户自定义
+            // 这样用户可以添加 create_time, update_time, create_user, update_user, create_dept 等字段
+            String lowerColumnName = columnName == null ? "" : columnName.toLowerCase();
+            if ("id".equals(lowerColumnName) || "tenant_id".equals(lowerColumnName)) {
+                log.info("跳过已存在的系统字段: {}.{}", tableName, columnName);
                 continue;
             }
 
@@ -555,7 +562,8 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         }
 
         // 添加主键
-        sql.append("PRIMARY KEY (`id`)");
+        sql.append("PRIMARY KEY (`id`),");
+        sql.append("KEY `idx_tenant_id` (`tenant_id`)");
 
         // 明细表添加主表ID索引
         if (!isMainTable) {

@@ -1,6 +1,7 @@
 package org.springblade.core.boot.file.controller;
 
 import org.springblade.common.tenant.FileTenantGuard;
+import org.springblade.common.tenant.TenantOwnershipUtil;
 import org.springblade.core.boot.file.service.IFileStorageService;
 import org.springblade.core.boot.file.store.FileMetadata;
 import org.springblade.core.boot.file.dto.FileUploadOptions;
@@ -10,11 +11,13 @@ import org.springblade.core.boot.file.vo.FileStorageConfigVO;
 import org.springblade.core.boot.file.vo.FileUploadResult;
 import org.springblade.core.tool.api.R;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -130,6 +133,14 @@ public class CommonFileController {
 			throw new IllegalArgumentException("缺少租户上下文（Tenant-Id 请求头）");
 		}
 		return tenantId;
+	}
+
+	/**
+	 * 跨租户文件访问统一返回 403，避免安全校验异常被兜底为 500。
+	 */
+	@ExceptionHandler(TenantOwnershipUtil.TenantAccessDeniedException.class)
+	public ResponseEntity<R<Void>> handleTenantAccessDenied(TenantOwnershipUtil.TenantAccessDeniedException e) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(R.fail(e.getMessage()));
 	}
 
 }

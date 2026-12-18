@@ -252,20 +252,26 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         sql.append("`MODEUUID` VARCHAR(100) DEFAULT NULL COMMENT '模块UUID',");
         sql.append("`lastModDate` CHAR(10) DEFAULT NULL,");
         sql.append("`lastModTime` CHAR(8) DEFAULT NULL,");
+        sql.append("`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID',");
 
         // 添加用户自定义字段
         if (fields != null) {
             for (WorkflowBillField field : fields) {
+                String fieldDb = field.getFielddbname();
+                if ("id".equalsIgnoreCase(fieldDb) || "tenant_id".equalsIgnoreCase(fieldDb)) {
+                    continue;
+                }
                 String dbType = field.getFielddbtype();
                 if (dbType == null) {
                     dbType = FieldTypeMeta.getDbType(field.getFieldhtmltype(), field.getFieldtype(), field.getBrowtype());
                 }
                 String colType = FieldTypeMeta.getSqlType(dbType, field.getFieldlen(), field.getDecimaldigit());
-                sql.append("`").append(field.getFielddbname()).append("` ").append(colType).append(" DEFAULT NULL,");
+                sql.append("`").append(fieldDb).append("` ").append(colType).append(" DEFAULT NULL,");
             }
         }
 
-        sql.append("PRIMARY KEY (`id`)");
+        sql.append("PRIMARY KEY (`id`),");
+        sql.append("KEY `idx_tenant_id` (`tenant_id`)");
         sql.append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态主数据表'");
 
         jdbcTemplate.execute(sql.toString());

@@ -62,7 +62,7 @@ public class DictController extends BladeController {
 	@Operation(summary = "详情", description = "传入dict")
 	public R<DictVO> detail(Dict dict) {
 		Dict detail = dictService.getOne(Condition.getQueryWrapper(dict));
-		return R.data(DictWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : DictWrapper.build().entityVO(detail));
 	}
 
 	/**

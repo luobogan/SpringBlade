@@ -3,6 +3,8 @@ package org.springblade.formmode.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.secure.utils.SecureUtil;
+import org.springblade.core.tool.utils.Func;
 import org.springblade.formmode.entity.WorkflowFormula;
 import org.springblade.formmode.mapper.WorkflowFormulaMapper;
 import org.springblade.formmode.service.IWorkflowFormulaService;
@@ -23,9 +25,18 @@ public class WorkflowFormulaServiceImpl extends ServiceImpl<WorkflowFormulaMappe
 
     private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    /**
+     * 当前请求租户（与 AuthSchemeServiceImpl 保持一致，禁止转 Long 以免丢失前导零）。
+     * workflow_formula 不在 blade.tenant.tables 自动过滤清单内，必须显式按租户存取。
+     */
+    private static String currentTenant() {
+        return Func.toStr(SecureUtil.getTenantId(), "000000");
+    }
+
     @Override
     public List<WorkflowFormula> getAvailable(String formId) {
         LambdaQueryWrapper<WorkflowFormula> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WorkflowFormula::getTenantId, currentTenant());
         wrapper.ne(WorkflowFormula::getIsDeleted, 1);
         wrapper.eq(WorkflowFormula::getStatus, 1);
         // 作用域：全局（formscope 为空）或匹配指定表单
@@ -53,14 +64,19 @@ public class WorkflowFormulaServiceImpl extends ServiceImpl<WorkflowFormulaMappe
     @Transactional(rollbackFor = Exception.class)
     public boolean saveOrUpdateFormula(WorkflowFormula formula, String formId) {
         String now = LocalDateTime.now().format(DTF);
+        String tenantId = currentTenant();
         if (formula.getId() != null) {
             WorkflowFormula existing = this.getById(formula.getId());
-            if (existing == null) {
+            if (existing == null || !tenantId.equals(Func.toStr(existing.getTenantId(), "000000"))) {
                 return false;
             }
+            // 更新时强制保持原租户，禁止通过请求体篡改归属
+            formula.setTenantId(Func.toStr(existing.getTenantId(), "000000"));
             formula.setModifyTime(now);
             return this.updateById(formula);
         } else {
+            // 新增时强制绑定当前租户，忽略请求体中的 tenantId
+            formula.setTenantId(tenantId);
             formula.setCreateTime(now);
             formula.setModifyTime(now);
             formula.setIsDeleted(0);
@@ -80,6 +96,9 @@ public class WorkflowFormulaServiceImpl extends ServiceImpl<WorkflowFormulaMappe
         WorkflowFormula formula = this.getById(id);
         if (formula == null) {
             return true;
+        }
+        if (!currentTenant().equals(Func.toStr(formula.getTenantId(), "000000"))) {
+            return false;
         }
         formula.setIsDeleted(1);
         formula.setStatus(-1);

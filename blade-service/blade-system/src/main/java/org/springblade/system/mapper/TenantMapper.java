@@ -17,6 +17,9 @@ package org.springblade.system.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import org.springblade.system.entity.Tenant;
 
 import java.util.List;
@@ -36,5 +39,23 @@ public interface TenantMapper extends BaseMapper<Tenant> {
 	 * @return 租户分页数据
 	 */
 	List<Tenant> selectTenantPage(IPage page, Tenant tenant);
+
+	/**
+	 * 查询全部租户编号（含已逻辑删除行），用于生成新租户编号时禁止复用历史编号
+	 */
+	@Select("SELECT tenant_id FROM blade_tenant")
+	List<String> selectAllTenantIds();
+
+	/**
+	 * 查询指定租户的有效子租户 ID
+	 */
+	@Select("SELECT id FROM blade_tenant WHERE parent_id = #{parentId} AND COALESCE(is_deleted, 0) = 0")
+	List<Long> selectActiveChildIds(@Param("parentId") Long parentId);
+
+	/**
+	 * 递增租户认证版本（显式更新，不受逻辑删除条件影响）
+	 */
+	@Update("UPDATE blade_tenant SET auth_version = #{version} WHERE id = #{id}")
+	int updateAuthVersion(@Param("id") Long id, @Param("version") Long version);
 
 }

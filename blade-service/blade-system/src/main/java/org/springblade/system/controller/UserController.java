@@ -83,7 +83,7 @@ public class UserController {
 	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	public R<UserVO> detail(User user) {
 		User detail = userService.getOne(Condition.getQueryWrapper(user));
-		return R.data(UserWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : UserWrapper.build().entityVO(detail));
 	}
 
 	/**
@@ -110,7 +110,7 @@ public class UserController {
 	@BladeView
 	public R<UserVO> info(BladeUser user) {
 		User detail = userService.getById(user.getUserId());
-		return R.data(UserWrapper.build().entityVO(detail));
+		return R.data(detail == null ? null : UserWrapper.build().entityVO(detail));
 	}
 
 	/**

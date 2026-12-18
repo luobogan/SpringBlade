@@ -55,8 +55,6 @@ public class AuthProvider {
 		DEFAULT_SKIP_URL.add("/blade-mall/front/**");
 		DEFAULT_SKIP_URL.add("/blade-mall/upload/**");
 		DEFAULT_SKIP_URL.add("/blade-mall/auth/**");
-		DEFAULT_SKIP_URL.add("/blade-mall/file/download/**");
-		DEFAULT_SKIP_URL.add("/file/download/**");
 		DEFAULT_SKIP_URL.add("/v3/api-docs/**");
 		DEFAULT_SKIP_URL.add("/*/v3/api-docs/**");
 		DEFAULT_SKIP_URL.add("/swagger-ui/**");

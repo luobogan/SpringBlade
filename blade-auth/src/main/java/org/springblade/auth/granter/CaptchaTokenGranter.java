@@ -97,6 +97,10 @@ public class CaptchaTokenGranter implements ITokenGranter {
 			String userType = tokenParameter.getArgs().getStr("userType");
 			// 解密密码
 			String decryptPassword = TokenUtil.decryptPassword(password, authProperties.getPublicKey(), authProperties.getPrivateKey());
+			if (Func.isBlank(decryptPassword)) {
+				log.warn("登录密码解密失败, 账号:{}, IP:{}", account, WebUtil.getIP());
+				throw new ServiceException(TokenUtil.LOGIN_DECRYPT_FAILED);
+			}
 			// 定义返回结果
 			R<UserInfo> result;
 			// 根据不同用户类型调用对应的接口返回数据，用户可自行拓展
@@ -110,7 +114,7 @@ public class CaptchaTokenGranter implements ITokenGranter {
 			userInfo = result.isSuccess() ? result.getData() : null;
 		}
 
-		if (userInfo == null || userInfo.getUser() == null) {
+		if (userInfo == null || userInfo.getUser() == null || userInfo.getUser().getId() == null) {
 			// 处理登录失败
 			TokenUtil.handleLoginFailure(bladeRedis, tenantId, account);
 			log.error("用户登录失败, 账号:{}, IP:{}", account, WebUtil.getIP());

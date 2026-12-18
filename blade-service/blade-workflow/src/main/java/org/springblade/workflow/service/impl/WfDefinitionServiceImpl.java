@@ -3032,7 +3032,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             // 布局字段（best-effort，跨服务；失败不影响门禁）
             try {
                 R<org.springblade.formmode.vo.FormLayoutVO> lr = formmodeClient.getFormLayout(def.getFormId(), 0, null);
-                String lj = lr == null ? null : (lr.getData() == null ? null : lr.getData().getLayoutJson());
+                String lj = (lr == null || lr.getData() == null || lr.getData().getId() == null) ? null : lr.getData().getLayoutJson();
                 if (lj != null && !lj.isBlank()) {
                     JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(lj);
                     collectLayoutFieldMeta(root, known, required);
@@ -3810,7 +3810,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     private String fetchName(Long id) {
         try {
             R<UserInfo> r = userClient.userInfo(id);
-            if (r != null && r.getData() != null && r.getData().getUser() != null) {
+            if (r != null && r.getData() != null && r.getData().getUser() != null
+                && r.getData().getUser().getId() != null) {
                 String n = r.getData().getUser().getRealName();
                 return n != null ? n : null;
             }

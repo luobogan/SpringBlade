@@ -44,6 +44,7 @@ public class TemplateController extends BladeController {
     @PostMapping("/subscribe")
     @Operation(summary = "订阅模板包")
     @ApiLog("订阅模板包")
+    @PreAuth(RoleConstant.HAS_ROLE_ADMIN)
     public R<TemplateSubscription> subscribe(
         @Parameter(description = "模板包ID") @RequestParam Long templateId,
         @Parameter(description = "目标租户（不传则当前租户）") @RequestParam(required = false) String targetTenant,

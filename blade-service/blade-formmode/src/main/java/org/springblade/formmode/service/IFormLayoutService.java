@@ -60,6 +60,11 @@ public interface IFormLayoutService extends IService<FormLayout> {
     boolean saveFormLayout(FormLayout formLayout);
 
     /**
+     * 按主键删除布局（校验归属当前租户，禁止跨租户删除）
+     */
+    boolean deleteLayoutById(Long id);
+
+    /**
      * 删除某表单下绑定到指定流程节点的**全部**布局（含各布局类型）。
      *
      * <p>流程节点被移除时调用：否则该节点保存过的布局会成为孤儿数据

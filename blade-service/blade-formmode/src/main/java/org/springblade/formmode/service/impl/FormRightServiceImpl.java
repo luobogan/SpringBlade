@@ -302,7 +302,11 @@ public class FormRightServiceImpl implements IFormRightService {
         unless = "#result == null")
     public boolean checkRight(Long modeId, Integer rightType, Long userId) {
         List<Long> schemeIds = authSchemeService.resolveMatchedSchemeIds(modeId);
-        if (schemeIds == null || schemeIds.isEmpty()) return false;
+        if (schemeIds == null || schemeIds.isEmpty()) {
+            // 当前租户未配置任何建模权限（方案/旧版权限/字段授权/数据范围规则）时放行，
+            // 与 FormDataController#assertModeRight 的约定一致；已配置但未命中才拒绝。
+            return !hasModelRightConfig(modeId);
+        }
         BladeUser user = AuthUtil.getUser();
         if (subjectResolver.isAdmin(user)) return true;
         Long uid = (userId != null) ? userId : (user != null ? user.getUserId() : null);
@@ -915,8 +919,8 @@ public class FormRightServiceImpl implements IFormRightService {
                     ? "group-" + gid : String.valueOf(g.get("group_key")).trim();
                 String name = g.get("group_name") == null ? "" : String.valueOf(g.get("group_name"));
                 Long count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM form_layout WHERE form_id=? AND node_key=? AND layout_type=? AND status=1",
-                    Long.class, formId, key, type);
+                    "SELECT COUNT(*) FROM form_layout WHERE tenant_id=? AND form_id=? AND node_key=? AND layout_type=? AND status=1",
+                    Long.class, currentTenant(), formId, key, type);
                 if (count != null && count > 0) {
                     result.setLayoutNodeKey(key);
                     result.setLayoutGroupName(name);

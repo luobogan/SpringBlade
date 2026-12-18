@@ -431,10 +431,15 @@ public class FormDataController extends BladeController {
     /** 确认导入：把预览的行数据批量写入业务表 */
     @PostMapping("/{formId}/excel-import/confirm")
     @PreAuth(WorkflowConstant.HAS_ROLE_WORKFLOW)
+    @SuppressWarnings("unchecked")
     public R<Integer> confirmExcelImport(
         @PathVariable Long formId,
-        @RequestBody java.util.List<java.util.Map<String, Object>> rows) {
-        return R.data(formDataService.confirmExcelImport(formId, rows));
+        @RequestBody Map<String, Object> payload) {
+        Object rowsObj = payload == null ? null : payload.get("rows");
+        if (!(rowsObj instanceof java.util.List)) {
+            return R.fail("导入数据格式错误：缺少 rows");
+        }
+        return R.data(formDataService.confirmExcelImport(formId, (java.util.List<Map<String, Object>>) rowsObj));
     }
 
 }

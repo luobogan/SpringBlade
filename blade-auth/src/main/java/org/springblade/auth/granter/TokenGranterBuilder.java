@@ -15,32 +15,59 @@
  */
 package org.springblade.auth.granter;
 
-import lombok.AllArgsConstructor;
-import org.springblade.core.secure.exception.SecureException;
+import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.tool.utils.Func;
-import org.springblade.core.tool.utils.SpringUtil;
+import org.springblade.core.tool.utils.StringUtil;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * TokenGranterBuilder
+ * <p>
+ * 由 Spring 容器按配置注册 granter，避免静态块 SpringUtil 初始化时序问题；
+ * password 授权默认关闭，仅在 blade.auth.password-grant-enabled=true 时注册。
  *
  * @author Chill
  */
-@AllArgsConstructor
+@Component
 public class TokenGranterBuilder {
 
-	/**
-	 * TokenGranter缓存池
-	 */
-	private static final Map<String, ITokenGranter> GRANTER_POOL = new ConcurrentHashMap<>();
+	private final Map<String, ITokenGranter> granterPool = new ConcurrentHashMap<>();
 
-	static {
-		//GRANTER_POOL.put(PasswordTokenGranter.GRANT_TYPE, SpringUtil.getBean(PasswordTokenGranter.class));
-		GRANTER_POOL.put(CaptchaTokenGranter.GRANT_TYPE, SpringUtil.getBean(CaptchaTokenGranter.class));
-		GRANTER_POOL.put(RefreshTokenGranter.GRANT_TYPE, SpringUtil.getBean(RefreshTokenGranter.class));
-		GRANTER_POOL.put(SocialTokenGranter.GRANT_TYPE, SpringUtil.getBean(SocialTokenGranter.class));
+	public TokenGranterBuilder(List<ITokenGranter> granters,
+							   @Value("${blade.auth.password-grant-enabled:false}") boolean passwordGrantEnabled) {
+		if (granters != null) {
+			for (ITokenGranter granter : granters) {
+				String grantType = resolveGrantType(granter);
+				if (grantType == null) {
+					continue;
+				}
+				if (PasswordTokenGranter.GRANT_TYPE.equals(grantType) && !passwordGrantEnabled) {
+					continue;
+				}
+				granterPool.put(grantType, granter);
+			}
+		}
+	}
+
+	private String resolveGrantType(ITokenGranter granter) {
+		if (granter instanceof CaptchaTokenGranter) {
+			return CaptchaTokenGranter.GRANT_TYPE;
+		}
+		if (granter instanceof PasswordTokenGranter) {
+			return PasswordTokenGranter.GRANT_TYPE;
+		}
+		if (granter instanceof RefreshTokenGranter) {
+			return RefreshTokenGranter.GRANT_TYPE;
+		}
+		if (granter instanceof SocialTokenGranter) {
+			return SocialTokenGranter.GRANT_TYPE;
+		}
+		return null;
 	}
 
 	/**
@@ -49,13 +76,19 @@ public class TokenGranterBuilder {
 	 * @param grantType 授权类型
 	 * @return ITokenGranter
 	 */
-	public static ITokenGranter getGranter(String grantType) {
-		ITokenGranter tokenGranter = GRANTER_POOL.get(Func.toStr(grantType, PasswordTokenGranter.GRANT_TYPE));
-		if (tokenGranter == null) {
-			throw new SecureException("no grantType was found");
-		} else {
-			return tokenGranter;
+	public ITokenGranter getGranter(String grantType) {
+		String type = Func.toStr(grantType, "").trim();
+		if (StringUtil.isBlank(type)) {
+			throw new ServiceException("缺少授权类型(grantType)");
 		}
+		ITokenGranter tokenGranter = granterPool.get(type);
+		if (tokenGranter == null) {
+			if (PasswordTokenGranter.GRANT_TYPE.equals(type)) {
+				throw new ServiceException("不支持的授权类型(password 授权未启用): " + type);
+			}
+			throw new ServiceException("不支持的授权类型: " + type);
+		}
+		return tokenGranter;
 	}
 
 }

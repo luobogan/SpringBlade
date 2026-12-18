@@ -171,7 +171,11 @@ public class PortalDataController {
 	@Operation(summary = "公告详情", description = "按公告ID查询标题与正文（门户公告元素点击标题后查看）")
 	public R<Map<String, Object>> noticeDetail(
 		@Parameter(description = "公告ID") @RequestParam Long id) {
-		return R.data(dataMapper.selectNoticeById(id));
+		String tenantId = SecureUtil.getTenantId();
+		if (tenantId == null || tenantId.isBlank()) {
+			return R.data(null);
+		}
+		return R.data(dataMapper.selectNoticeById(id, tenantId));
 	}
 
 	@GetMapping("/element-types")

@@ -59,7 +59,8 @@ public class OrderServiceImpl implements IOrderService {
         R<UserInfo> userResult = userClient.userInfo(orderDTO.getUserId());
         log.info("用户信息查询结果: {}", userResult);
 
-        if (!userResult.isSuccess() || userResult.getData() == null) {
+        if (!userResult.isSuccess() || userResult.getData() == null
+            || userResult.getData().getUser() == null || userResult.getData().getUser().getId() == null) {
             throw new RuntimeException("用户不存在");
         }
 

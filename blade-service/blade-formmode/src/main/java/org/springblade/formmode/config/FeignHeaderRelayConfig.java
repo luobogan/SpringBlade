@@ -45,6 +45,8 @@ public class FeignHeaderRelayConfig {
                 cached.forEach((key, values) -> values.forEach(v -> template.header(key, v)));
                 String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
                 if (StringUtil.isNotBlank(ctxTenant)) {
+                    template.removeHeader("Tenant-Id");
+                    template.removeHeader("tenant-id");
                     template.header("Tenant-Id", ctxTenant);
                 }
                 return;
@@ -62,6 +64,8 @@ public class FeignHeaderRelayConfig {
             }
             String ctxTenant = org.springblade.common.tenant.TenantContext.getTenantId();
             if (StringUtil.isNotBlank(ctxTenant)) {
+                template.removeHeader("Tenant-Id");
+                template.removeHeader("tenant-id");
                 template.header("Tenant-Id", ctxTenant);
             }
         };

@@ -949,6 +949,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 try {
                     R<UserInfo> r = userClient.userInfo(id);
                     if (r != null && r.getData() != null && r.getData().getUser() != null
+                        && r.getData().getUser().getId() != null
                         && r.getData().getUser().getRealName() != null) {
                         names.add(r.getData().getUser().getRealName());
                     }

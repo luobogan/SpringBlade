@@ -121,4 +121,8 @@ public class Tenant extends BaseEntity {
 	@Schema(description = "专属数据源路由键")
 	private String datasourceKey;
 
+	/** 租户认证版本：停用/到期/删除/恢复等生命周期变更时递增，旧 token 立即失效 */
+	@Schema(description = "租户认证版本")
+	private Long authVersion;
+
 }
