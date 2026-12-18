@@ -62,6 +62,7 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 	private final RoleMapper roleMapper;
 	private final DeptMapper deptMapper;
 	private final RoleMenuMapper roleMenuMapper;
+	private final org.springframework.transaction.support.TransactionTemplate transactionTemplate;
 
 	@Override
 	public IPage<Tenant> selectTenantPage(IPage<Tenant> page, Tenant tenant) {
@@ -74,8 +75,19 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantMapper, Tenant> imp
 	}
 
 	@Override
-	@Transactional(rollbackFor = Exception.class)
 	public boolean saveTenant(Tenant tenant) {
+		// 租户注册表是全局数据（shared/blade 库），含全部租户。管理员 000000 上下文默认路由 platform_ds，
+		// 若在此库新增租户，与「看全部租户走 shared 库」不一致（新增后 admin 看不到新租户）。
+		// 故新增也强制走 shared 库，与查询口径统一（BUG-13）。
+		// 注意：@Transactional 不能放在本方法——事务会在 useDefault 之前开启并绑定 platform_ds 连接，
+		// 导致 useDefault 失效；用 TransactionTemplate 在 useDefault 作用域内开启事务，既保证数据源正确
+		// 又保留原子性。
+		return org.springblade.core.tenant.TenantUtil.ignore(
+			() -> org.springblade.common.tenant.TenantDataSourceRouter.useDefault(
+				"tenant-registry:admin-save", () -> transactionTemplate.execute(status -> doSaveTenant(tenant))));
+	}
+
+	private boolean doSaveTenant(Tenant tenant) {
 		if (Func.isEmpty(tenant.getId())) {
 			List<Tenant> tenants = baseMapper.selectList(Wrappers.<Tenant>query().lambda().eq(Tenant::getIsDeleted, BladeConstant.DB_NOT_DELETED));
 			List<String> codes = tenants.stream().map(Tenant::getTenantId).collect(Collectors.toList());

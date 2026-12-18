@@ -336,6 +336,22 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 		return page.setRecords(baseMapper.selectUserPage(page, user));
 	}
 
+	/**
+	 * 跨租户查询（管理员全量/指定租户）：显式走 shared 库。
+	 * 管理员上下文为 000000 时被路由到 platform_ds（只有 000000 用户），
+	 * 其它租户用户在 blade 库，故管理员查任意/全部租户须强制 shared 库。非管理员按上下文隔离不变。
+	 */
+	private <R> R queryCrossTenant(java.util.function.Supplier<R> supplier) {
+		if (SecureUtil.isAdministrator()) {
+			// 双重：① TenantUtil.ignore 关掉 MyBatis 租户插件的 tenant_id 行过滤（blade_user 不在插件排除表）；
+			//       ② useDefault 切 shared 库（000000 上下文默认路由 platform_ds 只有本租户用户）。
+			return org.springblade.core.tenant.TenantUtil.ignore(
+				() -> org.springblade.common.tenant.TenantDataSourceRouter.useDefault(
+					"user:cross-tenant-query", supplier));
+		}
+		return supplier.get();
+	}
+
 	@Override
 	public IPage<UserVO> selectPage(Map<String, Object> user, Query query) {
 		// 组织树过滤（v1.5）：deptId 为组织树节点（公司/分部/部门），需先从通用参数中摘除——
@@ -371,7 +387,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 				});
 			}
 		}
-		return UserWrapper.build().pageVO(page(Condition.getPage(query), queryWrapper));
+		return queryCrossTenant(() -> UserWrapper.build().pageVO(page(Condition.getPage(query), queryWrapper)));
 	}
 
 	@Override
@@ -388,7 +404,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 		// 只取反查需要的字段，避免把密码、盐、身份证等敏感列一并带出
 		queryWrapper.select(User::getId, User::getAccount, User::getName, User::getRealName,
 			User::getDeptId, User::getRoleId, User::getStatus, User::getIsDeleted, User::getTenantId);
-		return UserWrapper.build().listVO(list(queryWrapper));
+		return queryCrossTenant(() -> UserWrapper.build().listVO(list(queryWrapper)));
 	}
 
 	@Override
@@ -553,7 +569,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 			queryWrapper.lambda().eq(User::getTenantId, SecureUtil.getTenantId());
 		}
 		queryWrapper.lambda().eq(User::getIsDeleted, BladeConstant.DB_NOT_DELETED);
-		return exportUser(queryWrapper);
+		return queryCrossTenant(() -> exportUser(queryWrapper));
 	}
 
 	@Override

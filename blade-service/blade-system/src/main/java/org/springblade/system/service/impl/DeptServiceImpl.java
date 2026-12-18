@@ -86,8 +86,12 @@ public class DeptServiceImpl extends ServiceImpl<DeptMapper, Dept> implements ID
 		if (deptId == null || deptId <= 0) {
 			return new ArrayList<>();
 		}
-		// 组织表量级小，全量加载后内存 BFS 展开子树（无租户过滤：ID 全局唯一，跨租户无碰撞）
-		List<Dept> all = this.list();
+		// 组织表量级小，全量加载后内存 BFS 展开子树（无租户过滤：ID 全局唯一，跨租户无碰撞）。
+		// 管理员 000000 上下文默认路由 platform_ds（只有 000000 部门），需强制 shared 库取全量。
+		List<Dept> all = SecureUtil.isAdministrator()
+			? org.springblade.core.tenant.TenantUtil.ignore(
+				() -> org.springblade.common.tenant.TenantDataSourceRouter.useDefault("dept:child-ids", this::list))
+			: this.list();
 		Map<Long, List<Long>> childrenMap = new HashMap<>();
 		for (Dept d : all) {
 			childrenMap.computeIfAbsent(d.getParentId(), k -> new ArrayList<>()).add(d.getId());

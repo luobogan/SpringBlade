@@ -5,7 +5,6 @@ import org.springblade.core.mp.base.BaseServiceImpl;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.log.exception.ServiceException;
-import org.springblade.core.redis.cache.BladeRedis;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.core.tool.utils.StringUtil;
@@ -34,8 +33,11 @@ public class TemplateServiceImpl extends BaseServiceImpl<TemplatePackageMapper, 
     implements ITemplateService {
 
     private final TemplateSubscriptionMapper subscriptionMapper;
-    private final BladeRedis bladeRedis;
     private final ITenantService tenantService;
+
+    /** 发号专用：StringRedisTemplate 的值序列化为 UTF-8 字符串，避免 JDK 序列化器读取数字串时反序列化失败。 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
 
     private static final long SEQ_FLOOR = 4000000035L;
 
@@ -142,6 +144,14 @@ public class TemplateServiceImpl extends BaseServiceImpl<TemplatePackageMapper, 
         if (tpl == null || StringUtil.isBlank(tpl.getContent())) {
             throw new ServiceException("模板内容为空，无法下发");
         }
+        // 幂等：已下发过（status=1 且映射非空）且非覆盖订阅时直接返回，避免重复下发重新发号、
+        // 造成 id_mapping 漂移（同一源ID每次映射到不同新ID，下游无法稳定引用）。
+        if (Integer.valueOf(1).equals(sub.getStatus())
+            && StringUtil.isNotBlank(sub.getIdMapping())
+            && !Integer.valueOf(1).equals(sub.getOverrideFlag())) {
+            log.info("[Template] deliver skip(idempotent): sub={} mapping={}", sub.getId(), sub.getIdMapping());
+            return true;
+        }
         // T2-3 落地范围：为目标租户分配新 ID 并记录映射（不复制源主键）。
         // 具体流程/表单实例的落库由 P5 交换中心结合 Feign 调用 blade-workflow/formmode 完成。
         String idMapping = buildNewIdMapping(tpl.getContent(), sub.getTargetTenant());
@@ -172,11 +182,12 @@ public class TemplateServiceImpl extends BaseServiceImpl<TemplatePackageMapper, 
     /** Redis 按表发号（水位兜底：key 不存在时先 SET 到水位） */
     private Long nextId(String table) {
         String key = "blade:id:seq:" + table;
-        Object cur = bladeRedis.get(key);
-        if (cur == null) {
-            bladeRedis.getRedisTemplate().opsForValue().set(key, String.valueOf(SEQ_FLOOR));
+        // 修复：bladeRedis 的 RedisTemplate 值序列化器为 JDK 序列化，而发号 key 由 incr 维护数字字符串，
+        // 任何 get() 都会触发 JDK 反序列化失败（Cannot deserialize）。改用 StringRedisTemplate（UTF-8）。
+        if (!Boolean.TRUE.equals(stringRedisTemplate.hasKey(key))) {
+            stringRedisTemplate.opsForValue().set(key, String.valueOf(SEQ_FLOOR));
         }
-        Long id = bladeRedis.incr(key);
+        Long id = stringRedisTemplate.opsForValue().increment(key);
         if (id == null || id < SEQ_FLOOR) {
             throw new ServiceException("模板全局发号失败: " + table);
         }

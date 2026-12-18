@@ -100,6 +100,12 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
 		if (!SecureUtil.isAdministrator()) {
 			queryWrapper.lambda().eq(Role::getTenantId, SecureUtil.getTenantId());
 		}
+		// 管理员全量角色：显式走 shared 库（000000 上下文默认路由 platform_ds 只见本租户角色）
+		if (SecureUtil.isAdministrator()) {
+			return org.springblade.core.tenant.TenantUtil.ignore(
+				() -> org.springblade.common.tenant.TenantDataSourceRouter.useDefault(
+					"role:cross-tenant-query", () -> RoleWrapper.build().listNodeVO(list(queryWrapper))));
+		}
 		return RoleWrapper.build().listNodeVO(list(queryWrapper));
 	}
 
