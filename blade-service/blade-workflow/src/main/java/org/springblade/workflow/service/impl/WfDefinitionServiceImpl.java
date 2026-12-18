@@ -178,6 +178,9 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     /** flowtable 扩展双轨开关（E1 ServiceTask 自动执行注入；默认关，零行为变化） */
     private final WfFlowtableCompatProperties compat;
 
+    /** 发布时读取 workflow_bill.current_version，绑定表单结构版本 */
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     /** 自定义操作（按钮 + 动作 + 权限矩阵）服务：复用其覆盖式删插，保证 op→action/right 外键一致 */
     private final IWfCustomOperationService customOperationService;
 
@@ -593,6 +596,16 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         if (def.getFormId() == null) {
             throw new ServiceException("流程未关联流程表单，无法发布，请先在「基础设置」选择对应表单");
         }
+        // 绑定发布时的表单结构版本：workflow_bill.current_version 由表单结构捕获事务维护。
+        // 在途实例已自带 form_version，不受后续表单版本变化影响。
+        List<Integer> formVersions = jdbcTemplate.query(
+            "SELECT COALESCE(current_version, 1) FROM workflow_bill WHERE id = ? AND is_deleted = 0",
+            (rs, rowNum) -> rs.getInt(1), def.getFormId());
+        if (formVersions.isEmpty()) {
+            throw new ServiceException("关联的流程表单不存在或已删除，无法发布");
+        }
+        int boundFormVersion = formVersions.get(0);
+        def.setFormVersion(boundFormVersion);
         // BPMN 由流程设计器（bpmn-js）产出后，真正部署到 Flowable 引擎
         if (def.getBpmnXml() != null && !def.getBpmnXml().isBlank()) {
             if (def.getProcKey() == null || def.getProcKey().isBlank()) {
@@ -637,8 +650,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         // 在途实例由 Flowable 绑定创建时的 ACT_RE_PROCDEF.ID_ 原生隔离，不受新版本影响。
         promoteActiveVersion(def);
         log.info("[blade-workflow] 流程定义已发布并部署到引擎（并激活为当前版本）. "
-                + "defId={}, procKey={}, version={}, deploymentId={}, procDefId={}",
-            defId, def.getProcKey(), def.getVersion(), def.getDeploymentId(), def.getProcDefId());
+                + "defId={}, procKey={}, version={}, formVersion={}, deploymentId={}, procDefId={}",
+            defId, def.getProcKey(), def.getVersion(), def.getFormVersion(), def.getDeploymentId(), def.getProcDefId());
         return true;
     }
 

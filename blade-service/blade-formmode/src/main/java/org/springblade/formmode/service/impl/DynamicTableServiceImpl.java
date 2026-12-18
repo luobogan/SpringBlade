@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
 public class DynamicTableServiceImpl implements IDynamicTableService {
 
     private final JdbcTemplate jdbcTemplate;
+    private final FormStructureDdlLogger ddlLogger;
 
     // 通过 ApplicationContext 手动获取，打破循环依赖
     private IFieldDefinitionService fieldDefinitionService;
@@ -62,10 +64,17 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 "`modedatamodifytime` VARCHAR(8) DEFAULT NULL," +
                 "`mode_uuid` VARCHAR(100) DEFAULT NULL," +
                 "`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID'," +
+                "`form_version` INT DEFAULT 1 COMMENT '业务行对应的表单结构版本'," +
                 "PRIMARY KEY (`id`)," +
                 "KEY `idx_tenant_id` (`tenant_id`)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态主数据表 " + tableName + "'";
-        jdbcTemplate.execute(sql);
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "创建主表失败", Collections.singletonList(sql), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "创建主表", Collections.singletonList(sql), true, null);
         return true;
     }
 
@@ -81,11 +90,18 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
                 "`id` BIGINT NOT NULL AUTO_INCREMENT," +
                 "`main_id` BIGINT DEFAULT NULL COMMENT '主表ID'," +
                 "`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID'," +
+                "`form_version` INT DEFAULT 1 COMMENT '业务行对应的表单结构版本'," +
                 "PRIMARY KEY (`id`)," +
                 "KEY `idx_main_id` (`main_id`)," +
                 "KEY `idx_tenant_id` (`tenant_id`)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态明细表 " + tableName + "'";
-        jdbcTemplate.execute(sql);
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "创建明细表失败", Collections.singletonList(sql), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "创建明细表", Collections.singletonList(sql), true, null);
         return true;
     }
 
@@ -99,13 +115,26 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
     public boolean addColumnToTable(String tableName, String columnName, String columnType, Integer length) {
         String type = columnType != null ? columnType : "VARCHAR(255)";
         String sql = "ALTER TABLE `" + tableName + "` ADD COLUMN `" + columnName + "` " + type + " DEFAULT NULL";
-        jdbcTemplate.execute(sql);
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "新增列 " + columnName + " 失败", Collections.singletonList(sql), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "新增列 " + columnName, Collections.singletonList(sql), true, null);
         return true;
     }
 
     @Override
     public boolean dropColumnFromTable(String tableName, String columnName) {
-        jdbcTemplate.execute("ALTER TABLE `" + tableName + "` DROP COLUMN `" + columnName + "`");
+        String sql = "ALTER TABLE `" + tableName + "` DROP COLUMN `" + columnName + "`";
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "删除列 " + columnName + " 失败", Collections.singletonList(sql), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "删除列 " + columnName, Collections.singletonList(sql), true, null);
         return true;
     }
 
@@ -121,7 +150,14 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
     @Override
     public boolean dropTable(String tableName) {
-        jdbcTemplate.execute("DROP TABLE IF EXISTS `" + tableName + "`");
+        String sql = "DROP TABLE IF EXISTS `" + tableName + "`";
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "删除表失败", Collections.singletonList(sql), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "删除表", Collections.singletonList(sql), true, null);
         return true;
     }
 
@@ -155,6 +191,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         List<String> warnings = new ArrayList<>();
         List<String> executedSql = new ArrayList<>();
 
+        FormStructureDdlLogger.beginBatch();
         try {
             log.info("========== 开始同步表结构（使用前端传入的字段定义）==========");
             log.info("billId: {}, tableName: {}", billId, tableName);
@@ -182,7 +219,11 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             long totalRowCount = (rowCount == null ? 0L : rowCount) + detailRowCounts.values().stream().mapToLong(Long::longValue).sum();
             if (totalRowCount > 0) {
                 warnings.add("主表或明细表已有数据，仅允许新增字段");
-                return syncTableStructureWithData(billId, tableName, fields, totalRowCount, result, executedSql, warnings);
+                Map<String, Object> dataResult = syncTableStructureWithData(billId, tableName, fields, totalRowCount, result, executedSql, warnings);
+                ddlLogger.logBatch(tableName,
+                    "同步表结构（已有数据，仅新增字段）：执行 " + executedSql.size() + " 条 DDL",
+                    executedSql, true, null);
+                return dataResult;
             }
 
             // 4. 如果不存在数据，直接执行删表和创建表操作，无需判断表是否存在
@@ -228,6 +269,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             // ========== 处理主表 ==========
             // 2. 删除主表（如果存在）
             log.info("========== 删除主表 {} ==========", tableName);
+            executedSql.add("DROP TABLE IF EXISTS `" + tableName + "`");
             dropTable(tableName);
             log.info("已删除主表（如果存在）: {}", tableName);
 
@@ -244,6 +286,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
                 // 4. 删除明细表（如果存在）
                 log.info("========== 删除明细表 {} ==========", detailTableName);
+                executedSql.add("DROP TABLE IF EXISTS `" + detailTableName + "`");
                 dropTable(detailTableName);
                 log.info("已删除明细表 {}（如果存在）: {}", detailIndex, detailTableName);
 
@@ -295,13 +338,20 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
             result.put("executedSql", executedSql);
             result.put("createdFieldCount", createdFieldCount);
             log.info("========== 表结构同步成功 ==========");
+            ddlLogger.logBatch(tableName,
+                "同步表结构（重建主表/明细表）：执行 " + executedSql.size() + " 条 DDL",
+                executedSql, true, null);
 
         } catch (Exception e) {
             log.error("同步表结构失败: " + tableName, e);
             result.put("success", false);
             result.put("msg", "数据库表同步失败: " + e.getMessage());
             log.info("========== 表结构同步失败 ==========");
+            ddlLogger.logBatch(tableName, "同步表结构失败（DDL 已部分执行且不会随事务回滚）",
+                executedSql, false, e.getMessage());
             throw new RuntimeException("同步表结构失败: " + e.getMessage(), e); // 触发事务回滚，并带上真实原因便于定位
+        } finally {
+            FormStructureDdlLogger.endBatch();
         }
 
         return result;
@@ -487,9 +537,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
         String column = columnName(field);
         if (column.isEmpty() || columns.contains(column.toLowerCase())) return;
         String sqlType = FieldTypeMeta.getSqlType(field.getFieldDbType(), field.getFieldLen(), field.getDecimalDigit());
+        executedSql.add("ALTER TABLE `" + tableName + "` ADD COLUMN `" + column + "` " + sqlType + " DEFAULT NULL");
         addColumnToTable(tableName, column, sqlType, null);
         columns.add(column.toLowerCase());
-        executedSql.add("ALTER TABLE " + tableName + " ADD COLUMN " + column);
         warnings.add("表中已有数据，已新增字段 " + column + "，历史行该字段为空");
     }
 
@@ -526,6 +576,9 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         // 使用Set去重，避免重复字段
         Set<String> addedColumns = new HashSet<>();
+        // 表单数据版本列：新建表即带，业务行写入时落当时的表单结构版本（方案 §5.1）
+        sql.append("`form_version` INT DEFAULT 1 COMMENT '业务行对应的表单结构版本',");
+        addedColumns.add("form_version");
 
         // 添加用户定义的字段
         for (FieldDefinition field : fields) {
@@ -575,7 +628,7 @@ public class DynamicTableServiceImpl implements IDynamicTableService {
 
         log.info("执行 CREATE TABLE SQL: {}", sql.toString());
         jdbcTemplate.execute(sql.toString());
-        executedSql.add("CREATE TABLE " + tableName + " (包含所有字段)");
+        executedSql.add(sql.toString());
     }
 
     @Override

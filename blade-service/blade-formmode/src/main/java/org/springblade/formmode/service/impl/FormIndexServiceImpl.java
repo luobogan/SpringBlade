@@ -44,12 +44,15 @@ public class FormIndexServiceImpl extends ServiceImpl<FormIndexMapper, FormIndex
     private final JdbcTemplate jdbcTemplate;
     private final IDynamicTableService dynamicTableService;
     private final IWorkflowBillService workflowBillService;
+    private final FormStructureDdlLogger ddlLogger;
 
     public FormIndexServiceImpl(JdbcTemplate jdbcTemplate, IDynamicTableService dynamicTableService,
-                                IWorkflowBillService workflowBillService) {
+                                IWorkflowBillService workflowBillService,
+                                FormStructureDdlLogger ddlLogger) {
         this.jdbcTemplate = jdbcTemplate;
         this.dynamicTableService = dynamicTableService;
         this.workflowBillService = workflowBillService;
+        this.ddlLogger = ddlLogger;
     }
 
     @Override
@@ -210,10 +213,13 @@ public class FormIndexServiceImpl extends ServiceImpl<FormIndexMapper, FormIndex
     }
 
     private void dropIndex(String tableName, String indexName) {
+        String sql = "DROP INDEX `" + indexName + "` ON `" + tableName + "`";
         try {
-            jdbcTemplate.execute("DROP INDEX `" + indexName + "` ON `" + tableName + "`");
+            jdbcTemplate.execute(sql);
             log.info("[form-index] 已删除物理索引: {}.{}", tableName, indexName);
+            ddlLogger.log(tableName, "删除索引 " + indexName, java.util.Collections.singletonList(sql), true, null);
         } catch (Exception e) {
+            ddlLogger.log(tableName, "删除索引 " + indexName + " 失败", java.util.Collections.singletonList(sql), false, e.getMessage());
             throw new ServiceException("删除物理索引失败: " + tableName + "." + indexName + " - " + e.getMessage());
         }
     }
@@ -225,10 +231,13 @@ public class FormIndexServiceImpl extends ServiceImpl<FormIndexMapper, FormIndex
                 .map(f -> "`" + f + "`")
                 .collect(Collectors.joining(","));
         String type = "unique".equalsIgnoreCase(index.getIndexType()) ? "UNIQUE INDEX" : "INDEX";
+        String sql = "CREATE " + type + " `" + indexName + "` ON `" + tableName + "` (" + columns + ")";
         try {
-            jdbcTemplate.execute("CREATE " + type + " `" + indexName + "` ON `" + tableName + "` (" + columns + ")");
+            jdbcTemplate.execute(sql);
             log.info("[form-index] 已创建物理索引: {}.{} ({})", tableName, indexName, columns);
+            ddlLogger.log(tableName, "创建索引 " + indexName, java.util.Collections.singletonList(sql), true, null);
         } catch (Exception e) {
+            ddlLogger.log(tableName, "创建索引 " + indexName + " 失败", java.util.Collections.singletonList(sql), false, e.getMessage());
             throw new ServiceException("创建物理索引失败: " + tableName + "." + indexName + " - " + e.getMessage());
         }
     }

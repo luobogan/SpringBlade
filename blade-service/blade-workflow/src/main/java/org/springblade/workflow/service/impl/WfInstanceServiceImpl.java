@@ -316,7 +316,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         return out.isEmpty() ? null : out;
     }
 
-    private Long createBusinessData(WfProcessDefinition def, StartProcessDTO dto) {
+    private Long createBusinessData(WfProcessDefinition def, StartProcessDTO dto, Integer formVersion) {
         Long formId = resolveFormId(def, dto);
         if (formId == null) {
             log.warn("[blade-workflow] 发起未携带表单ID，无法创建业务数据，回退占位 dataId");
@@ -334,6 +334,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             saveDto.setFormId(formId);
             saveDto.setFieldValues(values);
             saveDto.setDetailRows(detailRowsOf(values));
+            // 表单结构版本：业务行记录实例发起时绑定的版本（明细行同版本）
+            saveDto.setFormVersion(formVersion);
             // 工作流发起保存：新建分支无需归属校验，但回填 request_id 时走更新分支，
             // 同样标记工作流上下文以跳过 formmode 创建人校验（审批人/系统回填非创建人场景）。
             saveDto.setWorkflowContext(true);
@@ -358,7 +360,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
      *
      * @return 是否回填成功（false = 未回填，会记入 L3 自检标志 {@code requestIdBound=0}）
      */
-    private boolean bindRequestId(WfProcessDefinition def, StartProcessDTO dto, Long dataId, Long instId) {
+    private boolean bindRequestId(WfProcessDefinition def, StartProcessDTO dto, Long dataId, Long instId,
+                                  Integer formVersion) {
         Long formId = resolveFormId(def, dto);
         if (formId == null || dataId == null || instId == null) {
             return false;
@@ -368,6 +371,8 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             saveDto.setFormId(formId);
             saveDto.setDataId(dataId);
             saveDto.setRequestId(instId);
+            // 回填仅更新 request_id，携带实例版本避免覆盖业务行已有 form_version
+            saveDto.setFormVersion(formVersion);
             saveDto.setWorkflowContext(true); // 流程回填：系统行为，跳过 formmode 创建人归属校验
             R<Long> r = formmodeClient.saveBusinessData(saveDto);
             if (r == null || !r.isSuccess()) {
@@ -448,6 +453,14 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         return def == null ? null : def.getFormId();
     }
 
+    /** 表单结构版本：实例/草稿发起时继承流程定义发布时绑定的 form_version。 */
+    private static Integer resolveFormVersion(WfProcessDefinition def) {
+        if (def != null && def.getFormVersion() != null) {
+            return def.getFormVersion();
+        }
+        return 1;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long start(StartProcessDTO dto) {
@@ -483,6 +496,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
 
         Long formId = resolveFormId(def, dto);
+        Integer formVersion = resolveFormVersion(def);
         Long dataId;
         Long starter;
         String bizKey;
@@ -498,8 +512,12 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             formId = draft.getFormId() != null ? draft.getFormId() : formId;
             starter = draft.getStarter();
             dataId = draft.getDataId();
+            // 草稿提升：沿用草稿创建时的版本（草稿已有业务行/快照），不回退到重新发布后的定义版本
+            if (draft.getFormVersion() != null) {
+                formVersion = draft.getFormVersion();
+            }
             if (dataId == null) {
-                Long created = createBusinessData(def, dto);
+                Long created = createBusinessData(def, dto, formVersion);
                 if (created != null) {
                     dataId = created;
                     ownBusinessRow = true;
@@ -524,7 +542,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 if (Boolean.TRUE.equals(dto.getTestFlag())) {
                     dataId = seqIdGenerator.nextId();
                 } else {
-                    Long created = createBusinessData(def, dto);
+                    Long created = createBusinessData(def, dto, formVersion);
                     if (created != null) {
                         dataId = created;
                         ownBusinessRow = true;
@@ -640,6 +658,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             // 本次实际使用的定义ID（审计/回滚依据）；草稿提升同样走灰度路由结果
             inst.setProcDefId(procDefId);
             inst.setIsGray(gray ? 1 : 0);
+            inst.setFormVersion(formVersion);
             instanceMapper.updateById(inst);
             // 草稿合成待办（无引擎任务）删除后由引擎重建。⚠️ 合成待办的 engine_task_id 在库里存的是
             // 空字符串 ''（见 saveDraft），故必须同时匹配 isNull 与 =''，只用 isNull 会漏删空串行，
@@ -651,6 +670,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             inst.setEngineInstId(engineInstId);
             inst.setDefId(def.getId());
             inst.setFormId(formId);
+            inst.setFormVersion(formVersion);
             inst.setDataId(dataId);
             inst.setTitle(resolveTitle(dto.getTitle(), def.getName(), def.getId(), firstNodeKey, starter, dto.getFieldValues()));
             inst.setBizKey(bizKey);
@@ -694,7 +714,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             && !Boolean.TRUE.equals(dto.getTestFlag())
             && !Boolean.TRUE.equals(dto.getBillInitiated());
         if (needBind) {
-            boolean bound = bindRequestId(def, dto, dataId, inst.getId());
+            boolean bound = bindRequestId(def, dto, dataId, inst.getId(), formVersion);
             WfInstance patch = new WfInstance();
             patch.setId(inst.getId());
             patch.setRequestIdBound(bound ? 1 : 0);
@@ -788,6 +808,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         boolean test = (inst != null)
             ? (inst.getIsTest() != null && inst.getIsTest() == 1)
             : Boolean.TRUE.equals(dto.getTestFlag());
+        // 草稿版本：已有草稿沿用其创建时版本；新建草稿继承流程定义当前绑定的版本
+        Integer draftFormVersion = (inst != null && inst.getFormVersion() != null)
+            ? inst.getFormVersion() : resolveFormVersion(def);
 
         // ② 业务数据行：生产态才落业务表；测试态沿用占位/既有 dataId，绝不写业务行（V13 / C17）
         Long dataId;
@@ -799,6 +822,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             saveDto.setFormId(formId);
             saveDto.setDataId(dto.getDataId());
             saveDto.setFieldValues(values);
+            saveDto.setFormVersion(draftFormVersion);
             saveDto.setWorkflowContext(true); // 工作流上下文：跳过 formmode 创建人归属校验
             try {
                 R<Long> r = formmodeClient.saveBusinessData(saveDto);
@@ -816,11 +840,13 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         // ③ 草稿实例：再次保存则复用、否则新建；无论哪种都保持 status=草稿
         if (inst != null) {
             inst.setDataId(dataId);
+            inst.setFormVersion(draftFormVersion);
             instanceMapper.updateById(inst);
         } else {
             inst = new WfInstance();
             inst.setDefId(def.getId());
             inst.setFormId(formId);
+            inst.setFormVersion(draftFormVersion);
             inst.setDataId(dataId);
             inst.setTitle(test ? "【测试】" + def.getName() : def.getName());
             inst.setBizKey(buildBizKey(formId, dataId));

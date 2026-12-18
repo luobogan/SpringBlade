@@ -222,6 +222,8 @@ public class WfSubflowServiceImpl implements IWfSubflowService {
             dto.setFormId(main.getFormId());
             dto.setDataId(main.getDataId());
             dto.setFieldValues(merged);
+            // 子流程汇总回写沿用主实例的表单结构版本，不改变主业务行的版本归属
+            dto.setFormVersion(main.getFormVersion());
             org.springblade.core.tool.api.R<Long> r = formmodeClient.saveBusinessData(dto);
             if (r != null && r.isSuccess()) {
                 log.info("[blade-workflow] 子流程数据汇总回写完成. mainInstId={}, fields={}", mainInstId, merged.keySet());

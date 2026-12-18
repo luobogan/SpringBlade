@@ -138,6 +138,8 @@ public class WfNumberFormServiceImpl implements IWfNumberFormService {
         FormDataSaveDTO dto = new FormDataSaveDTO();
         dto.setFormId(ctx.instance.getFormId());
         dto.setDataId(ctx.instance.getDataId());
+        // 编号回写沿用实例的表单结构版本，避免覆盖业务行原有 form_version
+        dto.setFormVersion(ctx.instance.getFormVersion());
         Map<String, Object> values = new HashMap<>();
         values.put(ctx.fieldKey, number);
         dto.setFieldValues(values);

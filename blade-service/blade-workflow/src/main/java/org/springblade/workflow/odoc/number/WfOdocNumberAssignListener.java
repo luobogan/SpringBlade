@@ -107,6 +107,8 @@ public class WfOdocNumberAssignListener {
 		FormDataSaveDTO dto = new FormDataSaveDTO();
 		dto.setFormId(inst.getFormId());
 		dto.setDataId(inst.getDataId());
+		// 编号回写沿用实例的表单结构版本，避免覆盖业务行原有 form_version
+		dto.setFormVersion(inst.getFormVersion());
 		Map<String, Object> fieldValues = new HashMap<>();
 		fieldValues.put(numberFieldKey, number);
 		dto.setFieldValues(fieldValues);

@@ -174,6 +174,8 @@ public class FormDataServiceImpl implements IFormDataService {
         String mainTableName = TableNameUtil.getMainTableName(billId.longValue());
         String currentDate = LocalDate.now().toString();
         String currentTime = LocalTime.now().toString().substring(0, 8);
+        // 表单结构版本：旧模块保存链路无流程定义入参，取 workflow_bill.current_version > 1
+        int formVersion = resolveCurrentFormVersion(billId);
 
         // 获取字段定义
         List<WorkflowBillField> fields = workflowBillFieldMapper.selectByBillId(billId);
@@ -271,6 +273,7 @@ public class FormDataServiceImpl implements IFormDataService {
         // 列类型元信息按表动态读取（对所有业务表生效），写值时按列类型兜底。
         Map<String, BizValueCoercer.ColumnMeta> colMeta = BizValueCoercer.loadColumnMeta(jdbcTemplate, mainTableName);
         Set<String> tableCols = new HashSet<>(colMeta.keySet());
+        final String formVersionCol = colMeta.containsKey("form_version") ? colMeta.get("form_version").name : null;
 
         if (isCreate) {
             appendAuditColumn(columns, placeholders, values, tableCols,
@@ -356,6 +359,12 @@ public class FormDataServiceImpl implements IFormDataService {
             }
             values.add(BizValueCoercer.coerce(colMeta.get(dbName.toLowerCase()), value));
         }
+        // 表单结构版本（目标表存在 form_version 列才写；服务端权威值，不被客户端覆盖）
+        if (formVersionCol != null) {
+            columns.append("`").append(formVersionCol).append("`");
+            placeholders.append(",?");
+            values.add(formVersion);
+        }
 
         // ── 唯一性校验（对标 既有规范 RepeatVerifyService）──
         // 按字段定义 uniquevalue=1 的列在保存前查重；确认重复则抛异常阻断保存。
@@ -370,6 +379,7 @@ public class FormDataServiceImpl implements IFormDataService {
         final String finalCurrentTime = currentTime;
         final Long finalDataId = dataId;
         final Map<String, Object> finalFieldValues = fieldValues;
+        final int finalFormVersion = formVersion;
 
         Long[] generatedId = new Long[1];
         Long savedId = TableNameContextHolder.executeWithTableName(mainTableName, () -> {
@@ -430,6 +440,10 @@ public class FormDataServiceImpl implements IFormDataService {
                     if (value == null) value = finalFieldValues.get(field.getFieldname());
                     updateValues.add(BizValueCoercer.coerce(colMeta.get(dbName.toLowerCase()), value));
                 }
+                if (formVersionCol != null) {
+                    setParts.add("`" + formVersionCol + "`=?");
+                    updateValues.add(finalFormVersion);
+                }
                 if (setParts.isEmpty()) {
                     setParts.add("`id`=`id`");
                 }
@@ -444,7 +458,7 @@ public class FormDataServiceImpl implements IFormDataService {
         });
         // 明细表数据落库：此前 FormDataDTO.detailTables 已接收但从未消费，
         // 导致明细只活在 wf_form_snapshot.dataJson 里（无法查询/统计/关联）；物理明细表已建却无写入。
-        saveDetailData(formDataDTO.getDetailTables(), savedId, mainTableName, permMap);
+        saveDetailData(formDataDTO.getDetailTables(), savedId, mainTableName, permMap, formVersion);
         fireApprovalTrigger(formDataDTO.getModeid(), savedId, isCreate ? "save" : "update", finalFieldValues);
         return savedId;
     }
@@ -922,7 +936,7 @@ public class FormDataServiceImpl implements IFormDataService {
      * @param mainTableName 主表名（仅用于日志，便于排查）
      */
     private void saveDetailData(Map<String, List<Map<String, Object>>> detailTables, Long mainDataId,
-                                String mainTableName, Map<String, FieldPermVO> permMap) {
+                                String mainTableName, Map<String, FieldPermVO> permMap, Integer formVersion) {
         if (detailTables == null || detailTables.isEmpty() || mainDataId == null) {
             return;
         }
@@ -1007,6 +1021,11 @@ public class FormDataServiceImpl implements IFormDataService {
                     putIfColumn(row, columns, "modedatamodifier", userId);
                     putIfColumn(row, columns, "modedatamodifydate", today);
                     putIfColumn(row, columns, "modedatamodifytime", now);
+                    // 明细表版本随主表版本；目标表存在 form_version 列才写入
+                    String detailFormVersionCol = columns.get("form_version");
+                    if (detailFormVersionCol != null && formVersion != null) {
+                        row.put(detailFormVersionCol, formVersion);
+                    }
 
                     StringBuilder cols = new StringBuilder();
                     StringBuilder ph = new StringBuilder();
@@ -1250,6 +1269,17 @@ public class FormDataServiceImpl implements IFormDataService {
             vo.setCreater(createrVal == null ? null : ((Number) createrVal).longValue());
             vo.setCreatedate((String) row.get("modedatacreatedate"));
             vo.setCreatetime((String) row.get("modedatacreatetime"));
+            // 表单结构版本（业务行 form_version）：回显按该版本取快照布局与字段
+            Object fv = row.get("form_version");
+            if (fv instanceof Number) {
+                vo.setFormVersion(((Number) fv).intValue());
+            } else if (fv != null) {
+                try {
+                    vo.setFormVersion(Integer.valueOf(String.valueOf(fv).trim()));
+                } catch (NumberFormatException ignored) {
+                    // 非数值按缺省处理
+                }
+            }
 
             return vo;
         });
@@ -2074,6 +2104,13 @@ public class FormDataServiceImpl implements IFormDataService {
                 log.warn("[formmode] 业务表无 request_id 列，跳过流程实例ID回填. table={}", tableName);
             }
         }
+        // 表单结构版本：流程定义 form_version（调用方传入） > workflow_bill.current_version > 1
+        int formVersion = resolveFormVersion(dto.getFormVersion(), bill.getCurrentVersion());
+        // 业务表存在 form_version 列时才写入（兼容未加列的存量表）
+        String formVersionCol = columns.get("form_version");
+        if (formVersionCol != null) {
+            row.put(formVersionCol, formVersion);
+        }
         // 审计列：只写目标表存在的那些（兼容 modedatacreator / modedatacreater / lastMod* 多种命名）
         putIfColumn(row, columns, "modedatacreator", userId);
         putIfColumn(row, columns, "modedatacreater", userId);
@@ -2148,7 +2185,7 @@ public class FormDataServiceImpl implements IFormDataService {
                     log.warn("[formmode] 明细表号非法，跳过. formId={}, key={}", dto.getFormId(), k);
                 }
             });
-            saveDetailData(detailTables, dataId, tableName, Collections.emptyMap());
+            saveDetailData(detailTables, dataId, tableName, Collections.emptyMap(), formVersion);
         }
         log.info("[formmode] 业务数据已写入. formId={}, table={}, dataId={}, create={}",
             dto.getFormId(), tableName, dataId, create);
@@ -2272,6 +2309,28 @@ public class FormDataServiceImpl implements IFormDataService {
     }
 
     /**
+     * 解析本次业务写入应记录的表单结构版本：流程定义 form_version > workflow_bill.current_version > 1。
+     */
+    private int resolveFormVersion(Integer flowFormVersion, Integer billCurrentVersion) {
+        if (flowFormVersion != null && flowFormVersion > 0) {
+            return flowFormVersion;
+        }
+        if (billCurrentVersion != null && billCurrentVersion > 0) {
+            return billCurrentVersion;
+        }
+        return 1;
+    }
+
+    /** 旧模块保存链路：无流程定义入参，按 workflow_bill.current_version 取版本（缺省 1）。 */
+    private int resolveCurrentFormVersion(Long formId) {
+        if (formId == null) {
+            return 1;
+        }
+        WorkflowBill bill = workflowBillMapper.selectById(formId);
+        return resolveFormVersion(null, bill == null ? null : bill.getCurrentVersion());
+    }
+
+    /**
      * 判断是否为系统字段
      */
     private boolean isSystemField(String fieldName) {
@@ -2279,6 +2338,7 @@ public class FormDataServiceImpl implements IFormDataService {
             || "id".equalsIgnoreCase(fieldName)
             || "requestId".equalsIgnoreCase(fieldName)
             || "tenant_id".equalsIgnoreCase(fieldName)
+            || "form_version".equalsIgnoreCase(fieldName)
             || fieldName.toLowerCase().startsWith("modedata")
             || "modeuuid".equalsIgnoreCase(fieldName)
             || "lastModDate".equalsIgnoreCase(fieldName)

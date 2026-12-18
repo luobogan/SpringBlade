@@ -45,6 +45,20 @@ public interface IFormLayoutService extends IService<FormLayout> {
     FormLayout getByFormId(Long formId, Integer layoutType, String nodeKey, boolean inherit);
 
     /**
+     * 按表单结构版本快照解析布局（回显旧单/在途单用）。
+     *
+     * <p>formVersion 为空或 &lt;=0 时等价于当前布局解析；指定版本时：
+     * 快照存在则仅在快照 layouts 内按同一回退规则解析；快照不存在则回退当前布局。</p>
+     *
+     * @param formId      表单ID
+     * @param layoutType  布局类型（null 视为默认 0）
+     * @param nodeKey     流程节点Key（空=表单级通用）
+     * @param inherit     节点无自身布局时是否继承表单级通用布局
+     * @param formVersion 表单结构版本号（可空）
+     */
+    FormLayout getByFormId(Long formId, Integer layoutType, String nodeKey, boolean inherit, Integer formVersion);
+
+    /**
      * 列出表单下的布局（可按类型/节点过滤）
      * @param formId     表单ID
      * @param layoutType 布局类型（可空）

@@ -9,6 +9,7 @@ import org.springblade.formmode.vo.FieldPermVO;
 import org.springblade.formmode.vo.FormLayoutVO;
 import org.springblade.formmode.vo.FormModeVO;
 import org.springblade.formmode.vo.FormDataVO;
+import org.springblade.formmode.vo.FormSnapshotInfoVO;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,6 +45,18 @@ public class IFormmodeClientFallback implements IFormmodeClient {
     @Override
     public R<FormLayoutVO> getFormLayout(Long formId, Integer layoutType, String nodeKey) {
         return R.fail("表单建模服务不可用");
+    }
+
+    @Override
+    public R<FormLayoutVO> getFormLayoutByVersion(Long formId, Integer layoutType, String nodeKey, Integer formVersion) {
+        return R.fail("表单建模服务不可用");
+    }
+
+    @Override
+    public R<FormSnapshotInfoVO> getSnapshotInfo(Long formId, Integer versionNo) {
+        FormSnapshotInfoVO vo = new FormSnapshotInfoVO();
+        vo.setSnapshotFound(false);
+        return R.data(vo);
     }
 
     @Override

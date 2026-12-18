@@ -68,4 +68,11 @@ public class FormDataSaveDTO implements Serializable {
     @Schema(description = "工作流上下文（跳过行级创建人归属校验）")
     private Boolean workflowContext;
 
+    /**
+     * 表单结构版本号（流程定义发布时绑定的 {@code wf_process_definition.form_version}）。
+     * 未传时 formmode 回退取 {@code workflow_bill.current_version}，再缺省为 1。
+     */
+    @Schema(description = "表单结构版本号（流程定义 form_version；为空则取 workflow_bill.current_version）")
+    private Integer formVersion;
+
 }

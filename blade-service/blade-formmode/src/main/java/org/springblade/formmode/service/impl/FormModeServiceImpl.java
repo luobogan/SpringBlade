@@ -36,6 +36,7 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
     private final ModeCustomTreeMapper modeCustomTreeMapper;
     private final JdbcTemplate jdbcTemplate;
     private final IFormStructureVersionService formStructureVersionService;
+    private final FormStructureDdlLogger ddlLogger;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -253,6 +254,8 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         sql.append("`lastModDate` CHAR(10) DEFAULT NULL,");
         sql.append("`lastModTime` CHAR(8) DEFAULT NULL,");
         sql.append("`tenant_id` VARCHAR(36) NOT NULL DEFAULT '000000' COMMENT '租户ID',");
+        // 表单数据版本：新建表即带版本列，业务行写入时落当时的表单结构版本（方案 §5.1）
+        sql.append("`form_version` INT DEFAULT 1 COMMENT '业务行对应的表单结构版本',");
 
         // 添加用户自定义字段
         if (fields != null) {
@@ -274,14 +277,27 @@ public class FormModeServiceImpl extends ServiceImpl<ModeInfoMapper, ModeInfo> i
         sql.append("KEY `idx_tenant_id` (`tenant_id`)");
         sql.append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态主数据表'");
 
-        jdbcTemplate.execute(sql.toString());
+        try {
+            jdbcTemplate.execute(sql.toString());
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "创建模块动态表失败", java.util.Collections.singletonList(sql.toString()), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "创建模块动态表", java.util.Collections.singletonList(sql.toString()), true, null);
         return true;
     }
 
     @Override
     public boolean dropDynamicTable(Long billId) {
         String tableName = "formtable_main_" + billId;
-        jdbcTemplate.execute("DROP TABLE IF EXISTS `" + tableName + "`");
+        String sql = "DROP TABLE IF EXISTS `" + tableName + "`";
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (RuntimeException e) {
+            ddlLogger.log(tableName, "删除模块动态表失败", java.util.Collections.singletonList(sql), false, e.getMessage());
+            throw e;
+        }
+        ddlLogger.log(tableName, "删除模块动态表", java.util.Collections.singletonList(sql), true, null);
         return true;
     }
 

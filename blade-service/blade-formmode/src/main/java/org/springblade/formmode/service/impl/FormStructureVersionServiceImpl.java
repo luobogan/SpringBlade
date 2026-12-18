@@ -13,6 +13,7 @@ import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.formmode.entity.FieldDefinition;
+import org.springblade.formmode.entity.FormLayout;
 import org.springblade.formmode.entity.FormStructureVersion;
 import org.springblade.formmode.entity.FormStructureVersionLog;
 import org.springblade.formmode.mapper.FormStructureVersionLogMapper;
@@ -21,15 +22,21 @@ import org.springblade.formmode.service.IDynamicTableService;
 import org.springblade.formmode.service.IFormStructureVersionService;
 import org.springblade.formmode.vo.FormFieldChangeVO;
 import org.springblade.formmode.vo.FormFieldPropertyChangeVO;
+import org.springblade.formmode.vo.FormSnapshotInfoVO;
 import org.springblade.formmode.vo.FormStructureDiffEntryVO;
 import org.springblade.formmode.vo.FormStructureDiffVO;
 import org.springblade.formmode.vo.FormStructureLogVO;
 import org.springblade.formmode.vo.FormStructureVersionVO;
+import org.springblade.formmode.vo.FormVersionConfirmVO;
+import org.springblade.formmode.vo.FormVersionPreviewVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -59,7 +66,10 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 
 	private static final Set<String> VOLATILE_KEYS = new HashSet<>(Arrays.asList(
 		"id", "create_time", "update_time", "create_user", "update_user", "create_dept",
-		"createdate", "createtime", "modifydate", "modifytime", "is_deleted"
+		"createdate", "createtime", "modifydate", "modifytime", "is_deleted",
+		// current_version 由版本捕获自身维护：快照里存的是捕获前的值，若不剔除会导致
+		// 每次捕获后指纹都与实时结构不一致，指纹去重（无变化不建新版本）永久失效
+		"current_version"
 	));
 
 	private static final Set<String> LARGE_TEXT_KEYS = new HashSet<>(Arrays.asList(
@@ -99,6 +109,7 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 	private final FormStructureVersionLogMapper logMapper;
 	private final JdbcTemplate jdbcTemplate;
 	private final IDynamicTableService dynamicTableService;
+	private final TransactionTemplate transactionTemplate;
 
 	private final ObjectMapper objectMapper = new ObjectMapper()
 		.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true)
@@ -129,18 +140,18 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 	// ------------------------------------------------------------------
 
 	@Override
-	public void capture(Long formId, String changeType, String summary) {
-		captureInternal(formId, changeType, summary, false);
+	public boolean capture(Long formId, String changeType, String summary) {
+		return captureInternal(formId, changeType, summary, false);
 	}
 
 	@Override
-	public void captureForced(Long formId, String changeType, String summary) {
-		captureInternal(formId, changeType, summary, true);
+	public boolean captureForced(Long formId, String changeType, String summary) {
+		return captureInternal(formId, changeType, summary, true);
 	}
 
-	private void captureInternal(Long formId, String changeType, String summary, boolean forced) {
+	private boolean captureInternal(Long formId, String changeType, String summary, boolean forced) {
 		if (formId == null || skipCapture()) {
-			return;
+			return true; // 抑制捕获是预期行为，不算失败
 		}
 		try {
 			// 表单归属校验：跨租户 formId 不允许捕获/读取结构快照
@@ -151,50 +162,241 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			if (owned == null || owned == 0) {
 				log.warn("[formmode][VERSION] 表单不存在或不属于当前租户，跳过版本捕获. formId={}, tenant={}",
 					formId, tenant);
-				return;
+				return true; // 与 skipCapture 同义：跳过是预期行为，不算失败
 			}
 			Map<String, Object> snapshot = buildSnapshot(formId);
-			String json = objectMapper.writeValueAsString(snapshot);
-			FormStructureVersion latest = latestVersion(formId);
-			String currentFingerprint = fingerprint(json);
-			if (!forced && latest != null && currentFingerprint.equals(fingerprint(latest.getStructureJson()))) {
-				return;
-			}
-
-			// 根据与上一版本的快照差异生成字段级摘要，让版本列表/日志直接显示改了哪些字段
-			String finalSummary = summary;
-			List<FormFieldChangeVO> fieldChanges;
-			if (latest != null) {
-				List<FormStructureDiffEntryVO> entries = computeDiffEntries(latest.getStructureJson(), json);
-				fieldChanges = computeFieldChanges(entries, latest.getStructureJson(), json);
-				finalSummary = buildChangeSummary(summary, entries);
-			} else {
-				// 首个版本没有可对比的上一版：全部字段都算新增
-				fieldChanges = computeInitialFieldChanges(snapshot);
-				finalSummary = buildInitialSummary(summary, snapshot.get("fields"));
-			}
-
-			int nextNo = latest == null ? 1 : latest.getVersionNo() + 1;
-			FormStructureVersion version = new FormStructureVersion();
-			version.setFormId(formId);
-			version.setVersionNo(nextNo);
-			version.setVersionLabel("v" + nextNo);
-			version.setChangeType(changeType == null ? "UPDATE" : changeType);
-			version.setChangeSummary(finalSummary);
-			version.setChangedFieldsJson(toJson(fieldChanges));
-			version.setStructureJson(json);
-			version.setTenantId(currentTenant());
-			version.setOperatorId(currentUserId());
-			version.setOperatorName(currentUserName());
-			version.setStatus(1);
-			version.setIsDeleted(0);
-			versionMapper.insert(version);
-
-			addLog(formId, version.getId(), nextNo, "VERSION_CREATE", finalSummary, null);
+			String json = serializeSnapshot(snapshot);
+			Boolean ok = transactionTemplate.execute(status ->
+				doCapture(formId, changeType, summary, forced, snapshot, json));
+			return Boolean.TRUE.equals(ok);
 		} catch (Exception e) {
-			// 版本记录失败不能阻断业务保存
+			// 版本记录失败不阻断业务保存（调用方大多忽略返回值），
+			// 但必须把失败状态返回给显式调用方（如 capture 接口），避免"假成功"掩盖问题。
 			log.error("[formmode][VERSION] 捕获表单结构版本失败 formId={}, type={}", formId, changeType, e);
+			return false;
 		}
+	}
+
+	/**
+	 * 快照写入与 workflow_bill.current_version 更新必须在同一事务内完成。
+	 * 先对 workflow_bill 行加锁，保证并发捕获时 versionNo 与 current_version 串行递增。
+	 */
+	private boolean doCapture(Long formId, String changeType, String summary, boolean forced,
+		Map<String, Object> snapshot, String json) {
+		Integer currentVersion = lockForm(formId, currentTenant());
+		if (currentVersion == null) {
+			throw new IllegalStateException("表单不存在或已删除，无法捕获结构版本: formId=" + formId);
+		}
+		FormStructureVersion latest = latestVersion(formId);
+		CapturePlan plan = buildPlan(summary, snapshot, json, latest, currentVersion);
+		if (!forced && !plan.hasChanges) {
+			// 无实质差异：不新建版本，但把 current_version 对齐到最新快照，修复历史缺列/漂移
+			alignCurrentVersion(formId, currentVersion, latest);
+			return true;
+		}
+		insertVersion(formId, plan, changeType);
+		return true;
+	}
+
+	@Override
+	public FormVersionPreviewVO preview(Long formId, String changeType, String summary) {
+		if (formId == null) {
+			throw new IllegalArgumentException("表单ID不能为空");
+		}
+		Integer currentVersion = currentVersionOf(formId, currentTenant());
+		if (currentVersion == null) {
+			throw new IllegalArgumentException("表单不存在或不属于当前租户: formId=" + formId);
+		}
+		Map<String, Object> snapshot = buildSnapshot(formId);
+		String json = serializeSnapshot(snapshot);
+		FormStructureVersion latest = latestVersion(formId);
+		CapturePlan plan = buildPlan(summary, snapshot, json, latest, currentVersion);
+
+		FormVersionPreviewVO vo = new FormVersionPreviewVO();
+		vo.setFormId(formId);
+		vo.setBaseVersionNo(latest == null ? null : latest.getVersionNo());
+		vo.setCurrentVersion(currentVersion);
+		vo.setNextVersionNo(plan.nextVersionNo);
+		vo.setFingerprint(plan.fingerprint);
+		vo.setBaseFingerprint(plan.baseFingerprint);
+		vo.setHasChanges(plan.hasChanges);
+		vo.setPlanHash(plan.planHash);
+		vo.setSummary(plan.summary);
+		vo.setFieldChanges(plan.fieldChanges);
+		return vo;
+	}
+
+	@Override
+	public FormVersionConfirmVO confirm(Long formId, String changeType, String summary,
+		String expectedFingerprint, Integer expectedNextVersionNo, String expectedPlanHash) {
+		if (formId == null) {
+			throw new IllegalArgumentException("表单ID不能为空");
+		}
+		if (expectedFingerprint == null || expectedFingerprint.isBlank()) {
+			throw new IllegalArgumentException("缺少预览结构指纹，请先调用预览接口");
+		}
+		if (expectedNextVersionNo == null) {
+			throw new IllegalArgumentException("缺少预览下一版本号，请先调用预览接口");
+		}
+		if (expectedPlanHash == null || expectedPlanHash.isBlank()) {
+			throw new IllegalArgumentException("缺少预览变更方案摘要，请先调用预览接口");
+		}
+		String tenant = currentTenant();
+		FormVersionConfirmVO result = transactionTemplate.execute(status -> {
+			// 表单级锁：与 capture 共用 workflow_bill 行锁，串行化同一表单的版本确认
+			Integer currentVersion = lockForm(formId, tenant);
+			if (currentVersion == null) {
+				throw new IllegalArgumentException("表单不存在或不属于当前租户: formId=" + formId);
+			}
+			// 锁内重算快照/指纹/方案，确保比较基于最新已提交状态
+			FormStructureVersion latest = latestVersion(formId);
+			Map<String, Object> snapshot = buildSnapshot(formId);
+			String json = serializeSnapshot(snapshot);
+			CapturePlan plan = buildPlan(summary, snapshot, json, latest, currentVersion);
+
+			FormVersionConfirmVO vo = new FormVersionConfirmVO();
+			vo.setFormId(formId);
+			vo.setFingerprint(plan.fingerprint);
+			vo.setSummary(plan.summary);
+			vo.setFieldChanges(plan.fieldChanges);
+
+			boolean mismatch = !Objects.equals(expectedFingerprint, plan.fingerprint)
+				|| !Objects.equals(expectedNextVersionNo, plan.nextVersionNo)
+				|| !Objects.equals(expectedPlanHash, plan.planHash);
+			if (mismatch) {
+				vo.setConflict(true);
+				vo.setConflictMessage("表单结构或版本在预览后已发生变化，请重新预览后再确认");
+				return vo;
+			}
+			vo.setConflict(false);
+			if (!plan.hasChanges) {
+				alignCurrentVersion(formId, currentVersion, latest);
+				vo.setCreated(false);
+				vo.setVersionId(latest == null ? null : latest.getId());
+				vo.setVersionNo(latest == null ? null : latest.getVersionNo());
+				return vo;
+			}
+			FormStructureVersion version = insertVersion(formId, plan, changeType);
+			vo.setCreated(true);
+			vo.setVersionId(version.getId());
+			vo.setVersionNo(version.getVersionNo());
+			return vo;
+		});
+		if (result == null) {
+			throw new IllegalStateException("表单结构版本确认事务未返回结果: formId=" + formId);
+		}
+		return result;
+	}
+
+	private Integer lockForm(Long formId, String tenant) {
+		List<Integer> locked = jdbcTemplate.query(
+			"SELECT current_version FROM workflow_bill WHERE id = ? AND tenant_id = ? AND is_deleted = 0 FOR UPDATE",
+			(rs, rowNum) -> (Integer) rs.getObject(1),
+			formId, tenant);
+		return locked.isEmpty() ? null : locked.get(0);
+	}
+
+	private Integer currentVersionOf(Long formId, String tenant) {
+		List<Integer> rows = jdbcTemplate.query(
+			"SELECT current_version FROM workflow_bill WHERE id = ? AND tenant_id = ? AND is_deleted = 0",
+			(rs, rowNum) -> (Integer) rs.getObject(1),
+			formId, tenant);
+		return rows.isEmpty() ? null : rows.get(0);
+	}
+
+	private void alignCurrentVersion(Long formId, Integer currentVersion, FormStructureVersion latest) {
+		if (latest != null && !Objects.equals(currentVersion, latest.getVersionNo())) {
+			jdbcTemplate.update("UPDATE workflow_bill SET current_version = ? WHERE id = ?",
+				latest.getVersionNo(), formId);
+		}
+	}
+
+	private String serializeSnapshot(Map<String, Object> snapshot) {
+		try {
+			return objectMapper.writeValueAsString(snapshot);
+		} catch (Exception e) {
+			throw new IllegalStateException("序列化表单结构快照失败: " + e.getMessage(), e);
+		}
+	}
+
+	/**
+	 * 计算捕获方案：当前结构指纹、相对最新快照的字段级变更与摘要、下一版本号。
+	 */
+	private CapturePlan buildPlan(String baseSummary, Map<String, Object> snapshot, String json,
+		FormStructureVersion latest, Integer currentVersion) {
+		CapturePlan plan = new CapturePlan();
+		String currentCanonical = fingerprint(json);
+		String latestCanonical = latest == null ? null : fingerprint(latest.getStructureJson());
+		plan.latest = latest;
+		plan.currentVersion = currentVersion;
+		plan.fingerprint = sha256Hex(currentCanonical);
+		plan.baseFingerprint = latestCanonical == null ? null : sha256Hex(latestCanonical);
+		plan.hasChanges = latestCanonical == null || !currentCanonical.equals(latestCanonical);
+		plan.nextVersionNo = latest == null ? 1 : latest.getVersionNo() + 1;
+		if (latest != null) {
+			List<FormStructureDiffEntryVO> entries = computeDiffEntries(latest.getStructureJson(), json);
+			plan.fieldChanges = computeFieldChanges(entries, latest.getStructureJson(), json);
+			plan.summary = buildChangeSummary(baseSummary, entries);
+		} else {
+			// 首个版本没有可对比的上一版：全部字段都算新增
+			plan.fieldChanges = computeInitialFieldChanges(snapshot);
+			plan.summary = buildInitialSummary(baseSummary, snapshot.get("fields"));
+		}
+		plan.planHash = sha256Hex(plan.summary + "|" + toJson(plan.fieldChanges));
+		plan.snapshotJson = json;
+		return plan;
+	}
+
+	private FormStructureVersion insertVersion(Long formId, CapturePlan plan, String changeType) {
+		FormStructureVersion version = new FormStructureVersion();
+		version.setFormId(formId);
+		version.setVersionNo(plan.nextVersionNo);
+		version.setVersionLabel("v" + plan.nextVersionNo);
+		version.setChangeType(changeType == null ? "UPDATE" : changeType);
+		version.setChangeSummary(plan.summary);
+		version.setChangedFieldsJson(toJson(plan.fieldChanges));
+		version.setStructureJson(plan.snapshotJson);
+		version.setTenantId(currentTenant());
+		version.setOperatorId(currentUserId());
+		version.setOperatorName(currentUserName());
+		version.setStatus(1);
+		version.setIsDeleted(0);
+		versionMapper.insert(version);
+
+		int updated = jdbcTemplate.update(
+			"UPDATE workflow_bill SET current_version = ? WHERE id = ?", plan.nextVersionNo, formId);
+		if (updated != 1) {
+			throw new IllegalStateException("更新表单当前版本失败: formId=" + formId + ", version=" + plan.nextVersionNo);
+		}
+		addLog(formId, version.getId(), plan.nextVersionNo, "VERSION_CREATE", plan.summary, null);
+		return version;
+	}
+
+	private String sha256Hex(String value) {
+		try {
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			byte[] bytes = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+			StringBuilder sb = new StringBuilder(bytes.length * 2);
+			for (byte b : bytes) {
+				sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+			}
+			return sb.toString();
+		} catch (Exception e) {
+			throw new IllegalStateException("计算表单结构指纹失败: " + e.getMessage(), e);
+		}
+	}
+
+	private static final class CapturePlan {
+		private FormStructureVersion latest;
+		private Integer currentVersion;
+		private Integer nextVersionNo;
+		private String fingerprint;
+		private String baseFingerprint;
+		private boolean hasChanges;
+		private String summary;
+		private List<FormFieldChangeVO> fieldChanges;
+		private String planHash;
+		private String snapshotJson;
 	}
 
 	private FormStructureVersion latestVersion(Long formId) {
@@ -316,6 +518,153 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		BeanUtils.copyProperties(entity, vo);
 		vo.setChangedFields(parseChangedFields(entity.getChangedFieldsJson()));
 		return vo;
+	}
+
+	// ------------------------------------------------------------------
+	// 运行期回显：按版本快照提供布局与字段元信息
+	// ------------------------------------------------------------------
+
+	/** 按租户读取表单的指定版本快照；versionNo 为空取最新版本 */
+	private FormStructureVersion getOwnedVersionByNo(Long formId, Integer versionNo) {
+		if (formId == null) {
+			return null;
+		}
+		List<FormStructureVersion> rows = versionMapper.selectList(
+			Wrappers.<FormStructureVersion>lambdaQuery()
+				.eq(FormStructureVersion::getTenantId, currentTenant())
+				.eq(FormStructureVersion::getFormId, formId)
+				.eq(versionNo != null, FormStructureVersion::getVersionNo, versionNo)
+				.orderByDesc(FormStructureVersion::getVersionNo)
+				.last("LIMIT 1"));
+		return rows == null || rows.isEmpty() ? null : rows.get(0);
+	}
+
+	@Override
+	public List<FormLayout> getSnapshotLayouts(Long formId, Integer versionNo) {
+		if (formId == null || versionNo == null) {
+			return null;
+		}
+		FormStructureVersion entity = getOwnedVersionByNo(formId, versionNo);
+		if (entity == null) {
+			return null;
+		}
+		Map<String, Object> snapshot = parse(entity.getStructureJson());
+		if (snapshot == null) {
+			return null;
+		}
+		Object layoutsObj = snapshot.get("layouts");
+		if (!(layoutsObj instanceof List)) {
+			return new ArrayList<>();
+		}
+		List<FormLayout> out = new ArrayList<>();
+		for (Object item : (List<?>) layoutsObj) {
+			if (item instanceof Map) {
+				FormLayout layout = toFormLayout((Map<?, ?>) item, formId);
+				if (layout != null) {
+					out.add(layout);
+				}
+			}
+		}
+		return out;
+	}
+
+	private FormLayout toFormLayout(Map<?, ?> raw, Long formId) {
+		if (raw == null || raw.isEmpty()) {
+			return null;
+		}
+		FormLayout layout = new FormLayout();
+		layout.setId(asLong(firstNonNull(raw.get("id"), raw.get("ID"))));
+		layout.setFormId(formId);
+		Object name = firstNonNull(raw.get("layout_name"), raw.get("layoutName"));
+		layout.setLayoutName(name == null ? null : String.valueOf(name));
+		Object json = firstNonNull(raw.get("layout_json"), raw.get("layoutJson"));
+		layout.setLayoutJson(json == null ? null : String.valueOf(json));
+		Object config = firstNonNull(raw.get("layout_config"), raw.get("layoutConfig"));
+		layout.setLayoutConfig(config == null ? null : String.valueOf(config));
+		layout.setLayoutType(asInt(firstNonNull(raw.get("layout_type"), raw.get("layoutType"))));
+		Object node = firstNonNull(raw.get("node_key"), raw.get("nodeKey"));
+		layout.setNodeKey(node == null ? null : String.valueOf(node));
+		layout.setStatus(asInt(firstNonNull(raw.get("status"), 1)));
+		Object tenant = firstNonNull(raw.get("tenant_id"), raw.get("tenantId"));
+		layout.setTenantId(tenant == null ? null : String.valueOf(tenant));
+		return layout;
+	}
+
+	private static Object firstNonNull(Object a, Object b) {
+		return a != null ? a : b;
+	}
+
+	private static Long asLong(Object v) {
+		if (v == null) {
+			return null;
+		}
+		if (v instanceof Number) {
+			return ((Number) v).longValue();
+		}
+		try {
+			return Long.valueOf(String.valueOf(v).trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private static Integer asInt(Object v) {
+		if (v == null) {
+			return null;
+		}
+		if (v instanceof Number) {
+			return ((Number) v).intValue();
+		}
+		try {
+			return Integer.valueOf(String.valueOf(v).trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	@Override
+	public FormSnapshotInfoVO getSnapshotInfo(Long formId, Integer versionNo) {
+		FormSnapshotInfoVO vo = new FormSnapshotInfoVO();
+		FormStructureVersion entity = getOwnedVersionByNo(formId, versionNo);
+		if (entity == null) {
+			vo.setSnapshotFound(false);
+			vo.setFieldNames(new ArrayList<>());
+			return vo;
+		}
+		vo.setSnapshotFound(true);
+		vo.setVersionNo(entity.getVersionNo());
+		List<String> names = new ArrayList<>();
+		Map<String, Object> snapshot = parse(entity.getStructureJson());
+		if (snapshot != null && snapshot.get("fields") instanceof List) {
+			for (Object item : (List<?>) snapshot.get("fields")) {
+				if (!(item instanceof Map)) {
+					continue;
+				}
+				Map<?, ?> field = (Map<?, ?>) item;
+				Object fieldName = firstNonNull(field.get("fieldname"), field.get("fieldName"));
+				Object dbName = firstNonNull(field.get("fielddbname"), field.get("fieldDbName"));
+				Integer detailTable = asInt(firstNonNull(field.get("detailtable"), field.get("detailTable")));
+				addFieldName(names, fieldName == null ? null : String.valueOf(fieldName));
+				addFieldName(names, dbName == null ? null : String.valueOf(dbName));
+				if (detailTable != null && detailTable > 0) {
+					String prefix = "dt" + detailTable + "__";
+					if (fieldName != null) {
+						addFieldName(names, prefix + fieldName);
+					}
+					if (dbName != null) {
+						addFieldName(names, prefix + dbName);
+					}
+				}
+			}
+		}
+		vo.setFieldNames(names);
+		return vo;
+	}
+
+	private static void addFieldName(List<String> names, String name) {
+		if (name != null && !name.isBlank() && !names.contains(name)) {
+			names.add(name);
+		}
 	}
 
 	@Override
@@ -531,19 +880,10 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 			} catch (Exception e) {
 				change.setDetailTable(0);
 			}
-			List<FormFieldPropertyChangeVO> props = new ArrayList<>();
-			for (Map.Entry<String, Object> entry : row.entrySet()) {
-				if (VOLATILE_KEYS.contains(entry.getKey())) {
-					continue;
-				}
-				FormFieldPropertyChangeVO property = new FormFieldPropertyChangeVO();
-				property.setProperty(entry.getKey());
-				property.setPropertyLabel(FIELD_PROPERTY_LABELS.getOrDefault(entry.getKey(), entry.getKey()));
-				property.setOldValue(null);
-				property.setNewValue(String.valueOf(entry.getValue()));
-				props.add(property);
-			}
-			change.setChanges(props);
+			// 首版全是「从无到有」，每个属性记一条 oldValue=null/newValue=值没有差异信息价值，
+			// 却会让 changed_fields_json 随字段数线性膨胀（实测 88 字段约 293KB，超过 text 64KB 上限）。
+			// 首版只记字段摘要（字段名/标签/明细表），具体结构由 structure_json 完整保存。
+			// 后续版本的属性级差异仍由 computeFieldChanges 正常生成。
 			result.add(change);
 		}
 		return result;
@@ -620,7 +960,9 @@ public class FormStructureVersionServiceImpl implements IFormStructureVersionSer
 		syncPhysicalTable(formId, snapshot);
 
 		String summary = "回滚到版本 v" + target.getVersionNo();
-		captureForced(formId, "ROLLBACK", summary);
+		if (!captureForced(formId, "ROLLBACK", summary)) {
+			throw new IllegalStateException("回滚后捕获表单结构版本失败: formId=" + formId);
+		}
 		addLog(formId, target.getId(), target.getVersionNo(), "ROLLBACK", summary,
 			toJson(java.util.Collections.singletonMap("sourceVersionNo", target.getVersionNo())));
 		return true;

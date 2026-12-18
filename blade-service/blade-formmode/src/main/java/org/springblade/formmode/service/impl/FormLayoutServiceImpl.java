@@ -100,6 +100,71 @@ public class FormLayoutServiceImpl extends ServiceImpl<FormLayoutMapper, FormLay
         return null;
     }
 
+    @Override
+    public FormLayout getByFormId(Long formId, Integer layoutType, String nodeKey, boolean inherit, Integer formVersion) {
+        if (formVersion == null || formVersion <= 0) {
+            return getByFormId(formId, layoutType, nodeKey, inherit);
+        }
+        List<FormLayout> snapshotLayouts = formStructureVersionService.getSnapshotLayouts(formId, formVersion);
+        if (snapshotLayouts == null) {
+            // 快照缺失（存量/在途数据）：降级回退当前布局，保证旧功能不崩
+            log.warn("[formmode] 表单结构版本快照不存在，回退当前布局. formId={}, versionNo={}", formId, formVersion);
+            return getByFormId(formId, layoutType, nodeKey, inherit);
+        }
+        return resolveSnapshotLayout(snapshotLayouts, layoutType, nodeKey, inherit);
+    }
+
+    /** 在版本快照的布局集合内按与当前布局相同的优先级解析 */
+    private FormLayout resolveSnapshotLayout(List<FormLayout> layouts, Integer layoutType, String nodeKey, boolean inherit) {
+        int type = (layoutType == null) ? DEFAULT_LAYOUT_TYPE : layoutType;
+        String node = (nodeKey == null || nodeKey.isBlank()) ? null : nodeKey;
+        List<FormLayout> active = layouts.stream()
+                .filter(l -> l != null && (l.getStatus() == null || l.getStatus() == 1))
+                .collect(Collectors.toList());
+        if (node != null) {
+            FormLayout l = findSnapshotLayout(active, type, node);
+            if (l != null) {
+                return l;
+            }
+            if (type != DEFAULT_LAYOUT_TYPE) {
+                l = findSnapshotLayout(active, DEFAULT_LAYOUT_TYPE, node);
+                if (l != null) {
+                    return l;
+                }
+            }
+            if (!inherit) {
+                return null;
+            }
+        }
+        FormLayout l = findSnapshotLayout(active, type, null);
+        if (l != null) {
+            return l;
+        }
+        if (type != DEFAULT_LAYOUT_TYPE) {
+            l = findSnapshotLayout(active, DEFAULT_LAYOUT_TYPE, null);
+            if (l != null) {
+                return l;
+            }
+        }
+        if (node == null) {
+            // 兼容旧数据：任意类型的最新一条（按 id 最大近似最新）
+            return active.stream()
+                    .max(Comparator.comparing(FormLayout::getId, Comparator.nullsFirst(Long::compareTo)))
+                    .orElse(null);
+        }
+        return null;
+    }
+
+    private FormLayout findSnapshotLayout(List<FormLayout> layouts, int type, String node) {
+        return layouts.stream()
+                .filter(l -> l.getLayoutType() != null && l.getLayoutType() == type)
+                .filter(l -> node == null
+                        ? (l.getNodeKey() == null || l.getNodeKey().isBlank())
+                        : node.equals(l.getNodeKey()))
+                .max(Comparator.comparing(FormLayout::getId, Comparator.nullsFirst(Long::compareTo)))
+                .orElse(null);
+    }
+
     /** 当前租户（与元数据表租户隔离口径一致） */
     private static String currentTenant() {
         return Func.toStr(SecureUtil.getTenantId(), "000000");

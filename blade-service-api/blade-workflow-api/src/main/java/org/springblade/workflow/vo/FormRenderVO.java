@@ -51,6 +51,12 @@ public class FormRenderVO implements Serializable {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long dataId;
 
+    @Schema(description = "本次渲染使用的表单结构版本号（实例 form_version 或流程定义 form_version；空=当前结构）")
+    private Integer formVersion;
+
+    @Schema(description = "该版本快照的字段名集合（用于按版本裁剪回显字段；快照缺失时为空，不做裁剪）")
+    private List<String> fieldNames;
+
     @Schema(description = "流程实例状态 0运行中 1通过 2不通过 3撤销 4暂停")
     private Integer instanceStatus;
 

@@ -9,6 +9,7 @@ import org.springblade.formmode.vo.FieldPermVO;
 import org.springblade.formmode.vo.FormLayoutVO;
 import org.springblade.formmode.vo.FormModeVO;
 import org.springblade.formmode.vo.FormDataVO;
+import org.springblade.formmode.vo.FormSnapshotInfoVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
@@ -78,6 +79,25 @@ public interface IFormmodeClient {
     R<FormLayoutVO> getFormLayout(@PathVariable("formId") Long formId,
                                   @RequestParam(value = "layouttype", required = false) Integer layoutType,
                                   @RequestParam(value = "nodeKey", required = false) String nodeKey);
+
+    /**
+     * 按表单结构版本快照读取布局（与 {@link #getFormLayout} 同口径回退）。
+     *
+     * <p>快照不存在时 formmode 回退当前布局；快照存在时只在快照内按节点/类型解析，
+     * 避免旧版本渲染出后续新增的字段/布局。</p>
+     */
+    @GetMapping("/form-layout/{formId}")
+    R<FormLayoutVO> getFormLayoutByVersion(@PathVariable("formId") Long formId,
+                                           @RequestParam(value = "layouttype", required = false) Integer layoutType,
+                                           @RequestParam(value = "nodeKey", required = false) String nodeKey,
+                                           @RequestParam("formVersion") Integer formVersion);
+
+    /**
+     * 读取表单结构版本快照的字段元信息（用于按版本裁剪回显字段）。
+     */
+    @GetMapping("/form-structure-version/snapshot-info/{formId}")
+    R<FormSnapshotInfoVO> getSnapshotInfo(@PathVariable("formId") Long formId,
+                                          @RequestParam(value = "versionNo", required = false) Integer versionNo);
 
     /**
      * 删除某表单下绑定指定流程节点的全部布局。

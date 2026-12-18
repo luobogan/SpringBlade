@@ -58,6 +58,9 @@ public class WfInstance extends TenantEntity {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long formId;
 
+    @Schema(description = "发起时继承的表单结构版本号（取自流程定义 form_version）")
+    private Integer formVersion;
+
     @Schema(description = "业务数据ID（formtable_main_{id}.id）")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long dataId;

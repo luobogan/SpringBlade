@@ -42,6 +42,9 @@ public class WfProcessDefinition extends TenantEntity {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long formId;
 
+    @Schema(description = "发布时绑定的表单结构版本号（取 workflow_bill.current_version）")
+    private Integer formVersion;
+
     @Schema(description = "流程名称")
     private String name;
 

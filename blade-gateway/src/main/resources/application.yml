@@ -1,15 +1,15 @@
 # 网关为 WebFlux 应用，classpath 无 spring-webmvc。blade-core-tool 中登记在
 # AutoConfiguration.imports 且依赖 WebMvc/WebMvcConfigurer 的配置类必须在此排除，
 # 否则 Spring Boot 反射 introspect 时会因 NoClassDefFoundError: ResponseBodyAdvice 启动失败。
-# 注意：BladeViewAutoConfiguration 确实登记在 blade-core-tool 的 AutoConfiguration.imports 中
-# （实测 jar 内 imports 第 6 行），必须在此排除；@ComponentScan 的 REGEX 只管组件扫描，
-# 管不到自动配置导入，不能依赖它来排除。此前注释误判"未登记"导致漏排、网关启动失败。
+# 注意：exclude 里只能放「确实登记在 AutoConfiguration.imports 中」的类——Spring Boot 4
+# 会对未登记的类直接抛 IllegalStateException 拒绝启动。当前 blade-core-tool 5.1.0 的
+# imports 只有 ToolConfiguration/RequestConfiguration/RedisConfiguration/MessageConfiguration/
+# JacksonConfiguration，不含 BladeViewAutoConfiguration（@ComponentScan REGEX 已排除它）。
 spring:
   autoconfigure:
     exclude:
       - org.springblade.core.tool.config.MessageConfiguration
       - org.springblade.core.tool.config.ToolConfiguration
-      - org.springblade.core.tool.config.BladeViewAutoConfiguration
 # 接口文档聚合:各微服务经网关同源路由 /{serviceId}/v3/api-docs 暴露,由网关 Swagger-UI 下拉聚合
 springdoc:
   api-docs:

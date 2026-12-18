@@ -217,6 +217,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         vo.setFormId(inst.getFormId());
         vo.setDataId(inst.getDataId());
         vo.setInstanceStatus(inst.getStatus());
+        // 表单结构版本：按实例绑定的版本回显（快照缺失时 formmode 回退当前结构）
+        Integer formVersion = resolveInstanceFormVersion(inst);
+        vo.setFormVersion(formVersion);
+        fillSnapshotFieldNames(vo, inst.getFormId(), formVersion);
         vo.setFieldPerms(mergeFieldPermsWithFormmode(inst.getFormId(), permService.getFieldPerm(inst.getDefId(), nodeKey)));
         vo.setDetailPerms(permService.getDetailPerm(inst.getDefId(), nodeKey));
         vo.setDetailFilters(permService.getDetailFilter(inst.getDefId(), nodeKey, 1));
@@ -281,10 +285,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         try {
             boolean editable = !Boolean.TRUE.equals(vo.getReadonly());
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
-                formmodeClient.getFormLayout(inst.getFormId(), editable ? 0 : 1, nodeKey);
+                fetchLayout(inst.getFormId(), editable ? 0 : 1, nodeKey, formVersion);
             // 只读态未配「显示布局」时回退编辑布局，保证不空白（fail-safe）
             if (!editable && !hasLayout(layoutResult)) {
-                layoutResult = formmodeClient.getFormLayout(inst.getFormId(), 0, nodeKey);
+                layoutResult = fetchLayout(inst.getFormId(), 0, nodeKey, formVersion);
             }
             if (hasLayout(layoutResult)) {
                 vo.setLayoutId(layoutResult.getData().getId());
@@ -332,10 +336,17 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             throw new ServiceException("无法确定预览所用的流程定义或表单");
         }
         FormRenderVO vo = new FormRenderVO();
+        WfProcessDefinition previewDef = defId != null ? defMapper.selectById(defId) : null;
+        if (formId == null && previewDef != null) {
+            formId = previewDef.getFormId();
+        }
+        Integer formVersion = previewDef == null ? null : previewDef.getFormVersion();
         vo.setDefId(defId);
         vo.setFormId(formId);
+        vo.setFormVersion(formVersion);
         vo.setNodeKey(nodeKey);
         vo.setReadonly(true);
+        fillSnapshotFieldNames(vo, formId, formVersion);
 
         // 节点信息（操作菜单 / 签字意见必填）：依赖定义 + 节点
         // 渲染层读源=BPMN（开关 blade.workflow.render-node-from-bpmn.enabled，与定义期总开关解耦）时读 wf:node 扩展，
@@ -377,10 +388,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         if (formId != null && nodeKey != null && !nodeKey.isEmpty()) {
             try {
                 R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
-                    formmodeClient.getFormLayout(formId, 1, nodeKey);
+                    fetchLayout(formId, 1, nodeKey, formVersion);
                 // 未配显示布局时回退编辑布局，保证预览不空白（fail-safe）
                 if (!hasLayout(layoutResult)) {
-                    layoutResult = formmodeClient.getFormLayout(formId, 0, nodeKey);
+                    layoutResult = fetchLayout(formId, 0, nodeKey, formVersion);
                 }
                 if (hasLayout(layoutResult)) {
                     vo.setLayoutId(layoutResult.getData().getId());
@@ -461,13 +472,23 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             ? instanceMapper.selectById(dto.getInstanceId()) : null;
         boolean testInst = saveInst != null && saveInst.getIsTest() != null && saveInst.getIsTest() == 1;
 
+        // 表单结构版本：优先沿用实例版本（在途单据不受表单后续改版影响）；
+        // 无实例时取流程定义发布时绑定的版本；都没有则由 formmode 回退 current_version
+        Integer formVersion = null;
+        if (saveInst != null && saveInst.getFormVersion() != null) {
+            formVersion = saveInst.getFormVersion();
+        } else if (dto.getDefId() != null) {
+            WfProcessDefinition def = defMapper.selectById(dto.getDefId());
+            formVersion = def == null ? null : def.getFormVersion();
+        }
+
         // ★ 服务端按布局公式重算（按「公式结果入库」）：
         //   公式配置挂在布局 cellData[r][c].f + formulaCfg.destField 上，
         //   保存前按当前节点布局重算一次，把结果写进目标字段（既有规范 destfield 语义）。
         //   这样「业务表 / 快照 / 引擎变量」三处用同一份值，前端算错或被篡改都不会写入脏数据。
         Map<String, Object> fieldValues = dto.getFieldValues() == null
             ? new LinkedHashMap<>() : new LinkedHashMap<>(dto.getFieldValues());
-        applyLayoutFormulas(formId, resolveNodeKey(dto), fieldValues);
+        applyLayoutFormulas(formId, resolveNodeKey(dto), fieldValues, formVersion);
 
         // ① 写业务数据行（跨服务 formmode：dataId 为空=新建，非空=更新同一行）
         Long dataId;
@@ -480,6 +501,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             saveDto.setDataId(dto.getDataId());
             saveDto.setFieldValues(fieldValues);
             saveDto.setDetailRows(detailRowsOf(fieldValues));
+            saveDto.setFormVersion(formVersion);
             // 工作流审批保存：业务行由发起人创建，审批人并非创建人。
             // 必须标记工作流上下文，跳过 formmode 的行级创建人归属校验，
             // 否则非发起人审批时 form/save 报「无权编辑他人创建的数据」→ 流转卡死。
@@ -517,10 +539,11 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
      * <p>布局读取失败 / 无公式 / 公式出错时均<b>降级跳过</b>：保留前端提交的值，
      * 不阻断整表保存（与 既有规范「公式算错只影响该公式」的行为一致）。</p>
      */
-    private void applyLayoutFormulas(Long formId, String nodeKey, Map<String, Object> fieldValues) {
+    private void applyLayoutFormulas(Long formId, String nodeKey, Map<String, Object> fieldValues,
+                                     Integer formVersion) {
         try {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
-                formmodeClient.getFormLayout(formId, 0, nodeKey);
+                fetchLayout(formId, 0, nodeKey, formVersion);
             if (!hasLayout(layoutResult)) {
                 return;
             }
@@ -635,9 +658,10 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         Long defId = dto.getDefId();
         String nodeKey = dto.getNodeKey();
         Long formId = null;
+        Integer formVersion = null;
 
-        // 未指定定义/节点时，按实例推断
-        if ((defId == null || nodeKey == null || nodeKey.isEmpty()) && dto.getInstanceId() != null) {
+        // 实例态：加载实例（鉴权 + 实例绑定的表单版本），并补全缺失的定义/节点/表单
+        if (dto.getInstanceId() != null) {
             WfInstance inst = instanceMapper.selectById(dto.getInstanceId());
             if (inst == null) {
                 throw new ServiceException("流程实例不存在");
@@ -657,6 +681,12 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
             if (formId == null) {
                 formId = inst.getFormId();
             }
+            formVersion = inst.getFormVersion();
+        }
+        // 无实例/实例未带版本时，按流程定义发布时绑定的版本校验（新发起按定义版本）
+        if (formVersion == null && defId != null) {
+            WfProcessDefinition def = defMapper.selectById(defId);
+            formVersion = def == null ? null : def.getFormVersion();
         }
         if (defId == null || nodeKey == null || nodeKey.isEmpty()) {
             throw new ServiceException("无法确定校验所用的流程定义与节点");
@@ -684,7 +714,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
         // 这类字段用户在表单里永远填不了，按缺失拦截会造成死锁（测试页与正式提交都过不去）。
         // → 必填校验只对「布局中真实存在的字段」生效；权限矩阵里的幽灵字段跳过并记 warn。
         // 布局读取失败/为空时不过滤（保持原行为，fail-safe）。
-        Set<String> layoutFields = layoutFieldNames(resolveFormIdQuiet(defId), nodeKey);
+        Set<String> layoutFields = layoutFieldNames(resolveFormIdQuiet(defId), nodeKey, formVersion);
         for (FieldPermVO perm : perms) {
             // 必填判定：优先用三维度的 required（权威值）；仅当它缺省时才回退到 perm 兼容列
             boolean required = perm.getRequired() != null
@@ -719,7 +749,7 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
 
         // 3. 布局级必填（P1-3 接线）：此前 collectLayoutRequired 无调用点，布局必填形同虚设
         List<String> layoutMissing = new ArrayList<>();
-        collectLayoutRequired(resolveFormIdQuiet(defId), nodeKey, dto.getFormData(), layoutMissing);
+        collectLayoutRequired(resolveFormIdQuiet(defId), nodeKey, dto.getFormData(), layoutMissing, formVersion);
         for (String f : layoutMissing) {
             // 与节点必填去重：已报过的不再重复（保留 node 来源，信息更完整）
             boolean dup = false;
@@ -751,14 +781,14 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
      * <p>供必填校验做「幽灵字段」过滤：权限矩阵里残留、布局中已不存在的字段不可能被填写。
      * 布局读取失败/为空时返回空集合，调用方据此跳过过滤（保持原行为，fail-safe）。</p>
      */
-    private Set<String> layoutFieldNames(Long formId, String nodeKey) {
+    private Set<String> layoutFieldNames(Long formId, String nodeKey, Integer formVersion) {
         Set<String> names = new HashSet<>();
         if (formId == null || nodeKey == null || nodeKey.isEmpty()) {
             return names;
         }
         try {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
-                formmodeClient.getFormLayout(formId, 0, nodeKey);
+                fetchLayout(formId, 0, nodeKey, formVersion);
             if (!hasLayout(layoutResult)) {
                 return names;
             }
@@ -867,10 +897,11 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
      * 凡 fieldMeta.fieldAttr==3（必填）或 fieldMeta.required==true 的字段，
      * 校验 formData 是否已有值。
      */
-    private void collectLayoutRequired(Long formId, String nodeKey, Map<String, Object> formData, List<String> missing) {
+    private void collectLayoutRequired(Long formId, String nodeKey, Map<String, Object> formData,
+                                       List<String> missing, Integer formVersion) {
         try {
             R<org.springblade.formmode.vo.FormLayoutVO> layoutResult =
-                formmodeClient.getFormLayout(formId, 0, nodeKey);
+                fetchLayout(formId, 0, nodeKey, formVersion);
             if (!hasLayout(layoutResult)) {
                 return;
             }
@@ -1034,5 +1065,63 @@ public class WfFormRenderServiceImpl implements IWfFormRenderService {
     /** 空对象经全局 null-to-empty 序列化为 {}，布局是否存在必须按主键判定 */
     private static boolean hasLayout(R<org.springblade.formmode.vo.FormLayoutVO> r) {
         return r != null && r.isSuccess() && r.getData() != null && r.getData().getId() != null;
+    }
+
+    /**
+     * 解析实例绑定的表单结构版本。
+     *
+     * <p>ACT 读源下 {@code ACT_HI_PROCINST} 没有 form_version 列，{@link ActInstanceConverter#fromAct}
+     * 投影出的实例不带版本；此时回查业务表 {@code wf_instance.form_version}（发起时已写入），
+     * 避免渲染包丢版本导致旧单按当前结构渲染。</p>
+     */
+    private Integer resolveInstanceFormVersion(WfInstance inst) {
+        if (inst == null) {
+            return null;
+        }
+        Integer version = inst.getFormVersion();
+        if (version != null && version > 0) {
+            return version;
+        }
+        if (inst.getId() != null) {
+            try {
+                Integer raw = instanceMapper.selectFormVersionRaw(inst.getId());
+                if (raw != null && raw > 0) {
+                    return raw;
+                }
+            } catch (Exception e) {
+                log.warn("[blade-workflow] 回查实例表单版本失败. instId={}, err={}", inst.getId(), e.getMessage());
+            }
+        }
+        return version;
+    }
+
+    /**
+     * 按表单结构版本读取布局：指定版本走快照布局（快照缺失由 formmode 回退当前布局），
+     * 未指定版本时保持原行为读取当前布局。
+     */
+    private R<org.springblade.formmode.vo.FormLayoutVO> fetchLayout(Long formId, Integer layoutType,
+                                                                     String nodeKey, Integer formVersion) {
+        if (formVersion != null && formVersion > 0) {
+            return formmodeClient.getFormLayoutByVersion(formId, layoutType, nodeKey, formVersion);
+        }
+        return formmodeClient.getFormLayout(formId, layoutType, nodeKey);
+    }
+
+    /** 回显字段裁剪元信息：仅当指定版本的快照存在时填充字段名集合 */
+    private void fillSnapshotFieldNames(FormRenderVO vo, Long formId, Integer formVersion) {
+        if (vo == null || formId == null || formVersion == null || formVersion <= 0) {
+            return;
+        }
+        try {
+            R<org.springblade.formmode.vo.FormSnapshotInfoVO> info =
+                formmodeClient.getSnapshotInfo(formId, formVersion);
+            if (info != null && info.isSuccess() && info.getData() != null
+                && Boolean.TRUE.equals(info.getData().getSnapshotFound())) {
+                vo.setFieldNames(info.getData().getFieldNames());
+            }
+        } catch (Exception e) {
+            log.warn("[blade-workflow] 读取表单结构版本快照字段失败，回显不做字段裁剪. formId={}, versionNo={}",
+                formId, formVersion, e);
+        }
     }
 }

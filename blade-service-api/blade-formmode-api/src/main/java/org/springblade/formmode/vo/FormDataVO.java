@@ -61,4 +61,7 @@ public class FormDataVO implements Serializable {
     @Schema(description = "最后修改时间")
     private String modifytime;
 
+    @Schema(description = "表单结构版本号（业务行 form_version，缺省 1）")
+    private Integer formVersion;
+
 }

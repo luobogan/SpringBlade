@@ -59,8 +59,10 @@ public class FormLayoutController extends BladeController {
             @Parameter(description = "布局类型：0编辑(默认) 1显示 3监控 4打印") @RequestParam(value = "layouttype", required = false) Integer layoutType,
             @Parameter(description = "流程节点Key（空=表单级通用）") @RequestParam(value = "nodeKey", required = false) String nodeKey,
             @Parameter(description = "节点无自身布局时是否继承表单级通用布局；布局设计器传 false（打开空白布局），默认 true（运行时继承）")
-            @RequestParam(value = "inherit", required = false, defaultValue = "true") boolean inherit) {
-        FormLayout formLayout = formLayoutService.getByFormId(formId, layoutType, nodeKey, inherit);
+            @RequestParam(value = "inherit", required = false, defaultValue = "true") boolean inherit,
+            @Parameter(description = "表单结构版本号（回显旧单/在途单时按版本快照取布局；空=当前布局）")
+            @RequestParam(value = "formVersion", required = false) Integer formVersion) {
+        FormLayout formLayout = formLayoutService.getByFormId(formId, layoutType, nodeKey, inherit, formVersion);
         if (formLayout == null) {
             return R.data(null);
         }

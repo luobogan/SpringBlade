@@ -39,6 +39,9 @@ public class WorkflowBill implements Serializable {
     @Schema(description = "表单描述")
     private String description;
 
+    @Schema(description = "当前表单结构版本号")
+    private Integer currentVersion;
+
     @Schema(description = "状态：0-禁用 1-启用")
     private Integer status;
 
